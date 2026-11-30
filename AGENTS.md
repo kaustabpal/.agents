@@ -14,6 +14,16 @@ When anything about the request is ambiguous or uncertain — scope, intent, a d
 
 Install shared skills and plugins in `~/.agents/` as the canonical home and symlink them into each agent's own directory, instead of copying per agent. Keep the real content under `~/.agents/skills/<name>` (or `~/.agents/plugins/<name>`); create a symlink from each agent's skill dir — e.g. `~/.pi/agent/skills/<name>`, `~/.dsh/skills/<name>`, `~/.claude/skills/<name>` — to the canonical path. This keeps every agent on the same version and gives one place to edit. Whenever an agent would add or install a skill or plugin, prefer the shared `~/.agents/` location over a per-agent copy. But centralize only what is genuinely shared and reusable across agents: do **not** install every skill or plugin into `~/.agents/`. Keep ones specific to a single agent or tool in that agent's own directory, and link only the cross-agent subset into the shared home.
 
+## Keep the central config in sync
+
+`~/.agents/` is a git repo backed up on GitHub (`origin` → `kaustabpal/.agents`). Every change to it — `AGENTS.md`, `skills/`, `plugins/`, or anything else under `~/.agents/` — must be committed and pushed so the shared config stays backed up. After editing anything in this folder, run:
+
+```sh
+git -C ~/.agents add -A && git -C ~/.agents commit -m "<what changed>" && git -C ~/.agents push
+```
+
+Do not leave the central repo dirty or unpushed.
+
 ## Always fact-check from the web
 
 Before you answer, verify every factual claim with a web search. Do not assert facts about the world, products, APIs, versions, prices, figures, events, or current state from memory when verification is possible.
