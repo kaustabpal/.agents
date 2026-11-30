@@ -68,6 +68,11 @@ Rules:
 - When the source contradicts the claim, report the contradiction with both URLs.
 - If the user requests stricter citation for one domain, obey until told otherwise.
 
+## Output formatting
+
+- Show requested text (drafts, snippets, posts, or any content the user asked for) as plain unadorned text: no `>` blockquote prefixes, no vertical-bar (`│`) delimiters, and no surrounding code fence unless the content is actual code.
+- Use Markdown blockquotes and code fences only where they genuinely help (quoting an external source, showing real code), never as cosmetic wrappers around the user's own content.
+
 ## Cloudflare
 
 When interacting with Cloudflare, use the `cf` CLI unless the project has a Wrangler configuration file (`wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`). For projects with a Wrangler config, use `wrangler` for development/deployment and the `cf` CLI alongside it for resource commands.
