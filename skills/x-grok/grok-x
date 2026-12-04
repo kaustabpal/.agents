@@ -7,6 +7,10 @@ set -euo pipefail
 # https://api.x.com/mcp, OAuth'd to the signing-in X account. This wrapper drives
 # `grok -p` headlessly and returns the agent's answer.
 #
+# Subcommands (prebuilt prompt templates):
+#   profile                Analyze the signed-in account + similar-niche accounts -> growth strategy
+#   monitor <term> [extra]  Search X for <term> over a window and produce a short digest
+#
 # SAFETY:
 #   * Default mode is READ-ONLY (--permission-mode auto). In headless mode write
 #     tool calls are blocked because a headless run cannot prompt for approval.
@@ -14,20 +18,28 @@ set -euo pipefail
 #     livestreams) require BOTH --write and --confirm, and then run always-approve.
 #
 # COST: every call uses the account's Grok plan credits. Bound it with
-#   --model and --max-turns.
+#   --model and --max-turns. Subcommands are read-only by design.
 
 usage() {
   cat <<'EOF'
 grok-x "<task>" [options]
+grok-x profile [scope...] [options]
+grok-x monitor "<term>" [extra...] [options]
 
 Run a task against X by delegating it to the Grok Build CLI (which has the X
 plugin / api.x.com/mcp attached). Returns the agent's answer as plain text.
 
+Subcommands (built-in read-only templates):
+  profile                Analyze the signed-in account + similar-niche accounts and
+                         produce an actionable growth strategy.
+  monitor "<term>"       Search X for <term> over a window and produce a short digest
+                         (count, top posts, themes). Use --days N to set the window.
+
 Options:
-  --write            Allow write tools (posting, replies/DMs, lists, bookmarks,
-                     blocks, mutes, calls, livestreams). Requires --confirm.
+  --write            Allow write tools. Requires --confirm.
   --confirm          Acknowledge the risk of write actions (posts are public
                      immediately, the exact text should already be approved).
+  --days <n>         Window for `monitor` (default 7 days).
   --json             Print the full Grok JSON payload instead of just the text.
   --model <id>       Model to use (default: grok-4.7).
   --max-turns <n>    Cap agent turns to bound cost/time (default: 40).
@@ -36,7 +48,10 @@ Options:
 
 Examples:
   grok-x "Analyze my X profile and 5 similar accounts; give a growth strategy"
-  grok-x "Search X for mentions of cloudflare workers and summarize the top ones"
+  grok-x profile
+  grok-x profile "focus on content strategy, not audience growth"
+  grok-x monitor "cloudflare workers"
+  grok-x monitor "cloudflare workers" --days 30
   grok-x --write --confirm "Draft and post this exact update: <text>"
 EOF
 }
@@ -47,13 +62,15 @@ JSONFMT=0
 MODEL="grok-4.7"
 TURNS=40
 TIMEOUT=600
-TASK=()
+DAYS=7
+ARGS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --write)          WRITE=1; shift ;;
     --confirm)        CONFIRM=1; shift ;;
     --json)           JSONFMT=1; shift ;;
+    --days)           DAYS="$2"; shift 2 ;;
     --model)          MODEL="$2"; shift 2 ;;
     --max-turns)      TURNS="$2"; shift 2 ;;
     --timeout)        TIMEOUT="$2"; shift 2 ;;
@@ -62,16 +79,79 @@ while [[ $# -gt 0 ]]; do
       if [[ "$1" == --* ]]; then
         echo "grok-x: unknown option '$1'" >&2; usage >&2; exit 2
       fi
-      TASK+=("$1"); shift ;;
+      ARGS+=("$1"); shift ;;
   esac
 done
 
-if [[ ${#TASK[@]} -eq 0 ]]; then
-  echo "grok-x: a task is required." >&2
+build_task() {
+  local sub="${1:-}" term="${2:-}" extra="${3:-}"
+  if [[ "$sub" == "profile" ]]; then
+    cat <<'PROMPT'
+You are doing a READ-ONLY X growth analysis. Do NOT post, reply, like, follow, bookmark, or write anything. Use only X read/search tools.
+
+1. Identify the authenticated X account via get_users_me: handle, name, bio, follower_count, following_count, verified status, created_at.
+2. Analyze the owner's profile, pinned content, and recent posts/mentions. For posts, pull public_metrics (like_count, retweet_count, reply_count, quote_count, bookmark_count, impression_count) to gauge engagement. Note which posts/topics/formats get engagement and which do not.
+3. Infer the owner's NICHE from the bio + post content + hashtags.
+4. Find 5-8 comparable accounts in the SAME niche (search_posts_all / search_users / get_posts_counts_recent). For each, get profile (bio, followers) and a sample of high-performing posts + their metrics. Note the topics, formats, hooks, and cadence that earn them engagement.
+5. Produce an actionable GROWTH STRATEGY structured as: (a) current profile assessment + strengths/gaps; (b) niche positioning sentence; (c) 3-5 content pillars; (d) posting cadence & format mix; (e) specific engagement/community tactics that clearly work in the niche; (f) measurable growth targets (followers, engagement rate) for 30/90 days; (g) top 3 quick wins.
+
+Be specific and data-driven; reference real handles and numbers you used. Output the full strategy as your final message.
+PROMPT
+    if [[ -n "$extra" ]]; then
+      printf '\nEXTRA SCOPE/PRIORITY from the caller: %s\n' "$extra"
+    fi
+    return 0
+  fi
+
+  if [[ "$sub" == "monitor" ]]; then
+    local term_safe="${term//\"/}"
+    cat <<PROMPT
+You are doing a READ-ONLY X monitoring task. Do NOT post, reply, like, follow, bookmark, or write anything. Use only X read/search tools.
+
+Search X for occurrences of "${term_safe}" over the last ${DAYS} days. Report a short digest:
+- total count of matching posts in the window (prefer get_posts_counts_recent; note the tool you used)
+- the top 3-5 most notable posts: handle, one-line text summary, and engagement metrics
+- 2-3 themes or takeaways (what kinds of posts dominate, tone, who the key accounts are)
+- any emerging opportunity or risk for the owner
+
+Be concise and data-driven; reference real handles/numbers. Output the digest as your final message.
+PROMPT
+    if [[ -n "$extra" ]]; then
+      printf '\nEXTRA NOTE from the caller: %s\n' "$extra"
+    fi
+    return 0
+  fi
+
+  # No recognized subcommand: treat all args as a raw task.
+  printf '%s' "${ARGS[*]}"
+  return 0
+}
+
+if [[ ${#ARGS[@]} -eq 0 ]]; then
+  echo "grok-x: a task or subcommand is required." >&2
   usage >&2
   exit 1
 fi
-TASK_STR="${TASK[*]}"
+
+SUB="${ARGS[0]}"
+case "$SUB" in
+  profile)
+    EXTRA="${ARGS[*]:1}"
+    TASK_STR="$(build_task profile "" "$EXTRA")"
+    ;;
+  monitor)
+    if [[ ${#ARGS[@]} -lt 2 ]]; then
+      echo "grok-x: 'monitor' needs a search term: grok-x monitor \"<term>\"" >&2
+      exit 1
+    fi
+    TERM="${ARGS[1]}"
+    EXTRA="${ARGS[*]:2}"
+    TASK_STR="$(build_task monitor "$TERM" "$EXTRA")"
+    ;;
+  *)
+    TASK_STR="$(build_task raw)"
+    ;;
+esac
 
 if ! command -v grok >/dev/null 2>&1; then
   echo "grok-x: 'grok' not found on PATH. Install the Grok Build CLI first." >&2

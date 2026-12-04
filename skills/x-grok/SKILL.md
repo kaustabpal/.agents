@@ -28,14 +28,31 @@ Do **not** use it for plain Grok-model chat — that is a model call, not an X w
 
 ## How to run
 
-The wrapper lives in this skill directory: `./grok-x`.
+The wrapper lives in this skill directory: `./grok-x`. Three forms: two built-in
+subcommands (read-only) and a freeform task.
+
+### Subcommands
+
+```bash
+# Analyze the signed-in account + similar-niche accounts -> growth strategy
+./grok-x profile
+./grok-x profile "focus on content strategy, not audience growth"   # optional extra scope
+
+# Search X for a term over a window and produce a short digest
+./grok-x monitor "cloudflare workers"
+./grok-x monitor "cloudflare workers" --days 30
+```
+
+`profile` runs the growth-analysis prompt (account, niche, comparable accounts, strategy).
+`monitor <term>` runs a read-only digest: windowed count via `get_posts_counts_recent`,
+top posts with engagement, themes, and an owner-focused opening/risk. Both are read-only
+by design; they do not post.
+
+### Freeform task
 
 ```bash
 # Read-only (default) — safe, and write tools are blocked headlessly.
 ./grok-x "Search X for mentions of cloudflare workers in the last day; summarize the top 5"
-
-# Growth/niche analysis (read-only)
-./grok-x "Analyze my X profile, infer my niche, benchmark 5 similar accounts, and give a growth strategy"
 
 # Explicit write (posting, DMs, lists, bookmarks, blocks, mutes, calls, livestreams)
 ./grok-x --write --confirm "Draft and post this exact update: <text>"
@@ -47,6 +64,7 @@ Flags:
 |---|---|
 | *(none)* | Read-only. Uses `--permission-mode auto`. |
 | `--write --confirm` | Permit write tools via `--always-approve`. Both flags are required. |
+| `--days <n>` | Window for `monitor` (default 7 days). |
 | `--json` | Print the full Grok payload instead of just the answer text (for scripting). |
 | `--model <id>` | Model (default `grok-4.7`). |
 | `--max-turns <n>` | Cap agent turns (default 40) to bound cost. |
@@ -87,5 +105,7 @@ Flags:
 
 - No API key to configure: the X MCP uses X OAuth through the plugin's client ID.
 - **Every call spends the account's Grok plan credits.** Use `--model` and `--max-turns`
-  to bound expensive analyses (a full niche benchmark can be 8–12 turns). Check `grok usage`
-  for the balance.
+  to bound expensive analyses (a full niche benchmark can be 8–12 turns; a monitor digest
+  runs ~3–6 turns). Check `grok usage` for the balance.
+- `monitor` needs more than a handful of turns to complete; keep `--max-turns` at or above
+  the default (40). A very low cap (e.g. 6) can hit "max turns reached" before a digest lands.
