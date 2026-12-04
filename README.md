@@ -24,6 +24,7 @@ so there is exactly one copy to edit:
 | omp | `~/.omp/agent/AGENTS.md` → link | scans `~/.agents/skills/` |
 | pi | `~/.pi/agent/AGENTS.md` → link | scans `~/.agents/skills/` |
 | DeepSeek Harness (dsh) | `~/.dsh/AGENTS.md` → link | `~/.dsh/skills/<name>` → link |
+| Grok Build | `~/.grok/AGENTS.md` → link | scans `~/.agents/skills/` |
 | Claude Code | — | `~/.claude/skills/<name>` → link |
 
 dsh and this setup treat `~/.agents/` and `~/.dsh/skills` as **read-only ranked
@@ -74,7 +75,7 @@ Remote: fetch `https://github.com/kaustabpal/.agents.git`, push
 ## Verify
 
 ```sh
-diff <(cat ~/.omp/agent/AGENTS.md) ~/.agents/AGENTS.md   # also pi, dsh → empty
+diff <(cat ~/.omp/agent/AGENTS.md) ~/.agents/AGENTS.md   # also pi, dsh, grok → empty
 find ~/.agents ~/.dsh ~/.claude -xtype l                   # prints nothing
 git -C ~/.agents status -sb                                # ## main...origin/main
 ```
