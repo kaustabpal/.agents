@@ -1,0 +1,28 @@
+{
+  "name": "@caliper/pi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Caliper Pi agent config. Extensions and prompts forked from @adrianapan/pikit (MIT) and made independent of the upstream package.",
+  "license": "MIT",
+  "pi": {
+    "extensions": [
+      "./extensions/styled-outputs/index.ts",
+      "./extensions/footer/index.ts",
+      "./extensions/artifacts/index.ts",
+      "./extensions/chat-input/index.ts",
+      "./extensions/spinners/index.ts",
+      "./extensions/startup/index.ts",
+      "./extensions/llm-council/index.ts",
+      "./extensions/env-loader/index.ts"
+    ],
+    "prompts": [
+      "./prompts/handoff.md",
+      "./prompts/pickup.md"
+    ]
+  },
+  "dependencies": {
+    "diff2html": "^3.4.52",
+    "highlight.js": "^11.11.1",
+    "marked": "^18.0.5"
+  }
+}
