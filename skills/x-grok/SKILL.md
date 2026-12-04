@@ -56,6 +56,9 @@ by design; they do not post.
 
 # Explicit write (posting, DMs, lists, bookmarks, blocks, mutes, calls, livestreams)
 ./grok-x --write --confirm "Draft and post this exact update: <text>"
+
+# Render a monitor digest straight to a Markdown file
+./grok-x monitor "cloudflare workers" --format md --out x-digest.md
 ```
 
 Flags:
@@ -65,6 +68,9 @@ Flags:
 | *(none)* | Read-only. Uses `--permission-mode auto`. |
 | `--write --confirm` | Permit write tools via `--always-approve`. Both flags are required. |
 | `--days <n>` | Window for `monitor` (default 7 days). |
+| `--format <fmt>` | Output format: `text` (default, plain answer) or `md` (wrap in a `#`-heading doc). |
+| `--title <text>` | Heading for `--format md`. Default: `X monitor: <term>`, `X growth analysis` (profile), or `X report`. |
+| `--out <path>` | Write the rendered output to a file instead of stdout (creates parent dirs). |
 | `--json` | Print the full Grok payload instead of just the answer text (for scripting). |
 | `--model <id>` | Model (default `grok-4.7`). |
 | `--max-turns <n>` | Cap agent turns (default 40) to bound cost. |

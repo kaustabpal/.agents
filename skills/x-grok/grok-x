@@ -27,7 +27,7 @@ grok-x profile [scope...] [options]
 grok-x monitor "<term>" [extra...] [options]
 
 Run a task against X by delegating it to the Grok Build CLI (which has the X
-plugin / api.x.com/mcp attached). Returns the agent's answer as plain text.
+plugin / api.x.com/mcp attached).
 
 Subcommands (built-in read-only templates):
   profile                Analyze the signed-in account + similar-niche accounts and
@@ -40,7 +40,13 @@ Options:
   --confirm          Acknowledge the risk of write actions (posts are public
                      immediately, the exact text should already be approved).
   --days <n>         Window for `monitor` (default 7 days).
-  --json             Print the full Grok JSON payload instead of just the text.
+  --format <fmt>     Output: text (default; plain answer) or md (wrap in a Markdown doc
+                     with a # heading).
+  --title <text>     Title for --format md. Default: "X monitor: <term>", "X growth
+                     analysis" (profile), or "X report".
+  --out <path>       Write the rendered output to a file instead of stdout. Creates
+                     parent directories.
+  --json             Print the full Grok JSON payload instead of rendered output.
   --model <id>       Model to use (default: grok-4.7).
   --max-turns <n>    Cap agent turns to bound cost/time (default: 40).
   --timeout <s>      Shell timeout in seconds (default: 600).
@@ -50,8 +56,8 @@ Examples:
   grok-x "Analyze my X profile and 5 similar accounts; give a growth strategy"
   grok-x profile
   grok-x profile "focus on content strategy, not audience growth"
-  grok-x monitor "cloudflare workers"
   grok-x monitor "cloudflare workers" --days 30
+  grok-x monitor "cloudflare workers" --format md --out x-digest.md
   grok-x --write --confirm "Draft and post this exact update: <text>"
 EOF
 }
@@ -63,6 +69,9 @@ MODEL="grok-4.7"
 TURNS=40
 TIMEOUT=600
 DAYS=7
+FORMAT="text"
+TITLE=""
+OUTFILE=""
 ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -71,6 +80,9 @@ while [[ $# -gt 0 ]]; do
     --confirm)        CONFIRM=1; shift ;;
     --json)           JSONFMT=1; shift ;;
     --days)           DAYS="$2"; shift 2 ;;
+    --format)         FORMAT="$2"; shift 2 ;;
+    --title)          TITLE="$2"; shift 2 ;;
+    --out)            OUTFILE="$2"; shift 2 ;;
     --model)          MODEL="$2"; shift 2 ;;
     --max-turns)      TURNS="$2"; shift 2 ;;
     --timeout)        TIMEOUT="$2"; shift 2 ;;
@@ -82,6 +94,11 @@ while [[ $# -gt 0 ]]; do
       ARGS+=("$1"); shift ;;
   esac
 done
+
+if [[ "$FORMAT" != "text" && "$FORMAT" != "md" ]]; then
+  echo "grok-x: --format must be 'text' or 'md' (got '$FORMAT')." >&2
+  exit 2
+fi
 
 build_task() {
   local sub="${1:-}" term="${2:-}" extra="${3:-}"
@@ -134,10 +151,13 @@ if [[ ${#ARGS[@]} -eq 0 ]]; then
 fi
 
 SUB="${ARGS[0]}"
+TERM=""
+DEFAULT_TITLE="X report"
 case "$SUB" in
   profile)
     EXTRA="${ARGS[*]:1}"
     TASK_STR="$(build_task profile "" "$EXTRA")"
+    DEFAULT_TITLE="X growth analysis"
     ;;
   monitor)
     if [[ ${#ARGS[@]} -lt 2 ]]; then
@@ -147,6 +167,7 @@ case "$SUB" in
     TERM="${ARGS[1]}"
     EXTRA="${ARGS[*]:2}"
     TASK_STR="$(build_task monitor "$TERM" "$EXTRA")"
+    DEFAULT_TITLE="X monitor: $TERM"
     ;;
   *)
     TASK_STR="$(build_task raw)"
@@ -187,14 +208,8 @@ if [[ $RC -ne 0 ]]; then
   exit $RC
 fi
 
-# Emit the result. If --json, print the raw payload (useful for scripting).
-if [[ $JSONFMT -eq 1 ]]; then
-  cat "$OUT"
-  exit 0
-fi
-
-# Otherwise print just the assistant text. Guard against non-JSON output.
-python3 - "$OUT" <<'PY'
+# Extract the assistant text (fail fast on a Grok-level error).
+TEXT="$(python3 - "$OUT" <<'PY'
 import json, sys
 path = sys.argv[1]
 try:
@@ -204,8 +219,36 @@ except Exception as e:
     print(open(path).read())
     sys.exit(1)
 if d.get("is_error") or d.get("subtype") == "error":
-    print(d.get("result") or d.get("text") or d.get("error", ""), file=sys.stderr)
+    sys.stderr.write((d.get("result") or d.get("text") or d.get("error", "")) + "\n")
     sys.exit(1)
-text = d.get("text") or d.get("result") or ""
-print(text)
+print(d.get("text") or d.get("result") or "")
 PY
+)"
+
+# Raw JSON mode bypasses formatting.
+if [[ $JSONFMT -eq 1 ]]; then
+  if [[ -n "$OUTFILE" ]]; then
+    mkdir -p "$(dirname "$OUTFILE")"
+    cp "$OUT" "$OUTFILE"
+    echo "grok-x: wrote $OUTFILE"
+  else
+    cat "$OUT"
+  fi
+  exit 0
+fi
+
+RENDER="$TEXT"
+if [[ "$FORMAT" == "md" ]]; then
+  [[ -z "$TITLE" ]] && TITLE="$DEFAULT_TITLE"
+  RENDER="# $TITLE
+
+$TEXT"
+fi
+
+if [[ -n "$OUTFILE" ]]; then
+  mkdir -p "$(dirname "$OUTFILE")"
+  printf '%s\n' "$RENDER" > "$OUTFILE"
+  echo "grok-x: wrote $OUTFILE"
+else
+  printf '%s\n' "$RENDER"
+fi
