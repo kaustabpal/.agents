@@ -1,6 +1,6 @@
 ---
 name: general-online-research
-description: Use for general web research tasks — researching a business, person, topic, market, or verifying a claim, and for comparison or estimation questions. This is the Chief of Staff's day-to-day open-web research skill. Does NOT apply to X Research, which draws from a fixed pool of X posts, replies, and metrics (use x-grok for that). Encodes the research process: define the question, break it down, search broad then narrow, prefer original sources, test competing claims, cite only opened pages, and report with fixed likelihood words and a separate evidence-strength rating.
+description: "Use for general web research tasks — researching a business, person, topic, market, or verifying a claim, and for comparison or estimation questions. This is the Chief of Staff's day-to-day open-web research skill. Does NOT apply to X Research, which draws from a fixed pool of X posts, replies, and metrics (use x-grok for that). Encodes the research process: define the question, break it down, search broad then narrow, prefer original sources, test competing claims, cite only opened pages, and report with fixed likelihood words and a separate evidence-strength rating."
 ---
 
 # General online research
