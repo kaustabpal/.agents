@@ -11,7 +11,8 @@ all read the same instructions and skills. Backed up on GitHub
 |---|---|
 | `AGENTS.md` | The canonical agent instructions — identity, fact-checking, reasoning discipline, citation rules, Cloudflare, shared-skill rules. |
 | `skills/` | Canonical sources for shared Agent Skills. |
-| `.gitignore` | Ignores `.DS_Store`. |
+| `pi/` | Self-contained Pi config: extensions + prompts + configs forked from @adrianapan/pikit. Loaded by Pi as a local package source; `pi/setup.sh` re-wires it on a fresh machine. |
+| `.gitignore` | Ignores `.DS_Store`, `**/node_modules/`, `.ruff_cache`. |
 | `README.md` | This overview. |
 
 ## How each agent sees it
@@ -62,6 +63,17 @@ git -C ~/.agents push
 
 Remote: fetch `https://github.com/kaustabpal/.agents.git`, push
 `git@github.com:kaustabpal/.agents.git` (SSH). Branch is `main`.
+
+## Fresh-clone bootstrap
+
+```sh
+git clone git@github.com:kaustabpal/.agents.git ~/.agents
+bash ~/.agents/pi/setup.sh
+```
+
+See [`pi/README.md`](pi/README.md) for the Pi package details. Each harness
+still exposes `AGENTS.md` and `skills/` through its own symlinks; the Pi package
+is wired by `pi/setup.sh`.
 
 ## Caveats
 

@@ -10,6 +10,9 @@ to be installed.
 - **Extensions** (loaded as a Pi package): `styled-outputs`, `footer`,
   `artifacts`, `chat-input`, `spinners`, `startup`, `llm-council`, `env-loader`.
 - **Prompts**: `handoff.md`, `pickup.md`.
+- **Configs**: `footer.json`, `spinners.json` (symlinked into
+  `~/.pi/agent/configs/`).
+- **`setup.sh`**: bootstrap for a fresh machine.
 
 Every extension reads its user config from `~/.pi/agent/configs/<name>.json` and
 its runtime dependencies from this package's `node_modules`, so it does not
@@ -18,32 +21,43 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 
 ## Dependencies
 
-Runtime packages imported by the extensions live in `dependencies` and are
-installed into this directory:
+Runtime packages imported by the extensions live in `dependencies`:
 
 ```sh
 npm install
 ```
 
 Only `artifacts` pulls third-party npm packages (`diff2html`, `highlight.js`,
-`marked`). Host-provided packages (Pi itself, `typebox`) are declared as
-`peerDependencies` with `"*"` so the Pi extension loader maps them to its own
-copies and no duplicate-module warning is emitted.
+`marked`). Host-provided packages (Pi itself, `typebox`) are **not** declared or
+bundled here — Pi's extension loader maps them to its own copies, so a fresh
+`npm install` in this package installs only the 3 runtime deps and no
+duplicate-module warning is emitted.
 
-## Setup
+## Fresh-clone bootstrap
 
-Reference this directory as a **local package source** in
-`~/.pi/agent/settings.json`:
+On a new machine (after installing Pi and cloning `~/.agents`):
 
-```json
-"packages": [
-  "...other packages...",
-  "/Users/kaustab/.agents/pi"
-]
+```sh
+git clone git@github.com:kaustabpal/.agents.git ~/.agents
+bash ~/.agents/pi/setup.sh
 ```
 
-Then remove the old `npm:@adrianapan/pikit` entry and uninstall it. On other
-machines, clone `.agents` and run `npm install` inside `pi/` before starting Pi.
+`setup.sh` is idempotent and:
+
+1. Installs the runtime npm deps into `pi/node_modules`.
+2. Symlinks `pi/configs/*.json` into `~/.pi/agent/configs/` (the path the
+   extensions read from). It will not overwrite an existing real config file.
+3. Adds the local package source `/Users/<user>/.agents/pi` to
+   `~/.pi/agent/settings.json` `packages` if it isn't already there.
+
+Run `bash ~/.agents/pi/setup.sh --help` for flags (`--skip-npm` skips step 1).
+
+## How Pi loads it
+
+`.agents/pi` is a **local package source** in `~/.pi/agent/settings.json`. Its
+`package.json` `pi` field lists the extensions and prompts to load. Pi reads the
+manifest on startup; local packages are loaded in place and are never reinstalled
+by Pi.
 
 ## Upstream
 
