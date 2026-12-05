@@ -13,7 +13,8 @@
       "./extensions/spinners/index.ts",
       "./extensions/startup/index.ts",
       "./extensions/llm-council/index.ts",
-      "./extensions/env-loader/index.ts"
+      "./extensions/env-loader/index.ts",
+      "./extensions/auto-session-name/index.ts"
     ],
     "prompts": [
       "./prompts/handoff.md",
