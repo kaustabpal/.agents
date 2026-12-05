@@ -1,12 +1,17 @@
 /**
  * auto-session-name — name each Pi session from the conversation, omp-style.
  *
- * Mirrors omp's title-generator: on the first user message, make a small
- * dedicated LLM call to the configured provider to produce a short hyphenated
- * label of the task (e.g. fix-login-redirect), then set the session name.
+ * On the first user message it makes a small dedicated LLM call to the
+ * configured provider to produce a short hyphenated task label (e.g.
+ * fix-login-redirect) and sets the session name.
+ *
+ * On later substantive user messages it asks the model to look at the current
+ * session title + the latest message and decide: same task (keep the title) or
+ * task changed (emit a new label). So the tab renames as the work pivots, but
+ * does not churn on ordinary follow-ups.
  *
  * Falls back to a slug of the first user message if the model call fails, so a
- * tab is never labelled `project:branch` and always reflects the conversation.
+ * tab is never labelled `project:branch`.
  *
  * Pi reports the name over the Program Status Protocol (OSC 7501), and the Rex
  * listener (~/.config/rex/pi-name-tabs.lua) copies it onto the tab label.
@@ -20,6 +25,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 const MAX_WORDS = 4;
 const TITLE_MAX_TOKENS = 80;
 const TITLE_TIMEOUT_MS = 30_000;
+const SUBSTANTIVE_MIN_WORDS = 3;
 
 /** Turn free text into a short hyphenated label, e.g. "fix the login redirect" -> "fix-the-login-redirect". */
 function slugify(text: string): string | undefined {
@@ -49,6 +55,35 @@ function messageText(content: unknown): string | undefined {
     return parts.join(" ").trim() || undefined;
   }
   return undefined;
+}
+
+function wordCount(text: string): number {
+  const matches = text.match(/\S+/g);
+  return matches ? matches.length : 0;
+}
+
+/** Normalize a model reply to a canonical hyphenated label. */
+function normalizeLabel(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "");
+}
+
+/** Only rename when the new label shares few words with the current one, so a
+ * same-task reword (e.g. fix-login-redirect -> fix-login-error-handling) does
+ * not churn the tab, while a real pivot (setup-ci-pipeline) does. */
+function shouldRename(current: string | undefined, next: string): boolean {
+  if (!current) return true;
+  if (current === next) return false;
+  const set = (label: string) => new Set(label.split("-").filter(Boolean));
+  const a = set(current);
+  const b = set(next);
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared++;
+  const ratio = shared / Math.max(a.size, b.size);
+  return ratio < 0.5;
 }
 
 interface ProviderConfig {
@@ -84,10 +119,22 @@ function readProviderConfig(): ProviderConfig | undefined {
   };
 }
 
-/** One-shot title via the provider's OpenAI-compatible chat completions endpoint. */
-async function generateTitle(firstUserText: string): Promise<string | undefined> {
+/**
+ * One-shot title via the provider's OpenAI-compatible chat completions endpoint.
+ * `currentName`, when present, lets the model keep the title if the task is
+ * unchanged and emit a new label if it has pivoted.
+ */
+async function generateTitle(
+  userText: string,
+  currentName: string | undefined,
+): Promise<string | undefined> {
   const cfg = readProviderConfig();
   if (!cfg || cfg.api !== "openai-completions") return undefined; // OpenAI-compat providers only for now
+
+  const hasCurrent = typeof currentName === "string" && currentName.length > 0;
+  const userContent = hasCurrent
+    ? `Current session title: "${currentName}"\nLatest user message: "${userText}"`
+    : `Latest user message: "${userText}"`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TITLE_TIMEOUT_MS);
@@ -104,9 +151,9 @@ async function generateTitle(firstUserText: string): Promise<string | undefined>
           {
             role: "system",
             content:
-              "Reply with exactly 2-4 lowercase words joined by hyphens naming the task, e.g. fix-login-redirect. No explanation, no punctuation, no period.",
+              "You generate short session-title labels for a coding agent. The label is 2-4 lowercase words joined by hyphens naming the task, e.g. fix-login-redirect. Reply with only the label, nothing else. If a current session title is given and the task has not changed, reply with exactly that current title.",
           },
-          { role: "user", content: firstUserText },
+          { role: "user", content: userContent },
         ],
         max_tokens: TITLE_MAX_TOKENS,
         // vLLM: keep the reasoning model from burning the budget on thinking.
@@ -120,12 +167,7 @@ async function generateTitle(firstUserText: string): Promise<string | undefined>
     };
     const content = data.choices?.[0]?.message?.content;
     if (typeof content !== "string") return undefined;
-    const cleaned = content
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .replace(/-{2,}/g, "");
-    return cleaned || undefined;
+    return normalizeLabel(content) || undefined;
   } catch {
     return undefined;
   } finally {
@@ -134,17 +176,29 @@ async function generateTitle(firstUserText: string): Promise<string | undefined>
 }
 
 export default function autoSessionNameExtension(pi: ExtensionAPI) {
-  let titled = false;
+  let hadFirst = false;
 
   pi.on("message_start", (ev) => {
-    if (titled || pi.getSessionName()) return;
     if (ev.message?.role !== "user") return;
     const text = messageText(ev.message.content);
     if (!text) return;
-    titled = true;
+
+    const isFirst = !hadFirst;
+    hadFirst = true;
+    // skip terse acknowledgements ("yes", "ok", "continue") after the first message
+    if (!isFirst && wordCount(text) < SUBSTANTIVE_MIN_WORDS) return;
+
+    const current = pi.getSessionName();
     void (async () => {
-      const label = (await generateTitle(text)) ?? slugify(text);
-      if (label) pi.setSessionName(label);
+      const label = await generateTitle(text, current);
+      if (label) {
+        if (shouldRename(current, label)) pi.setSessionName(label);
+        return;
+      }
+      if (isFirst) {
+        const slug = slugify(text);
+        if (slug && slug !== current) pi.setSessionName(slug);
+      }
     })();
   });
 }
