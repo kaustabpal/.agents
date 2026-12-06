@@ -1,0 +1,5 @@
+{
+  "$comment": "Optional config for the time-inject extension. Copy to ~/.pi/agent/configs/time-inject.json (or into ~/.agents/pi/configs/ and re-run bash ~/.agents/pi/setup.sh), then /reload. Omit any field to use its default.",
+  "language": "en",
+  "injectSystemPrompt": false
+}

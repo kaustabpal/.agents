@@ -9,7 +9,7 @@ to be installed.
 
 - **Extensions** (loaded as a Pi package): `styled-outputs`, `footer`,
   `artifacts`, `chat-input`, `spinners`, `startup`, `llm-council`, `env-loader`,
-  `auto-session-name`.
+  `auto-session-name`, `time-inject`.
 - **Prompts**: `handoff.md`, `pickup.md`.
 - **Configs**: `footer.json`, `spinners.json` (symlinked into
   `~/.pi/agent/configs/`).
