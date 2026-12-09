@@ -15,12 +15,18 @@
  *
  * Pi reports the name over the Program Status Protocol (OSC 7501), and the Rex
  * listener (~/.config/rex/pi-name-tabs.lua) copies it onto the tab label.
+ *
+ * Terminal title: Pi builds its own window/tab title as `${APP_TITLE} - <name> - <cwd>`
+ * where APP_TITLE defaults to the π glyph. This extension also overrides the
+ * terminal title on session start and on every rename, dropping the π prefix so
+ * it reads `<session> - <cwd>` (or just `<cwd>` before a name is set). Pure
+ * cosmetic; the session name itself never contains the π.
  */
 
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { basename, join } from "node:path";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const MAX_WORDS = 4;
 const TITLE_MAX_TOKENS = 80;
@@ -177,6 +183,36 @@ async function generateTitle(
 
 export default function autoSessionNameExtension(pi: ExtensionAPI) {
   let hadFirst = false;
+
+  /** Set the terminal/window title without Pi's "π" brand prefix. */
+  function setCleanTitle(ctx: ExtensionContext): void {
+    if (!ctx.hasUI) return;
+    try {
+      const session = pi.getSessionName();
+      const cwd = basename(ctx.cwd);
+      const title = session ? `${session} - ${cwd}` : cwd;
+      // Defer one tick: Pi re-writes its own `π - <name> - <cwd>` title
+      // synchronously on these same events, and we want ours to win.
+      setTimeout(() => {
+        try {
+          ctx.ui.setTitle(title);
+        } catch {
+          /* noop */
+        }
+      }, 0);
+    } catch {
+      /* noop */
+    }
+  }
+
+  // Pi prepends its brand glyph to the terminal title (`π - <session> - <cwd>`).
+  // Re-apply a clean title when a session starts and whenever it is renamed.
+  pi.on("session_start", (_event, ctx) => {
+    setCleanTitle(ctx);
+  });
+  pi.on("session_info_changed", (_event, ctx) => {
+    setCleanTitle(ctx);
+  });
 
   pi.on("message_start", (ev) => {
     if (ev.message?.role !== "user") return;
