@@ -27,21 +27,31 @@ export interface KeyMap {
   "plan-mode.toggle": string;
 }
 
-function buildTipsColumn(theme: Theme, keyMap: KeyMap): string[] {
+/** Which mode extensions are actually loaded (so tips only show for real ones). */
+export interface ModeAvailability {
+  chat: boolean;
+  plan: boolean;
+}
+
+function buildTipsColumn(theme: Theme, keyMap: KeyMap, modes: ModeAvailability): string[] {
   const dim = (s: string) => theme.fg("dim", s);
   const modelKey = keyMap["app.model.cycleForward"];
   const thinkingKey = keyMap["app.thinking.cycle"];
-  const chatKey = keyMap["chat-mode.toggle"];
-  const planKey = keyMap["plan-mode.toggle"];
-  return [
+  const tips = [
     "",
     ` ${dim("/")} for commands`,
     ` ${dim("!")} to run bash`,
-    ` ${dim(chatKey)} toggle chat mode`,
-    ` ${dim(planKey)} toggle plan mode`,
+  ];
+  // Only advertise toggles for modes that are actually installed — the mode
+  // extensions set __chatMode / __planMode at load, so their absence means the
+  // shortcut is unbound and the tip would be stale.
+  if (modes.chat) tips.push(` ${dim(keyMap["chat-mode.toggle"])} toggle chat mode`);
+  if (modes.plan) tips.push(` ${dim(keyMap["plan-mode.toggle"])} toggle plan mode`);
+  tips.push(
     ` ${dim(modelKey)} cycle model`,
     ` ${dim(thinkingKey)} cycle thinking`,
-  ];
+  );
+  return tips;
 }
 
 function buildRightColumn(theme: Theme, counts: LoadedCounts): string[] {
@@ -65,6 +75,7 @@ export function renderBox(
   counts: LoadedCounts,
   termWidth: number,
   keyMap: KeyMap,
+  modes: ModeAvailability,
 ): string[] {
   const minLayoutWidth = 44;
   if (termWidth < minLayoutWidth) return [];
@@ -80,7 +91,7 @@ export function renderBox(
 
   const leftLines = buildLeftColumn(theme, leftCol);
   const configLines = buildRightColumn(theme, counts);
-  const tipsLines = buildTipsColumn(theme, keyMap);
+  const tipsLines = buildTipsColumn(theme, keyMap, modes);
 
   const lines: string[] = [];
   lines.push("");

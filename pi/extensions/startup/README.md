@@ -21,6 +21,8 @@ A startup header for the pi coding agent. Displays a three-column welcome box at
 | Centre | Counts of extensions, skills, MCP configs, prompt templates, and context files |
 | Right | Keyboard shortcuts |
 
+The `toggle chat mode` and `toggle plan mode` tips only render when the corresponding `chat-mode` / `plan-mode` extension is actually loaded (detected the same way the footer does — via the `__chatMode` / `__planMode` globals those extensions set). If the modes aren't installed, those two tips are omitted so the header never advertises a shortcut that is unbound.
+
 ## Loaded counts discovery
 
 The extension counts what is active via pi's command registry and standard pi paths:

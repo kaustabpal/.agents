@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { discoverLoadedCounts } from "./discovery.js";
 import { renderBox } from "./layout.js";
-import type { KeyMap } from "./layout.js";
+import type { KeyMap, ModeAvailability } from "./layout.js";
 
 /** Read shortcuts.toggleMode from an extension config; fall back to default. */
 function readToggleMode(configName: string, fallback: string): string {
@@ -35,7 +35,15 @@ export default function startup(pi: ExtensionAPI) {
 
     ctx.ui.setHeader((_tui, theme) => ({
       render(termWidth: number): string[] {
-        return renderBox(theme, counts, termWidth, keyMap);
+        // Only advertise toggles for modes that are actually loaded. The
+        // mode extensions set these globals eagerly at module load, so their
+        // presence means the shortcut is bound; absence means the tip would be
+        // stale and the key would do nothing.
+        const modes: ModeAvailability = {
+          chat: typeof (globalThis as Record<string, unknown>).__chatMode === "object",
+          plan: typeof (globalThis as Record<string, unknown>).__planMode === "object",
+        };
+        return renderBox(theme, counts, termWidth, keyMap, modes);
       },
       invalidate() {},
     }));
