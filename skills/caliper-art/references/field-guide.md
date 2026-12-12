@@ -1,13 +1,13 @@
-# A world, not a recurring set
+# Caliper drawing standard (mandatory)
 
-The two supplied pixel drawings define the style. Their subjects do not define the subject of the next picture. These notes replace the temporary clipboard files. Use them without loading extra source material.
+Match the drawing style of the night desk study, not its contents. There is no recurring room, character or prop. Apply these rules to every subject, including landscapes and abstract metaphors.
 
-## How to draw it
+- **Composition.** Concentrate detail on one side. Leave the opposite third of a card or half of a wide banner nearly empty. A sparse trail of dots low in the frame can suggest a surface receding into the dark. Never divide the image into panels.
+- **Line.** Draw like a manga illustrator working on a fine square pixel grid. Curve a contour in tiny steps, usually one cell thick. Break the line on the shadow side. A few short, precise interior strokes separate overlapping planes. Distant forms recede into dotted outlines. Avoid thick outlines and chunky sprite silhouettes.
+- **Light.** One small source illuminates nearby surfaces. Let the brightest planes read as clean white shapes with a few dark interior marks. Keep highlights on adjacent edges narrow and broken. The far side of each object merges into the surrounding charcoal.
+- **Screentone.** Use three inks: deep charcoal #0f0e13, silver grey #a0a0a0 and white #ffffff. Set white dots against silver near the light and silver dots against charcoal in shadow. Tight checks loosen into evenly spaced isolated squares, then disappear. Keep the grid consistent and the empty field clean. No smooth glow, noise blanket or stark two-ink conversion.
 
-- **Portrait study: shape.** Look at how few marks describe a plane. The hair reads as one slab of black with irregular steps along its edge. The cheek is almost untouched paper. A few pixels cut a corner or turn a line. Give a cliff, a shell or a folded sail that same economy. Do not import the portrait.
-- **Wide night study: space.** At first the left side looks empty. A few dots near the bottom gather into a plane. The eye follows it into a tight pool of light on the right. A dark foreground shape interrupts that light, while the far background is barely suggested. Let the light reveal just enough of a new environment to give it depth. The dark can be a sea, a cavern, a street or the inside of a tiny object.
-- **Light and grain.** Let large black and white shapes do most of the work. Use a narrow broken rim on the lit side and lose the opposite edge. Translate the references' intermediate values into patches of ordered square dots. Use a coarser, consistent pixel grid, not film grain, glow or a blanket of noise. Keep the empty field clean. Output inks: black #000000 and paper #f4f4f4.
-- **DEDSEC ink and movement.** In the hand studies, the gap between fingers tells you the gesture. In the mummy studies, a large near shape and a small far shape create depth. In the screamer drawings, short black wedges make a flat white plane turn. Use those devices on any subject. Borrow no characters, logos, lettering, horror clichés or glitch overlays. Keep franchise names out of prompts.
+**Acceptance test:** At thumbnail size, look for a single luminous cluster in uninterrupted darkness. At full size, look for delicate contour decisions, distinct grey halftone patches and crisp white highlights. Reject a generic dithered photo or stencil even if the palette is correct.
 
 ## How far to abstract
 

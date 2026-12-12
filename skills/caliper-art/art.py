@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 SIZES = {"card": (1200, 630), "banner": (1500, 500)}
+INKS = ((15, 14, 19), (160, 160, 160), (255, 255, 255))
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
 
@@ -30,26 +31,30 @@ def prompt(scene, side, size, figure="none"):
     w, h = size
     empty = "left" if side == "right" else "right"
     space = "half" if w / h >= 2.5 else "third"
-    return f"""Draw one original, wordless editorial illustration in monochrome pixel art, landscape {w} x {h}.
+    return f"""Draw one original, wordless nocturnal manga illustration in fine pixel art, landscape {w} x {h}.
 
 {scene.strip()}
 
-{FIGURES[figure]} Keep the visual metaphor on the {side}, clear of the crop. Let the {empty} {space} fall away into uninterrupted black. One quiet, slightly uncanny moment at night. Preserve the sense of depth with overlap, stark scale differences and one source of light. Draw only the scene described.
+{FIGURES[figure]} Group the detail on the {side}, safely inside the crop. Keep the {empty} {space} almost entirely still, deep charcoal (#0f0e13). Let a few widely spaced dots along the lower plane lead into the scene. Draw only the scene described.
 
-Use black (#000000) and paper white (#f4f4f4). Build a bold silhouette from chunky stair-stepped edges and broad unbroken ink shapes. Carve a few sharp wedges of black into the light. Give the focal edge a thin broken white rim. Shade only the turning planes and the reach of the light with a regular checker of square pixels, thinning to isolated dots then absolute black. Let shadow edges disappear. Keep the image legible at thumbnail size.
+Use delicate one-cell pixel contours on a fine, consistent square grid. Turn curves in tiny steps. Pick out seams and overlapping forms with short broken strokes. Lose the unlit edges in the background. Give distant shapes only faint dotted outlines.
 
-No text, glyphs, numerals, logo, watermark, interface, border, explanatory diagram, glitch effects, scanlines, color, smooth gray fills, gradients, bloom, blur, or photographic textures."""
+One small, bright light source. Reserve clean white (#ffffff) for the nearest lit planes and narrow rim highlights. Shade in silver grey (#a0a0a0) with regular manga screentone: tight checker patches beside the light, opening into rows of isolated square dots, then bare charcoal. Let this pattern describe the light falling across surfaces. The thumbnail should read as one quiet pool of light in a large dark space.
+
+No text, glyphs, logos, watermark, UI, frame, diagram, chunky sprite outlines, two-tone stencil, smooth gradients, airbrushed glow, random grain, scanlines, or photographic textures."""
 
 
 def screen(cells):
-    """Crush near-black haze and keep highlights solid. Screen only midtones."""
+    """Dither between adjacent inks, keeping the three flat tones clean."""
     ink = bytearray()
     for i, level in enumerate(cells.tobytes()):
         y, x = divmod(i, cells.width)
-        threshold = 24 + (BAYER[y % 4][x % 4] + 0.5) * (220 - 24) / 16
-        ink.append(1 if level > threshold else 0)
-    if min(ink) == max(ink):
-        raise ValueError("blank result: check source, contrast and crop")
+        t = (BAYER[y % 4][x % 4] + 0.5) / 16
+        # Leave a narrow dead band around silver to avoid speckling flat fills.
+        if level < 160:
+            ink.append(int(level > 24 + t * (152 - 24)))
+        else:
+            ink.append(1 + int(level > 168 + t * (244 - 168)))
     return bytes(ink)
 
 
@@ -78,26 +83,26 @@ def finish(args, size):
     cells = field.resize(grid, method)
 
     dots = Image.frombytes("P", grid, screen(cells))
-    dots.putpalette([0, 0, 0, 244, 244, 244])
+    dots.putpalette([channel for rgb in INKS for channel in rgb])
     final = dots.resize(field.size, Image.Resampling.NEAREST).crop((0, 0, w, h))
     buf = BytesIO()
-    final.save(buf, format="PNG", bits=1, optimize=True)
+    final.save(buf, format="PNG", bits=2, optimize=True)
     data = buf.getvalue()
     if len(data) >= 300_000:
         raise ValueError("over 300 KB: try a larger --pixel setting")
     with Image.open(BytesIO(data)) as check:
-        colors = {rgb: count for count, rgb in check.convert("RGB").getcolors(2) or []}
-        if check.size != size or colors.keys() != {(0, 0, 0), (244, 244, 244)}:
-            raise ValueError("invalid PNG dimensions or palette")
-        black = colors[(0, 0, 0)] / (w * h)
+        colors = {rgb: count for count, rgb in check.convert("RGB").getcolors(3) or []}
+        if check.size != size or colors.keys() != set(INKS):
+            raise ValueError("expected charcoal, silver and white: check source tones and crop")
+        dark = colors[INKS[0]] / (w * h)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("xb") as out:
         out.write(data)
-    print(f"{args.output}: {w}x{h}, {len(data):,} bytes, {black:.1%} black")
+    print(f"{args.output}: {w}x{h}, {len(data):,} bytes, {dark:.1%} charcoal")
     margin = w // (2 if w / h >= 2.5 else 3)
     quiet = max(final.crop((x, 0, x + margin, h)).histogram()[0]
                 for x in (0, w - margin)) / (margin * h)
-    if black < 0.65 or black > 0.98 or quiet < 0.95:
+    if dark < 0.65 or dark > 0.98 or quiet < 0.95:
         print("Review composition: check for busy margins or a lost subject.")
 
 
@@ -114,7 +119,7 @@ def main():
     render.add_argument("-o", "--output", type=Path, required=True)
     render.add_argument("--anchor", choices=("left", "center", "right"), default="center",
                         help="which edge to retain when cropping wide artwork")
-    render.add_argument("--pixel", type=int, choices=range(1, 9), default=3)
+    render.add_argument("--pixel", type=int, choices=range(1, 9), default=2)
     render.add_argument("--nearest", action="store_true", help="sample aligned pixel art without averaging")
     for command in (brief, render):
         shape = command.add_mutually_exclusive_group()

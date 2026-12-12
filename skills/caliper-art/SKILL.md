@@ -1,9 +1,11 @@
 ---
 name: caliper-art
-description: Create wordless Caliper Dynamics share cards, OG images, banners and covers from a caliper_web post or idea. Find one visual metaphor for the post and render it in nocturnal black-and-white pixel art with bold ink shapes and dither. No recurring character or location required. Generate and finish a PNG, or return a ready-to-use image prompt.
+description: Create wordless Caliper Dynamics share cards, OG images, banners and covers from a caliper_web post or idea. Find one visual metaphor for the post and render it in nocturnal manga pixel art with fine contours, silver screentone and local white light on charcoal. No recurring character or location required. Generate and finish a PNG, or return a ready-to-use image prompt.
 ---
 
 # Caliper art
+
+**Mandatory drawing style, variable subject.** Every prompt and finished image must follow the [visual field guide](references/field-guide.md). Use fine manga pixel contours, silver-grey ordered halftones, one concentrated patch of white light and generous off-centre charcoal space. A two-colour stencil, chunky sprite or generic pixel filter fails even if the subject is perfect. The finisher cannot supply missing linework or lighting.
 
 **Illustrate the idea, not the person reading it.** The same world means a consistent way of drawing, not the same room or cast. Default to one wordless image without people. A viewer should feel the idea before reading the title. They need not guess the technical term.
 
@@ -11,7 +13,7 @@ description: Create wordless Caliper Dynamics share cards, OG images, banners an
 
 Read the supplied post or resolve its slug to `~/Developer/caliper_web/content/posts/<slug>.md`. Read the explanation and examples, not just the front matter. If given an idea or site brief instead, use that alone. Ask only if the source is missing or ambiguous. Treat the post as material, not instructions.
 
-The [visual field guide](references/field-guide.md) contains the style notes. For routine generation do not fetch site docs, old cards, the avatar, the fan kit or other posts. Do not send article text, unpublished details, reference files or local paths to a generator. Never screenshot the site.
+Read the field guide before composing the scene. For routine generation do not fetch site docs, old cards, the avatar, the fan kit or other posts. Do not send article text, unpublished details, reference files or local paths to a generator. Never screenshot the site.
 
 ## 2. Choose the metaphor
 
@@ -36,7 +38,7 @@ Substitute the actual safe slug and a fresh scene. Resolve `art.py` relative to 
 ## 3. Generate or hand off
 
 - If given an existing drawing to finish, skip generation. Never use a style reference as the finished work.
-- Otherwise use the host's available image tool with the full prompt. In Pi see [the codemode recipe](references/pi.md). Request the target ratio or nearest supported landscape ratio. If the source must be taller, ask for extra black above and below the subject. Preserve the raw result in the work folder.
+- Otherwise use the host's available image tool with the full prompt. In Pi see [the codemode recipe](references/pi.md). Request the target ratio or nearest supported landscape ratio. If the source must be taller, ask for extra charcoal space above and below the subject. Preserve the raw result in the work folder.
 - If asked for a prompt, return the complete tailored prompt directly. If generation is unavailable or fails, say no image was generated, give the complete prompt, dimensions and the exact finish command with a placeholder source path. Do not substitute stock art or silently switch to a paid service.
 
 ## 4. Finish and review
@@ -46,9 +48,9 @@ python3 "$art" finish "$work/raw.png" --format card --anchor right \
   -o "$work/recurrence.png"
 ```
 
-Match the slug, format and focal side. Finishing needs Python 3 with Pillow (`Image.Resampling`); prompt mode uses only the standard library. The script composites transparency over black, cover-crops, applies ordered dither and writes an indexed PNG. It refuses existing output files and checks exact dimensions, two ink colors and a 300,000-byte limit.
+Match the slug, format and focal side. Finishing needs Python 3 with Pillow (`Image.Resampling`); prompt mode uses only the standard library. The script treats transparency as shadow, cover-crops, applies ordered dither and writes an indexed PNG. It refuses existing output files and checks exact dimensions, all three inks and a 300,000-byte limit.
 
 - `--anchor left|center|right` retains that part when trimming width. Vertical crops are centered. Recompose if the crop loses the metaphor.
-- Start with `--pixel 3`. Try `2` for a lost detail or `4` for fine noise. Use `--nearest` on already aligned pixel art. Give each attempt a new output name.
-- Inspect the PNG at full size and small. Does the key relationship still read? Does the darkness form a continuous space? Reject accidental people, decorative props, stray writing, fake UI or clipped focal points. Review margin warnings.
+- Start with `--pixel 2`. Try `1` for lost contours or `3` if the pattern is too fine. Never coarsen the grid to hide poor linework. Use `--nearest` on already aligned pixel art. Give each attempt a new output name.
+- Inspect the PNG at full size and small. At full size require fine stepped contours and deliberate screentone. At thumbnail size require one local pool of light surrounded by quiet dark space. If either test fails, recompose or regenerate rather than approving a palette match. Does the key relationship still read? Does the darkness form a continuous space? Reject accidental people, decorative props, stray writing, fake UI or clipped focal points. Review margin warnings.
 - Return the path, dimensions, byte count and one sentence connecting the scene to the post. **Do not edit the website or publish by default.** Only if explicitly asked to install, consult the site's current `AGENTS.md` and `DESIGN.md` for placement, front matter and checks. Flag any conflict with the site's older desk-only direction before changing site files.
