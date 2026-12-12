@@ -26,20 +26,21 @@ FIGURES = {
     "character": ("Draw each person in fine manga pixels: stepped hair contours, expressive brows, "
                   "minimal facial marks and simple planes of light and silver shadow. "
                   "Give each a distinct appearance and personal style in contemporary clothing."),
-    "avatar": "The author has short tousled black hair, thick square glasses and a dark hoodie.",
+    "avatar": "The author has short tousled black hair, thick square glasses and a quiet expression.",
 }
 
 
 def prompt(scene, side, size, figure="none"):
     w, h = size
     people_style = "" if figure == "none" else (
+        " Let the cut and fit of each outfit reflect the person and occasion."
         " Draw people on the same fine pixel grid and in the same light as their surroundings."
     )
     empty = "left" if side == "right" else "right"
     space = "half" if w / h >= 2.5 else "third"
     return f"""Draw one original, wordless nocturnal manga illustration in fine pixel art, landscape {w} x {h}.
 
-Set the scene in the present day. Keep any architecture, objects and clothing contemporary.
+Set the scene in the present day. Use clean asymmetric framing and crisp silhouettes. Render any buildings, fixtures, vehicles and everyday objects with contemporary forms and materials, even in the background. No retro game styling or sci-fi embellishments.
 {scene.strip()}
 
 {FIGURES[figure]}{people_style} Group the detail on the {side}, safely inside the crop. Keep the {empty} {space} almost entirely still, deep charcoal (#0f0e13). Let a few widely spaced dots along the lower plane lead into the scene. Draw only the scene described.
