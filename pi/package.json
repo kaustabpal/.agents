@@ -12,7 +12,6 @@
       "./extensions/chat-input/index.ts",
       "./extensions/spinners/index.ts",
       "./extensions/startup/index.ts",
-      "./extensions/llm-council/index.ts",
       "./extensions/env-loader/index.ts",
       "./extensions/auto-session-name/index.ts",
       "./extensions/time-inject/index.ts"
