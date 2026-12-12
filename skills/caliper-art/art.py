@@ -23,19 +23,26 @@ def dimensions(value):
 FIGURES = {
     "none": "An uninhabited scene. No people, faces, hands or mascots.",
     "anonymous": "Keep the human presence anonymous, a simple silhouette without portrait detail.",
+    "character": ("Draw each person in fine manga pixels: stepped hair contours, expressive brows, "
+                  "minimal facial marks and simple planes of light and silver shadow. "
+                  "Give each a distinct appearance and personal style in contemporary clothing."),
     "avatar": "The author has short tousled black hair, thick square glasses and a dark hoodie.",
 }
 
 
 def prompt(scene, side, size, figure="none"):
     w, h = size
+    people_style = "" if figure == "none" else (
+        " Draw people on the same fine pixel grid and in the same light as their surroundings."
+    )
     empty = "left" if side == "right" else "right"
     space = "half" if w / h >= 2.5 else "third"
     return f"""Draw one original, wordless nocturnal manga illustration in fine pixel art, landscape {w} x {h}.
 
+Set the scene in the present day. Keep any architecture, objects and clothing contemporary.
 {scene.strip()}
 
-{FIGURES[figure]} Group the detail on the {side}, safely inside the crop. Keep the {empty} {space} almost entirely still, deep charcoal (#0f0e13). Let a few widely spaced dots along the lower plane lead into the scene. Draw only the scene described.
+{FIGURES[figure]}{people_style} Group the detail on the {side}, safely inside the crop. Keep the {empty} {space} almost entirely still, deep charcoal (#0f0e13). Let a few widely spaced dots along the lower plane lead into the scene. Draw only the scene described.
 
 Use delicate one-cell pixel contours on a fine, consistent square grid. Turn curves in tiny steps. Pick out seams and overlapping forms with short broken strokes. Lose the unlit edges in the background. Give distant shapes only faint dotted outlines.
 
@@ -112,7 +119,7 @@ def main():
     brief = commands.add_parser("prompt", help="print a model-ready prompt")
     brief.add_argument("--scene", required=True, help="one visual metaphor, described as a scene")
     brief.add_argument("--figure", choices=FIGURES, default="none",
-                       help="omit people unless the metaphor needs a figure")
+                       help="none (default), anonymous silhouette, distinct character or author avatar")
     brief.add_argument("--side", choices=("left", "right"), default="right")
     render = commands.add_parser("finish", help="crop and dither a raw illustration")
     render.add_argument("source", type=Path)

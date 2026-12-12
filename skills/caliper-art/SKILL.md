@@ -7,7 +7,7 @@ description: Create wordless Caliper Dynamics share cards, OG images, banners an
 
 **Mandatory drawing style, variable subject.** Every prompt and finished image must follow the [visual field guide](references/field-guide.md). Use fine manga pixel contours, silver-grey ordered halftones, one concentrated patch of white light and generous off-centre charcoal space. A two-colour stencil, chunky sprite or generic pixel filter fails even if the subject is perfect. The finisher cannot supply missing linework or lighting.
 
-**Illustrate the idea, not the person reading it.** The same world means a consistent way of drawing, not the same room or cast. Default to one wordless image without people. A viewer should feel the idea before reading the title. They need not guess the technical term.
+**Illustrate the idea, not the person reading it.** Always set the scene in the present day. Match the Caliper logo’s manga drawing style, not its cast or wardrobe. Default to one wordless image without people. A viewer should feel the idea before reading the title. They need not guess the technical term.
 
 ## 1. Start with the post alone
 
@@ -19,7 +19,7 @@ Read the field guide before composing the scene. For routine generation do not f
 
 - Finish the sentence “This is about …” in ordinary language, without the technical nouns. Look for a relationship, tension, change or feeling, not a list of steps.
 - Imagine two very different scenes that could carry that thought. Pick the one that survives as a small silhouette. A single surprising detail should connect it to this post. Avoid a literal diagram, a prop for every concept, or a generic picture of someone studying.
-- **Remove the person.** If the idea still works, keep them out. If the point depends on a reader, choice, journey or human scale, use an anonymous figure (`--figure anonymous`). Use `--figure avatar` only when the author's identity is indispensable or explicitly requested. Do not add a desk, computer, cat or portal for branding.
+- **Remove the person.** If the idea still works, keep them out. If a reader, choice, journey or sense of scale needs a figure, choose a silhouette (`--figure anonymous`) or a distinct person (`--figure character`). For a visible character, describe their appearance and contemporary outfit in `--scene`. Vary gender, features, hair and personal style across illustrations. Use `--figure avatar` only when the author's identity is indispensable or explicitly requested. Do not add a desk, computer, cat or portal for branding.
 - Describe only visible details in `--scene`: the viewpoint, the subject, the revealing relationship and the light. Keep the explanation outside the image prompt.
 
 For example, the site's walker approaching a portal makes the reader's entry into the site visible. Borrow that distance from the literal subject, **not** the portal itself. For a post about recurrence, the past might survive as the imprint of every bend in a river:
@@ -52,5 +52,5 @@ Match the slug, format and focal side. Finishing needs Python 3 with Pillow (`Im
 
 - `--anchor left|center|right` retains that part when trimming width. Vertical crops are centered. Recompose if the crop loses the metaphor.
 - Start with `--pixel 2`. Try `1` for lost contours or `3` if the pattern is too fine. Never coarsen the grid to hide poor linework. Use `--nearest` on already aligned pixel art. Give each attempt a new output name.
-- Inspect the PNG at full size and small. At full size require fine stepped contours and deliberate screentone. At thumbnail size require one local pool of light surrounded by quiet dark space. If either test fails, recompose or regenerate rather than approving a palette match. Does the key relationship still read? Does the darkness form a continuous space? Reject accidental people, decorative props, stray writing, fake UI or clipped focal points. Review margin warnings.
+- Inspect the PNG at full size and small. At full size require fine stepped contours and deliberate screentone. At thumbnail size require one local pool of light surrounded by quiet dark space. If either test fails, recompose or regenerate rather than approving a palette match. Does the key relationship still read? Does the darkness form a continuous space? Check that the world looks contemporary and every figure shares the scene’s pixel grid and lighting. Reject accidental people, decorative props, stray writing, fake UI or clipped focal points. Review margin warnings.
 - Return the path, dimensions, byte count and one sentence connecting the scene to the post. **Do not edit the website or publish by default.** Only if explicitly asked to install, consult the site's current `AGENTS.md` and `DESIGN.md` for placement, front matter and checks. Flag any conflict with the site's older desk-only direction before changing site files.

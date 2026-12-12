@@ -2,6 +2,7 @@
 
 Match the drawing style of the night desk study, not its contents. There is no recurring room, character or prop. Apply these rules to every subject, including landscapes and abstract metaphors.
 
+- **World.** Always present day. Ground a built scene in contemporary architecture, clothes and everyday objects. A glass library entrance can feel extraordinary through light and scale alone. Avoid period, fantasy and futuristic settings. An impossible relationship can still unfold in an ordinary modern place. Leave natural landscapes free of props.
 - **Composition.** Concentrate detail on one side. Leave the opposite third of a card or half of a wide banner nearly empty. A sparse trail of dots low in the frame can suggest a surface receding into the dark. Never divide the image into panels.
 - **Line.** Draw like a manga illustrator working on a fine square pixel grid. Curve a contour in tiny steps, usually one cell thick. Break the line on the shadow side. A few short, precise interior strokes separate overlapping planes. Distant forms recede into dotted outlines. Avoid thick outlines and chunky sprite silhouettes.
 - **Light.** One small source illuminates nearby surfaces. Let the brightest planes read as clean white shapes with a few dark interior marks. Keep highlights on adjacent edges narrow and broken. The far side of each object merges into the surrounding charcoal.
@@ -23,4 +24,8 @@ The metaphor can be physically impossible. Make the oddity deliberate, visible a
 
 ## People are the exception
 
-Start with an uninhabited world. A passerby can establish scale or stand in for the reader. Use a plain silhouette, not a recognizable host. Only if the subject specifically needs the author, draw short irregular black hair, thick square glasses, a quiet expression and a dark hoodie. Never add the avatar merely because the post is by Caliper Dynamics.
+Start with an uninhabited world. When a person matters, draw them as if the artist behind the Caliper logo drew the whole scene. Use the same grid, light and three inks for people and surroundings.
+
+- **Silhouette (`--figure anonymous`).** Let posture and the cut of the clothes carry the gesture. A raised heel and one hand on a rail can show someone about to enter. Leave the face dark.
+- **Character (`--figure character`).** Use stepped hair contours, expressive brows, economical eyes and mouth, and simple planes of light and silver shadow. Vary gender, build, facial features, hair, clothing and fashion sense. A commuter in a tailored suit and a skater in loose denim should look like different people drawn by the same hand.
+- **Author (`--figure avatar`).** Only when specifically requested or essential to the idea, use the author's short irregular black hair, thick square glasses, quiet expression and dark hoodie. These are identity cues, not a uniform for the cast.
