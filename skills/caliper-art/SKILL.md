@@ -5,7 +5,7 @@ description: Create original, wordless Caliper Dynamics illustrations for calipe
 
 # Caliper art
 
-Make a picture of **one thing happening at the desk**, not a picture of a web page. The reader should recognize the subject even if the post title is hidden. Default to one finished illustration, no lettering or wordmark. For an explicitly requested gradient chart or framed screenshot, use `gradient-card` instead.
+Make a picture of **one thing happening at the desk**, not a picture of a web page. The reader should recognize the subject even if the post title is hidden. Default to one finished illustration, no lettering or wordmark.
 
 ## 1. Read the brief
 
