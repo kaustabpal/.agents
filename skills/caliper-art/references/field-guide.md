@@ -1,6 +1,6 @@
 # Caliper drawing standard (mandatory)
 
-Match the drawing style of the night desk study, not its contents. There is no recurring room, character or prop. Apply these rules to every subject, including landscapes and abstract metaphors.
+Draw nocturnal scenes in fine manga pixel art. Define the style entirely through the rules below. There is no recurring room, character or prop. Apply these rules to every subject, including landscapes and abstract metaphors.
 
 - **World.** Always present day. Ground a built scene in contemporary architecture, clothes and everyday objects. A glass library entrance can feel extraordinary through light and scale alone. Avoid period, fantasy and futuristic settings. An impossible relationship can still unfold in an ordinary modern place. Leave natural landscapes free of props.
 - **Composition.** Concentrate detail on one side. Leave the opposite third of a card or half of a wide banner nearly empty. A sparse trail of dots low in the frame can suggest a surface receding into the dark. Never divide the image into panels.
@@ -12,9 +12,7 @@ Match the drawing style of the night desk study, not its contents. There is no r
 
 ## How far to abstract
 
-The author's site example: **a walker approaches a portal**. The walker stands for the reader. The portal is the site. The image is about the moment before entering, not the layout of a website. An anonymous silhouette matters here because an empty portal alone loses that moment. It does not need the author's face.
-
-Find a similarly simple relationship in each new post. These are studies, not templates:
+Identify one relationship the viewer can see without a caption. For example:
 
 - **Byte-pair encoding:** two small islands occur side by side throughout an archipelago. At low tide a pale ridge joins the nearest pair into a single unmistakable outline. The smaller pairs echo it in the distance. The idea is two familiar neighbors becoming one.
 - **Self-attention:** in a dark circle of polished bells, the nearest bell holds tiny curved reflections of the others. One distant bell is much brighter in that reflection than its nearer neighbors. The whole group is present in one member, but unevenly.
@@ -24,7 +22,7 @@ The metaphor can be physically impossible. Make the oddity deliberate, visible a
 
 ## People are the exception
 
-Start with an uninhabited world. When a person matters, draw them as if the artist behind the Caliper logo drew the whole scene. Use the same grid, light and three inks for people and surroundings.
+Start with an uninhabited world. When a person matters, use the same fine grid, broken contours, light and three inks for the figure and its surroundings. Let shadow edges dissolve into the scene.
 
 - **Silhouette (`--figure anonymous`).** Let posture and the cut of the clothes carry the gesture. A raised heel and one hand on a rail can show someone about to enter. Leave the face dark.
 - **Character (`--figure character`).** Use stepped hair contours, expressive brows, economical eyes and mouth, and simple planes of light and silver shadow. Vary gender, build, facial features, hair, clothing and fashion sense. A commuter in a tailored suit and a skater in loose denim should look like different people drawn by the same hand.
