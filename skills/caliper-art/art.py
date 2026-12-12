@@ -19,19 +19,26 @@ def dimensions(value):
     return w, h
 
 
-def prompt(scene, side, size):
+FIGURES = {
+    "none": "An uninhabited scene. No people, faces, hands or mascots.",
+    "anonymous": "Keep the human presence anonymous, a simple silhouette without portrait detail.",
+    "avatar": "The author has short tousled black hair, thick square glasses and a dark hoodie.",
+}
+
+
+def prompt(scene, side, size, figure="none"):
     w, h = size
     empty = "left" if side == "right" else "right"
     space = "half" if w / h >= 2.5 else "third"
-    return f"""Draw one original, wordless pixel illustration, landscape {w} x {h}, edge to edge.
+    return f"""Draw one original, wordless editorial illustration in monochrome pixel art, landscape {w} x {h}.
 
 {scene.strip()}
 
-Night at a programmer's desk. Keep the action on the {side}; leave the {empty} {space} uninterrupted solid black. Keep the face, gesture and key object clear of all edges. One strong diagonal leads to the point of contact. Cut the lit silhouette out of the dark with blunt stepped contours; let the shadow side disappear into the room. If visible, the programmer has short tousled dark hair, thick square glasses and a dark hoodie. Quiet concentration, not alarm.
+{FIGURES[figure]} Keep the visual metaphor on the {side}, clear of the crop. Let the {empty} {space} fall away into uninterrupted black. One quiet, slightly uncanny moment at night. Preserve the sense of depth with overlap, stark scale differences and one source of light. Draw only the scene described.
 
-Use only black (#000000) and paper white (#f4f4f4). Show light with a few broad white shapes and short wedge-shaped black cuts. Shade turning planes with ordered clusters of square pixels, dense near the light, thinning to isolated dots and then absolute black. No texture in the empty field. The strongest contrast belongs to the action. Bold enough to read as a small thumbnail.
+Use black (#000000) and paper white (#f4f4f4). Build a bold silhouette from chunky stair-stepped edges and broad unbroken ink shapes. Carve a few sharp wedges of black into the light. Give the focal edge a thin broken white rim. Shade only the turning planes and the reach of the light with a regular checker of square pixels, thinning to isolated dots then absolute black. Let shadow edges disappear. Keep the image legible at thumbnail size.
 
-No text, glyphs, numerals, logo, watermark, interface, border, diagrams, floating symbols, skulls, horror, glitch effects, scanlines, color, smooth gray fills, gradients, bloom, blur, or photographic textures."""
+No text, glyphs, numerals, logo, watermark, interface, border, explanatory diagram, glitch effects, scanlines, color, smooth gray fills, gradients, bloom, blur, or photographic textures."""
 
 
 def screen(cells):
@@ -98,7 +105,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     brief = commands.add_parser("prompt", help="print a model-ready prompt")
-    brief.add_argument("--scene", required=True, help="one concrete action and camera angle")
+    brief.add_argument("--scene", required=True, help="one visual metaphor, described as a scene")
+    brief.add_argument("--figure", choices=FIGURES, default="none",
+                       help="omit people unless the metaphor needs a figure")
     brief.add_argument("--side", choices=("left", "right"), default="right")
     render = commands.add_parser("finish", help="crop and dither a raw illustration")
     render.add_argument("source", type=Path)
@@ -115,8 +124,8 @@ def main():
     size = args.size or SIZES[args.format]
     if args.command == "prompt":
         if not args.scene.strip():
-            parser.error("describe the action in --scene")
-        print(prompt(args.scene, args.side, size))
+            parser.error("describe the metaphor in --scene")
+        print(prompt(args.scene, args.side, size, args.figure))
     else:
         try:
             finish(args, size)
