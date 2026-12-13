@@ -1,8 +1,8 @@
 # Caliper drawing standard (mandatory)
 
-Draw nocturnal scenes in fine manga pixel art. Define the style entirely through the rules below. Every picture lives in the [Caliper world](world.md) — one recurring city, one locked palette, one light. Apply these rules to every subject, including landscapes and abstract metaphors.
+Draw nocturnal scenes in fine manga pixel art. Define the style entirely through the rules below. Every picture lives in the [Caliper world](world.md) — one recurring city, one locked palette, one light, governed by the belongs test. Apply these rules to every subject, including landscapes and abstract metaphors.
 
-- **World.** Always present day. Make the era legible from the shapes and materials already in the scene. Every scene is a place in the recurring nocturnal city: the arched walkway-bridge, the railings, the moon, the city skyline are the signature landmarks. A different place in that city (an alley, a factory floor, a platform, a rooftop) is fine; a different world is not. Leave natural landscapes free of props.
+- **World.** Always present day. Make the era legible from the shapes and materials already in the scene. Every scene is a place in the recurring nocturnal city, judged by the [world rules](world.md#the-rules-that-govern-what-belongs): one cool light, three inks, one-point depth, and a relationship expressed as a place. The arched walkway-bridge, the railings, the moon and the skyline are established applications, not the definition — a new element that passes the belongs test is fine (an alley, a factory floor, a platform, a rooftop); a different world is not. Leave natural landscapes free of props.
 - **Art direction.** Use bold asymmetric framing, clean silhouettes and precise material edges. Keep the fine pixel grid without retro game styling, vintage props or nostalgic filter effects. If the word “modern” disappeared from the prompt, would the scene still look current?
 - **Composition.** Concentrate detail on one side. Leave the opposite third of a card or half of a wide banner nearly empty. A sparse trail of dots low in the frame can suggest a surface receding into the dark. Never divide the image into panels.
 - **Line.** Draw like a manga illustrator working on a fine square pixel grid. Curve a contour in tiny steps, usually one cell thick. Break the line on the shadow side. A few short, precise interior strokes separate overlapping planes. Distant forms recede into dotted outlines. Avoid thick outlines and chunky sprite silhouettes.
@@ -13,7 +13,7 @@ Draw nocturnal scenes in fine manga pixel art. Define the style entirely through
 
 ## How far to abstract
 
-Identify one relationship the viewer can see without a caption. For example:
+Identify one relationship the viewer can see without a caption. Prefer the relationships the world expresses (a threshold, a dead end, a trace, the shape of the idea) over a labelled concept. For example:
 
 - **Byte-pair encoding:** two small islands occur side by side throughout an archipelago. At low tide a pale ridge joins the nearest pair into a single unmistakable outline. The smaller pairs echo it in the distance. The idea is two familiar neighbors becoming one.
 - **Self-attention:** in a dark circle of polished bells, the nearest bell holds tiny curved reflections of the others. One distant bell is much brighter in that reflection than its nearer neighbors. The whole group is present in one member, but unevenly.
@@ -42,6 +42,6 @@ Start with an uninhabited world. When a person matters, use the same fine grid, 
 
 | Scene | When | What it shows |
 | --- | --- | --- |
-| Entry bridge | Home / landing card | Arched walkway, railings, moonlit skyline; empty |
-| Dead-end alley | 404 | Narrow alley ending at a blank wall; no way forward |
-| Post scene | Per-post card | A place in the world embodying the post's idea |
+| Entry | Home / landing card | The world is about to be entered: a threshold under one light, leading into the dark city. |
+| Dead end | 404 | A passage with no way forward: one dim light, a lot of empty black. |
+| Post scene | Per-post card | A place in the world that embodies the post's idea. |
