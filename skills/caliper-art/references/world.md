@@ -81,7 +81,7 @@ Reject an element if it needs a caption, or if it reads as retro, sci-fi, decora
 
 ## The mascot
 
-A young engineer about **5 ft 11 in (178 cm)** with **short, tousled, serrated black hair**, **thick rectangular glasses**, a calm, wry, quietly attentive expression, and a lean build, cut off at the bottom edge (bust). Face is white with one flat silver plane on the lit side. The hair is a pure black mass whose silhouette carries the character — no interior modelling.
+A young engineer about **176 cm (5 ft 9 in)** with **short, tousled, serrated black hair**, **thick rectangular glasses**, a calm, wry, quietly attentive expression, and a lean, athletic build, cut off at the bottom edge (bust). Face is white with one flat silver plane on the lit side. The hair is a pure black mass whose silhouette carries the character — no interior modelling.
 
 The mascot is the **logo only**. It does not appear in share cards by default. Cards are places in the world.
 
