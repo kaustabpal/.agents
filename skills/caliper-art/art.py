@@ -35,7 +35,7 @@ FIGURES = {
                   "minimal facial marks and simple planes of light and silver shadow. "
                   "Give each a distinct appearance and personal style in contemporary clothing. "
                   "These are residents of the world, not the mascot; no signature outfit or recurring prop."),
-    "avatar": "Caliper, the writer, has short tousled black hair, thick square glasses and a quiet expression. Draw him on the same fine pixel grid and in the same light as the scene, with contemporary clothing chosen for the occasion.",
+    "avatar": "Caliper, the writer, has a full, tousled mop of charcoal-black hair in a soft fringe, thick square glasses, and a quiet, absorbed expression. Draw him on the same fine pixel grid and in the same light as the scene, with contemporary clothing chosen for the occasion.",
 }
 
 
