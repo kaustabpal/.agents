@@ -1,8 +1,8 @@
 # Caliper drawing standard (mandatory)
 
-Draw nocturnal scenes in fine manga pixel art. Define the style entirely through the rules below. There is no recurring room, character or prop. Apply these rules to every subject, including landscapes and abstract metaphors.
+Draw nocturnal scenes in fine manga pixel art. Define the style entirely through the rules below. Every picture lives in the [Caliper world](world.md) — one recurring city, one locked palette, one light. Apply these rules to every subject, including landscapes and abstract metaphors.
 
-- **World.** Always present day. Make the era legible from the shapes and materials already in the scene. For instance, show a station platform through full-height sliding screens with flush metal frames and a continuous recessed light. Give background furniture, vehicles, fittings and devices the same attention. Do not add gadgets just to signal modernity. Avoid period, fantasy and futuristic settings. An impossible relationship can still unfold in an ordinary modern place. Leave natural landscapes free of props.
+- **World.** Always present day. Make the era legible from the shapes and materials already in the scene. Every scene is a place in the recurring nocturnal city: the arched walkway-bridge, the railings, the moon, the city skyline are the signature landmarks. A different place in that city (an alley, a factory floor, a platform, a rooftop) is fine; a different world is not. Leave natural landscapes free of props.
 - **Art direction.** Use bold asymmetric framing, clean silhouettes and precise material edges. Keep the fine pixel grid without retro game styling, vintage props or nostalgic filter effects. If the word “modern” disappeared from the prompt, would the scene still look current?
 - **Composition.** Concentrate detail on one side. Leave the opposite third of a card or half of a wide banner nearly empty. A sparse trail of dots low in the frame can suggest a surface receding into the dark. Never divide the image into panels.
 - **Line.** Draw like a manga illustrator working on a fine square pixel grid. Curve a contour in tiny steps, usually one cell thick. Break the line on the shadow side. A few short, precise interior strokes separate overlapping planes. Distant forms recede into dotted outlines. Avoid thick outlines and chunky sprite silhouettes.
@@ -21,11 +21,27 @@ Identify one relationship the viewer can see without a caption. For example:
 
 The metaphor can be physically impossible. Make the oddity deliberate, visible and specific. Do not label it or explain the algorithm inside the image. If the scene could accompany any post, find a sharper relationship. If it takes a paragraph to explain, simplify.
 
+## The world is a place, not a metaphor on a wall
+
+Every scene is physically inside the recurring city. Build it from the world's landmarks and materials so two different posts still look like the same place at night. When the idea maps to a fixed moment, use the canonical scene:
+
+- **Entry (home card / landing):** the arched walkway-bridge and railings leading into the moonlit skyline — the viewer is about to enter the world. Keep it uninhabited.
+- **Dead end (404):** a narrow alley that terminates at a blank wall, bricked or fenced, with no way forward — the reader has come to a place with nothing ahead and must turn back. One dim light, a lot of empty black.
+- **Post card:** a place in the world that embodies the post's idea (a factory taking raw material and emitting equal blocks for tokenization, a switchyard sorting trains for attention, etc.).
+
 ## People are the exception
 
-Start with an uninhabited world. When a person matters, use the same fine grid, broken contours, light and three inks for the figure and its surroundings. Let shadow edges dissolve into the scene.
+Start with an uninhabited world. When a person matters, use the same fine grid, broken contours, light and three inks for the figure and its surroundings. Let shadow edges dissolve into the scene. A person in the card is one of the world's inhabitants, not the mascot, unless the idea is specifically about Caliper.
 
 - **Wardrobe.** No signature outfit, even for the author. Choose a look for the person, weather and occasion. Show personality through proportions, fabric, neckline, hem and footwear. Check that the outfit reads in silhouette.
 - **Silhouette (`--figure anonymous`).** Let posture and the cut of the clothes carry the gesture. A raised heel and one hand on a rail can show someone about to enter. Leave the face dark.
-- **Character (`--figure character`).** Use stepped hair contours, expressive brows, economical eyes and mouth, and simple planes of light and silver shadow. Vary gender, build, facial features, hair, clothing and fashion sense. A commuter in a tailored suit and a skater in loose denim should look like different people drawn by the same hand.
-- **Author (`--figure avatar`).** Only when specifically requested or essential to the idea, use the author's short irregular black hair, thick square glasses and quiet expression. Choose clothing independently.
+- **Character (`--figure character`).** Use stepped hair contours, expressive brows, economical eyes and mouth, and simple planes of light and silver shadow. Vary gender, build, facial features, hair, clothing and fashion sense. A commuter in a tailored suit and a skater in loose denim should look like different people drawn by the same hand. These are the world's other residents.
+- **Author / Caliper (`--figure avatar`).** Only when the idea is about the learner-writer himself — short tousled black hair, thick square glasses, quiet expression — or for a portrait. This is the one recurring person, and it is the logo. Do not place him as a random inhabitant.
+
+## Canonical scenes
+
+| Scene | When | What it shows |
+| --- | --- | --- |
+| Entry bridge | Home / landing card | Arched walkway, railings, moonlit skyline; empty |
+| Dead-end alley | 404 | Narrow alley ending at a blank wall; no way forward |
+| Post scene | Per-post card | A place in the world embodying the post's idea |
