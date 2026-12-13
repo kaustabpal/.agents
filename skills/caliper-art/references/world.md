@@ -55,7 +55,7 @@ The mascot is the **logo only**. It does not appear in share cards by default. C
 
 - A card is **uninhabited by default** — a quiet place in the city. Do not add a person unless the idea needs one.
 - When the idea needs a person, you may place **a distinct character** in the world — not necessarily Caliper. Give every character their own appearance, wardrobe and posture; no signature outfit, no recurring prop. They are drawn on the same fine pixel grid and in the same light as the scene. Use a silhouette (`--figure anonymous`), a distinct person (`--figure character`), or the author's avatar (`--figure avatar`) only when the author's identity is indispensable.
-- **Caliper (the mascot) appears only when the idea is specifically about Caliper** — the learner, the writer, the person at the machine. Use `--figure avatar` for that. Otherwise other characters carry the scene, or no one does.
+- **Caliper (the mascot) appears only when the idea is specifically about Caliper** — the young engineer, the person at the machine. Use `--figure avatar` for that. Otherwise other characters carry the scene, or no one does.
 
 ## No recurring props
 

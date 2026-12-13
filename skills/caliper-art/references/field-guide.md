@@ -36,7 +36,7 @@ Start with an uninhabited world. When a person matters, use the same fine grid, 
 - **Wardrobe.** No signature outfit, even for the author. Choose a look for the person, weather and occasion. Show personality through proportions, fabric, neckline, hem and footwear. Check that the outfit reads in silhouette.
 - **Silhouette (`--figure anonymous`).** Let posture and the cut of the clothes carry the gesture. A raised heel and one hand on a rail can show someone about to enter. Leave the face dark.
 - **Character (`--figure character`).** Use stepped hair contours, expressive brows, economical eyes and mouth, and simple planes of light and silver shadow. Vary gender, build, facial features, hair, clothing and fashion sense. A commuter in a tailored suit and a skater in loose denim should look like different people drawn by the same hand. These are the world's other residents.
-- **Author / Caliper (`--figure avatar`).** Only when the idea is about the learner-writer himself — short tousled black hair, thick square glasses, quiet expression — or for a portrait. This is the one recurring person, and it is the logo. Do not place him as a random inhabitant.
+- **Author / Caliper (`--figure avatar`).** Only when the idea is about the young engineer himself — short tousled black hair, thick square glasses, quiet expression, lean ~5 ft 11 in build — or for a portrait. This is the one recurring person, and it is the logo. Do not place him as a random inhabitant.
 
 ## Canonical scenes
 
