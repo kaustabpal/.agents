@@ -14,7 +14,9 @@
       "./extensions/startup/index.ts",
       "./extensions/env-loader/index.ts",
       "./extensions/auto-session-name/index.ts",
-      "./extensions/time-inject/index.ts"
+      "./extensions/time-inject/index.ts",
+      "./extensions/image-gen.ts",
+      "./extensions/x-grok.ts"
     ],
     "prompts": [
       "./prompts/handoff.md",
