@@ -7,7 +7,9 @@ description: Illustrate Pip, Caliper and their world in three-ink pixel manga. U
 
 A scene description is enough. When asked for artwork, infer the camera, cast and light and produce the illustration. For a prompt, review, finish or share-card crop, do just that task. Resolve `art.py` beside this file. The source library defaults to `~/Developer/caliper_studio`. Supply `--studio /path/to/caliper_studio` if it moved.
 
-Caliper and his cat Pip are the main characters. Caliper works as an ML engineer and studies AI and LLMs after hours. He writes up what he learns at caliperdynamics.com and shares moments from his life on X as @caliperdynamics. Let the reader discover the world through what catches his attention. Keep the domain and handle out of the drawing.
+Caliper and Pip are the main characters. Caliper works as an ML engineer and lives with his wife and their cat, Pip. For character-led scenes or a photo from Caliper’s perspective, consult `~/Developer/caliper_web/CALIPER_CHARACTER.md` when available. Use it as background for his routine, motives and humour. The user’s scene and studio artwork guide the composition and likeness. Translate the relevant detail into a visible action. Keep the biography, account handle and website address out of the image prompt.
+
+**Reading.** Caliper usually reads on his phone or iPad. Choose one for the moment and name it in the scene. A phone suits a crowded metro or a short post. An iPad suits a longer paper or diagram when seated. Honour an explicitly requested medium. Keep notebooks available for sketching and taking notes.
 
 **Visual standard.** Use the supplied studio drawings for a stylized 2D manga image. The wide desk scene shows the intended step size and mass of empty charcoal. The portrait sets Caliper’s glasses, hair and facial planes. For close views of Pip, match the bag, shoes and shared-gaze drawings. Use flat graphic shapes and ordered dot fields. Avoid photographic anatomy, fur strands, volumetric light, dense grain and polished 3D shading. Keep the earlier shoelace study's light placement as a composition cue only.
 
@@ -29,10 +31,10 @@ Caliper and his cat Pip are the main characters. Caliper works as an ML engineer
 art="$HOME/.agents/skills/caliper-art/art.py"
 python3 -B "$art" shot --pov --style shelter \
   --scene 'From the end of a bench on an empty platform, rain has filled a single footprint beside the tactile strip. The canopy light reflects in it.'
-python3 -B "$art" shot --style curl --pip quarter tilt --size 1200x1500 \
-  --scene 'Pip stretches up to a window. Both forepaws press side by side on the same broad sill. Both hind paws bear weight on the floor. The skyline is confined to the glass.'
-python3 -B "$art" shot --style shelter --caliper 009 004 --size 1500x1000 \
-  --scene 'Caliper kneels facing left, looking down. One knee and the opposite sole touch the platform. Both hands pull the laces of the planted shoe.'
+python3 -B "$art" shot --style train --caliper 004 \
+  --scene 'On the morning metro, Caliper stands with one hand on the pole. His thumb pauses mid-scroll as he rereads a paragraph on the phone in his other hand.'
+python3 -B "$art" shot --pov --style shoes --caliper 009 --pip asleep \
+  --scene 'Looking straight down just before leaving for work. Pip is fast asleep across both laced shoes. His chin sinks into the upper of one shoe and his hindquarters rest on the other.'
 python3 -B "$art" shot --style after-hours --caliper 014 002 --pip asleep --size 1800x1080 \
   --scene 'In a night train Caliper cradles the sleeping cat across both forearms. Pip’s chin rests on the folded paws. The back curves into a heavy tail over his sleeve.'
 ```

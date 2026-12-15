@@ -5,7 +5,8 @@ Use the five user-supplied pictures under `style_references/` for the drawing st
 ## Caliper
 
 - **Face.** Study `caliper-portrait.png`. Black hair is one charcoal mass with short irregular steps at the crown and a distinct jagged fringe. The face tapers to a short chin. Keep an eye's width between the small ink eyes. A few flat silver pixels describe the nose, jaw or neck. The mouth is a short stepped stroke. The thick square frames have clear lenses. Keep rims matte, eyes legible, no shine, sparks, stars or flare on the glasses.
-- **Gesture.** At 26 and 176 cm, Caliper is lean, seven heads tall, relaxed shoulders and a slight taper to the waist. Let his eyes lead a turn. A tiny change in one brow or the angle of the chin is often enough.
+- **Gesture.** Caliper is in his twenties, 176 cm, lean and seven heads tall, with relaxed shoulders and a slight taper to the waist. His resting expression is quietly attentive, a little tired, occasionally wry. Let his eyes lead a turn. A lifted brow or a half-smile can show that he has spotted something. For the avatar, crop at the chest and use a single flat silver plane on the white face. Let other scenes use the requested framing.
+- **Reading.** Prefer 004 for his lowered gaze. Add a clothing or seated reference if the body is visible. View 016 includes a printed book. Reserve it for a book scene or use only the head and shoulders. For a phone, put the fingers behind it and rest the thumb at the near edge. For an iPad, support the weight with a second hand, lap, stand or tabletop. Aim the screen toward his eyes. Suggest the content with short marks and keep the lenses clear.
 - **Clothing.** Use the requested outfit. The walk-home default is a charcoal hoodie, hood down, two loose white cords, ribbed cuffs. His other looks are a white crew, a washed dark pocket tee and an open grey overshirt over white with sleeves rolled below the elbows. For full-length views check the straight faded carpenter jeans, loop on **his left** thigh, single break at the hem and white low-tops. Keep cords exclusive to the hoodie.
 - **Input.** Give `--caliper` one numbered view from `caliper/references/`. For a full pose with a legible face, a second number can specify the face angle. Prefer the original turnaround and expression drawings for identity. Later studies can inform the action. The white cat in `caliper_v02_sleeping_cat.png` differs from Pip. Exclude it.
 
@@ -14,11 +15,12 @@ Use the five user-supplied pictures under `style_references/` for the drawing st
 | Face | 001 front, 002 three-quarter right, 003 left profile, 004 downward, 005 chin up, 006 glance |
 | Full figure | 007 front, 008 three-quarter, 009 profile left, 010 back, 011 rear three-quarter |
 | Outfit | 012 white crew, 013 pocket tee, 014 open overshirt |
-| Action | 015 side light, 016 reading, 017 coffee, 018 over shoulder, 019 typing, 020 walking, 021 seated, 022 approaching, 023 folded arms |
+| Action | 015 side light, 016 printed book, 017 coffee, 018 over shoulder, 019 typing, 020 walking, 021 seated, 022 approaching, 023 folded arms |
 | Other angles | 024 low angle, 025 right profile, 026 thinking, 027 half smile, 028 at rail, 029 writing |
 
 ## Pip
 
+- **Character.** Pip is a male cat. He often plays Caliper’s supervisor. For dry humour, give Pip an ordinary feline reason to interrupt and let Caliper’s reaction finish the joke. Pip settles across Caliper’s forearm. Caliper reads around him, holding the iPad at an awkward angle with his free hand and its lower edge braced on his lap. Keep Pip feline and let the joke land on Caliper. A quiet sleeping scene can stay quiet.
 - **Shape.** The cap comes down each side of a white blaze that widens into the muzzle and pointed bib. Keep the white forelegs, compact paws and shaded saddle. Two sharp turns define each cheek. The plume tail is a broad solid charcoal curl with a split tip. Describe its lit edge sparingly. Use clean silhouettes to show the long coat. Reject naturalistic fur, sculpted muscles, rows of whiskers or fabric-like checks.
 - **Face.** Use `shared-look.png` for the open eyes and `pip-on-bag.png` for sleep. The eye is a stepped arc over a dark oval with one small white catchlight. In sleep, two short curved marks. Keep the tiny triangle nose, small fork of the mouth and a pair of short cheek marks. A slight head tilt or one ear turning conveys curiosity.
 - **Input.** `--pip` extracts a single drawing from `pip_cat/references/Pip-Pixel-Guide.pdf`. Use a full view plus an optional expression for a new action. For close faces, the expression alone can suffice.

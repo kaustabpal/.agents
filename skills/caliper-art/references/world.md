@@ -4,13 +4,22 @@ The five images in `style_references/` set the graphic language. The studio's `C
 
 ## What Caliper notices
 
-Readers meet a working ML engineer who spends evenings trying to understand how LLMs and other AI systems work. Show the difference between a workday and a late study session through the action. A study image might catch him returning to the same notebook page after a run finishes. A personal post might simply show Pip asleep across the open page. Let a quiet moment stand on its own.
+Caliper wants to understand how a language model works down to each component, and to build something people can use. A small mismatch between what he expected and what happened will hold his attention. His finger holds his place on an iPad diagram while he looks back at the result. Let a specific gesture carry his curiosity or doubt.
+
+Use the time of day to pick a plausible action when the brief leaves it open.
+
+- **Before work.** In his uninterrupted hour he builds or tests one thing. A scene could catch him trying the same input again as daylight reaches the desk.
+- **Commute.** He walks to the metro. On the train he reads a post on his phone or studies a paper on his iPad, turning a problem from the morning into a question for later. For a photo taken with his phone, show what made him stop reading and raise the camera. The same phone cannot also be in his hand in the picture.
+- **Work.** He pays attention to how systems behave when they break. A pause to check a detail or take a note suits him.
+- **Home.** He usually gets back by five. Evenings are for studying LLMs and AI agents, checking an explanation or working through a practical idea. His wife and Pip share that home. Include each only when the scene calls for them.
+
+On X, @caliperdynamics shares what caught his attention while it was happening. It could be an unfinished experiment, an unexpected sight or a delay caused by Pip. On caliperdynamics.com he explains what he has worked out from first principles, one component at a time. A photo can make the journey from discovery to explanation. When reusing it, keep the original observation intact. Let ordinary life stand on its own when the scene has no technical theme.
 
 Think in terms of who saw the moment. “Caliper at a station” permits a view of him. “The station Caliper photographed on his way back” means the reader is standing where he stood. A scene for X can use either viewpoint when specified. If described as a personal snapshot, start with `--pov`. For an ordinary view of an empty place use the most revealing camera position.
 
 - Compose from the platform edge, a seat, the stair landing or the doorway within reach. Choose one detail that made him stop. A window frame near the lens or a table edge at the bottom can establish his position. Keep verticals and perspective plausible. A casual photo can be level and still.
 - From his desk chair, look down past the notebook at a cup leaving a wet ring. From his seat on a train, look through glass at a lit balcony. From standing height look down at Pip stretched across the laces of his shoes. Each is a different physical view.
-- Keep the phone, shutter controls, X interface, captions, handles and timestamps outside the art. Include a reflection or part of Caliper only if it belongs to that view. For a visible hand, adjust the cast sentence to allow precisely that hand, then follow the wrist to the near edge. Use only a relevant detail reference. Check that the photographer could actually hold the phone from the implied position.
+- When the phone is the camera, keep it and its controls outside the frame. In an observer view, the phone can be the object he is reading. Omit social overlays, captions, handles and timestamps. Include a reflection or part of Caliper only if it belongs to that view. For a visible hand, adjust the cast sentence to allow precisely that hand, then follow the wrist to the near edge. Use only a relevant detail reference. Check that the photographer could actually hold the phone from the implied position.
 - When the shot is about daily life, keep AI symbolism, screens and work props incidental to the request. Keep the drawing stylized even when the user calls it a photo. The camera sets framing, height and timing.
 
 ## Choose one scene image
