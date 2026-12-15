@@ -1,47 +1,39 @@
-# Caliper drawing standard (mandatory)
+# Character continuity
 
-Draw nocturnal scenes in fine manga pixel art. Define the style entirely through the rules below. Every picture lives in the [Caliper world](world.md) — one recurring city, one locked palette, one light, governed by the belongs test. Apply these rules to every subject, including landscapes and abstract metaphors.
+Use the five user-supplied pictures under `style_references/` for the drawing style. Match each character to the closest *angle* first. Pose is a separate instruction. When someone looks away or is cropped, respect what is hidden. Use only the references the shot needs.
 
-- **World.** Always present day. Make the era legible from the shapes and materials already in the scene. Every scene is a place in the recurring nocturnal city, judged by the [world rules](world.md#the-rules-that-govern-what-belongs): one cool light, three inks, one-point depth, and a relationship expressed as a place. The arched walkway-bridge, the railings, the moon and the skyline are established applications, not the definition — a new element that passes the belongs test is fine (an alley, a factory floor, a platform, a rooftop); a different world is not. Leave natural landscapes free of props.
-- **Art direction.** Use bold asymmetric framing, clean silhouettes and precise material edges. Keep the fine pixel grid without retro game styling, vintage props or nostalgic filter effects. If the word “modern” disappeared from the prompt, would the scene still look current?
-- **Composition.** Concentrate detail on one side. Leave the opposite third of a card or half of a wide banner nearly empty. A sparse trail of dots low in the frame can suggest a surface receding into the dark. Never divide the image into panels.
-- **Line.** Draw like a manga illustrator working on a fine square pixel grid. Curve a contour in tiny steps, usually one cell thick. Break the line on the shadow side. A few short, precise interior strokes separate overlapping planes. Distant forms recede into dotted outlines. Avoid thick outlines and chunky sprite silhouettes.
-- **Light.** One small source illuminates nearby surfaces. Let the brightest planes read as clean white shapes with a few dark interior marks. Keep highlights on adjacent edges narrow and broken. The far side of each object merges into the surrounding charcoal.
-- **Screentone.** Use three inks: deep charcoal #0f0e13, silver grey #a0a0a0 and white #ffffff. Set white dots against silver near the light and silver dots against charcoal in shadow. Tight checks loosen into evenly spaced isolated squares, then disappear. Keep the grid consistent and the empty field clean. No smooth glow, noise blanket or stark two-ink conversion.
+## Caliper
 
-**Acceptance test:** At thumbnail size, look for a single luminous cluster in uninterrupted darkness. At full size, look for delicate contour decisions, distinct grey halftone patches and crisp white highlights. Reject a generic dithered photo or stencil even if the palette is correct.
+- **Face.** Study `caliper-portrait.png`. Black hair is one charcoal mass with short irregular steps at the crown and a distinct jagged fringe. The face tapers to a short chin. Keep an eye's width between the small ink eyes. A few flat silver pixels describe the nose, jaw or neck. The mouth is a short stepped stroke. The thick square frames have clear lenses. Keep rims matte, eyes legible, no shine, sparks, stars or flare on the glasses.
+- **Gesture.** At 26 and 176 cm, Caliper is lean, seven heads tall, relaxed shoulders and a slight taper to the waist. Let his eyes lead a turn. A tiny change in one brow or the angle of the chin is often enough.
+- **Clothing.** Use the requested outfit. The walk-home default is a charcoal hoodie, hood down, two loose white cords, ribbed cuffs. His other looks are a white crew, a washed dark pocket tee and an open grey overshirt over white with sleeves rolled below the elbows. For full-length views check the straight faded carpenter jeans, loop on **his left** thigh, single break at the hem and white low-tops. Keep cords exclusive to the hoodie.
+- **Input.** Give `--caliper` one numbered view from `caliper/references/`. For a full pose with a legible face, a second number can specify the face angle. Prefer the original turnaround and expression drawings for identity. Later studies can inform the action. The white cat in `caliper_v02_sleeping_cat.png` differs from Pip. Exclude it.
 
-## How far to abstract
+| Purpose | View numbers |
+| --- | --- |
+| Face | 001 front, 002 three-quarter right, 003 left profile, 004 downward, 005 chin up, 006 glance |
+| Full figure | 007 front, 008 three-quarter, 009 profile left, 010 back, 011 rear three-quarter |
+| Outfit | 012 white crew, 013 pocket tee, 014 open overshirt |
+| Action | 015 side light, 016 reading, 017 coffee, 018 over shoulder, 019 typing, 020 walking, 021 seated, 022 approaching, 023 folded arms |
+| Other angles | 024 low angle, 025 right profile, 026 thinking, 027 half smile, 028 at rail, 029 writing |
 
-Identify one relationship the viewer can see without a caption. Prefer the relationships the world expresses (a threshold, a dead end, a trace, the shape of the idea) over a labelled concept. For example:
+## Pip
 
-- **Byte-pair encoding:** two small islands occur side by side throughout an archipelago. At low tide a pale ridge joins the nearest pair into a single unmistakable outline. The smaller pairs echo it in the distance. The idea is two familiar neighbors becoming one.
-- **Self-attention:** in a dark circle of polished bells, the nearest bell holds tiny curved reflections of the others. One distant bell is much brighter in that reflection than its nearer neighbors. The whole group is present in one member, but unevenly.
-- **Recurrence:** the final bend of a river holds ripples shaped like its earlier bends. What came before is still present in what comes next.
+- **Shape.** The cap comes down each side of a white blaze that widens into the muzzle and pointed bib. Keep the white forelegs, compact paws and shaded saddle. Two sharp turns define each cheek. The plume tail is a broad solid charcoal curl with a split tip. Describe its lit edge sparingly. Use clean silhouettes to show the long coat. Reject naturalistic fur, sculpted muscles, rows of whiskers or fabric-like checks.
+- **Face.** Use `shared-look.png` for the open eyes and `pip-on-bag.png` for sleep. The eye is a stepped arc over a dark oval with one small white catchlight. In sleep, two short curved marks. Keep the tiny triangle nose, small fork of the mouth and a pair of short cheek marks. A slight head tilt or one ear turning conveys curiosity.
+- **Input.** `--pip` extracts a single drawing from `pip_cat/references/Pip-Pixel-Guide.pdf`. Use a full view plus an optional expression for a new action. For close faces, the expression alone can suffice.
 
-The metaphor can be physically impossible. Make the oddity deliberate, visible and specific. Do not label it or explain the algorithm inside the image. If the scene could accompany any post, find a sharper relationship. If it takes a paragraph to explain, simplify.
+| Purpose | View names |
+| --- | --- |
+| Turnaround | `front` seated, `quarter`, `profile`, `rear-quarter`, `back` |
+| Body language | `stride`, `look-back` with a raised paw, `waiting` seated and looking up, `asleep` curled |
+| Expression | `neutral`, `tilt`, `listening`, `focus`, `blink`, `chirp` |
 
-## The world is a place, not a metaphor on a wall
+## Posing outside the reference set
 
-Every scene is physically inside the recurring city. Build it from the world's landmarks and materials so two different posts still look like the same place at night. When the idea maps to a fixed moment, use the canonical scene:
+Describe one action and its supports. Use a visually similar contact from another drawing even if the location changes. The two figures in `shared-look.png` show the scale of the faces, `after-hours.png` shows the pair from a distance and `pip-on-shoes.png` shows foreshortening and contact with shoes. Preserve scale at the selected depth.
 
-- **Entry (home card / landing):** the arched walkway-bridge and railings leading into the moonlit skyline — the viewer is about to enter the world. Keep it uninhabited.
-- **Dead end (404):** a narrow alley that terminates at a blank wall, bricked or fenced, with no way forward — the reader has come to a place with nothing ahead and must turn back. One dim light, a lot of empty black.
-- **Post card:** a place in the world that embodies the post's idea (a factory taking raw material and emitting equal blocks for tokenization, a switchyard sorting trains for attention, etc.).
-
-## People are the exception
-
-Start with an uninhabited world. When a person matters, use the same fine grid, broken contours, light and three inks for the figure and its surroundings. Let shadow edges dissolve into the scene. A person in the card is one of the world's inhabitants, not the mascot, unless the idea is specifically about Caliper.
-
-- **Wardrobe.** No signature outfit, even for the author. Choose a look for the person, weather and occasion. Show personality through proportions, fabric, neckline, hem and footwear. Check that the outfit reads in silhouette.
-- **Silhouette (`--figure anonymous`).** Let posture and the cut of the clothes carry the gesture. A raised heel and one hand on a rail can show someone about to enter. Leave the face dark.
-- **Character (`--figure character`).** Use stepped hair contours, expressive brows, economical eyes and mouth, and simple planes of light and silver shadow. Vary gender, build, facial features, hair, clothing and fashion sense. A commuter in a tailored suit and a skater in loose denim should look like different people drawn by the same hand. These are the world's other residents.
-- **Author / Caliper (`--figure avatar`).** Only when the idea is about the young engineer himself — short tousled black hair, thick square glasses, quiet expression, lean ~176 cm (5 ft 9 in) build — or for a portrait. This is the one recurring person, and it is the logo. Do not place him as a random inhabitant.
-
-## Canonical scenes
-
-| Scene | When | What it shows |
-| --- | --- | --- |
-| Entry | Home / landing card | The world is about to be entered: a threshold under one light, leading into the dark city. |
-| Dead end | 404 | A passage with no way forward: one dim light, a lot of empty black. |
-| Post scene | Per-post card | A place in the world that embodies the post's idea. |
+- **Stretch.** Two hind paws on the floor, pelvis over the feet, spine inclining to the ledge. Set both forepaws side by side on the same visible top plane. The sill edge continues under them. Check for a strip of air under either paw.
+- **Carrying.** Trace a continuous back from head through ruff, shoulders and hips to tail. Show enough of the torso to explain the weight. Set the chest and rump on the supporting forearms. Trace wrists back to elbows. Distinguish fingers from toes where they overlap.
+- **Walking or kneeling.** Identify which leg bears weight. Bend joints toward the action. Ground a planted sole or knee on the same plane as its contact shadow. A raised limb needs plausible balance.
+- **Review.** Count limbs, including occluded ones. A seated Pip's front paws meet, with two tiny ticks for toes. Check lens transparency, ear orientation, white blaze and the paw-to-surface boundary at full resolution. If a pose keeps drifting, use the closest face and pose in separate inputs with explicit roles. Let the silhouette and negative space carry the action.

@@ -1,6 +1,8 @@
 # Pi image adapter
 
-Use this only in hosts with Pi codemode. First list available image models:
+Use this only in hosts with Pi codemode. Inspect the current host's image input support. For a reference edit pass the actual images from `shot` in the listed order and the refined prompt using the host's supported input format. Paths written into text alone do not transmit the drawings. If the host only accepts text, provide the reference brief and paths for handoff. Use the following text-only example only when the user wants a text-only generation.
+
+First list available image models.
 
 ```js
 return (await models.getAvailableOfType("image")).map(({ provider, id }) => ({ provider, id }))

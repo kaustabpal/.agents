@@ -1,100 +1,47 @@
-# The Caliper world
+# Caliper's city
 
-One world, one setting, one palette. Every Caliper Dynamics picture — share card, banner, cover, the 404 card, and the logo — is cut from the same cloth.
+The five images in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. This is a quiet present-day city after dark. A terrace, a train, a room and a lane can belong to it without sharing a single landmark.
 
-This file is canonical. It describes **how the world is**, not a list of the props that have appeared in it. The bridge, the moon and the skyline are *applications* of the rules below, not the rules themselves. Any new element is judged against these rules, so the world can grow and still stay one place. `SKILL.md` and the field guide point here.
+## Choose one scene image
 
-## The world — how it is
+Use these names with `art.py shot --style`. The first four are uninhabited and work for *any* cast. `--style auto` selects a starting point by cast. Set a name explicitly when the camera distance matters. A populated scene requires its visible characters. Choose by camera distance, materials and light. Tell the image model which original elements to remove when the location changes.
 
-A quiet, present-day city at night, drawn as a monochrome engraving. Not a fantasy, not a retro or sci-fi future. The materials are the ones a modern city already has — concrete, steel, glass, brick, asphalt, railings, windows — stripped to ink and set at night. The mood is stillness and distance: a vast dark place where one thing is lit and everything else recedes into black. The viewer should feel calm and alone with a single idea.
-
-Everything is drawn on a fine square pixel grid, the way a manga illustrator works. Contours curve in tiny one-cell steps, usually one stroke thick. Lines break on the shadow side. Distant forms fade to faint dotted outlines. Nothing is painted as a smooth shape.
-
-One cool light source implies all of it — a full moon or a lone tall lamp, up and slightly off-centre. Surfaces facing it are carved out as white and near-white shapes; everything on the far side of a form merges straight into the charcoal with no visible edge. Contrast is extreme: near-black to pure white, with one mid-tone between.
-
-## The rules that govern what belongs
-
-These define the world; apply them to any new element.
-
-- **Era.** Present day. Make the era legible from the shapes and materials already in the scene. Nothing retro, nostalgic or science-fictional; no gadgets added just to signal modernity. If the word "modern" left the prompt, would the scene still look current?
-- **Palette.** Three inks only (below). Grey is ordered halftone in wide scenes, flat in tight portraits. No fourth colour ever.
-- **Light.** One small cool source, up and off-centre. Bright planes are carved out, not painted. The far side of every object merges into charcoal.
-- **Depth.** One-point perspective. Kerbs, railings and edges converge to a vanishing point; detail thins with distance.
-- **Composition.** Concentrate detail on one side; leave a third of a card (or half of a wide banner) as deep charcoal. Subjects sit off-centre. Logos and badges never sit centred.
-- **Meaning.** One relationship per scene, answered as a place, not a diagram (see below).
-
-## Palette (locked, pixel-verified)
-
-Exactly four ink values. Do not introduce a fifth.
-
-| Ink | RGB | Use |
+| Name | Visible cast | What to borrow |
 | --- | --- | --- |
-| Deep charcoal (background) | `(15, 14, 18)` | The canvas / void. The scene's black. |
-| Black | `(0, 0, 0)` | Portrait only — hair and glasses. Never pure black in a scene. |
-| Silver grey | `(160, 160, 160)` | The mid-tone. |
-| White | `(255, 255, 255)` | The highlight. |
+| `shelter` | Empty | One lit patch on concrete, thin glass edges and a dark approach. Platforms, underpasses, shopfronts. |
+| `river` | Empty | Very wide view, low thin horizon and tiny lit windows. Bridges, skylines, rail lines. |
+| `balcony` | Empty | A view through an opening. Foreground frame, receding streets and a distant river. |
+| `desk` | Empty | Close still life. Light across paper, thin reflected rim, sparse steam. |
+| `after-hours` | Both | **Wide master.** Small figures, clean hard-edged ink shapes and a pool of ordered light. Use for a wide two-shot anywhere in the city. |
+| `portrait` | Caliper | **Portrait master.** Matte square frames, solid serrated hair, white face and restrained silver planes. |
+| `curl` | Pip | **Pip close-up.** Tucked paws, curved white muzzle and large dark tail. |
+| `shoes` | Both, feet only | **Overhead.** Weight on the shoes, a cat seen from above. Specify a single full-body Caliper drawing for the footwear. |
+| `meeting` | Both | **Close interaction.** Relative head sizes, eye lines, quiet expressions and screened midtones. |
+| `train` | Caliper | Head and shoulders, strong profile beside a dark window. |
+| `stairs` | Caliper | Wide full-body rear silhouette, lamp and concrete treads. |
+| `rest` | Pip | Vertical close view, bands of light across a sleeping cat. |
+| `bag` | Pip | Wide interior with small sleeping silhouette and a window. |
+| `gaze` | Both | Close eye contact and the scale of their faces across a desk. |
+| `rooftop` | Both | Seated from behind, quiet sky, adjacent silhouettes. |
+| `riverwalk` | Both | Vertical cat-height view, wet reflections and a human shoe for scale. |
 
-**Grey is achieved two different ways — match the shot type:**
+Use the five masters above first for the corresponding camera distances. The kneeling shoelace study in `pose_studies/` guides one pool of light and dark framing only. Refer to it visually for composition if helpful. Keep all generated studies out of the image inputs by default. They vary in rendering and can push the model toward realism. The city drawings come from `world/`, `caliper/references/` and `pip_cat/references/`. The helper uses the three-ink versions of Gaze, Bag and Riverwalk embedded in Pip’s guide. For a place without characters, exclude character pictures even when the place is a regular location for them.
 
-- **Wide scenes** (share cards, banners, the city): grey is **ordered Bayer / checkerboard screentone** dither. Silver and white (and grey and charcoal) alternate in 2×2/3×3 clusters. There is no flat grey field — every grey field is a stippled halftone that reads silver at a distance.
-- **Tight portraits** (the mascot): grey is **flat**, solid uniform blocks. No dithering.
+## Print and light
 
-## Light
+- Three inks throughout, including portraits. Charcoal `#0F0E13` carries the void, hair, rims and deep shadows. Silver `#A0A0A0` models half-light. White `#FFFFFF` defines the lit plane. Keep faces economical with a few simple planes. A dark side may disappear completely.
+- Draw contours in small one-cell steps. Break the unlit side. Use a few short strokes to separate overlapping forms. All screentone belongs to one square grid fixed to the page. Pack white and silver dots near the light. Thin silver dots into charcoal farther away. Reject wavy fabric-like checks, uniform noise, smooth glows, large grey panels and heavy retro sprites.
+- Pick one cool source. Name the surface catching the most light. Use broken narrow highlights on nearby edges. Keep half-tones visibly constructed from regular squares. Avoid the diffuse, noisy modelling of a photographic surface. At thumbnail size the lit area should read as a single group surrounded by calm darkness.
+- Let lines converge and details thin with distance. Use material details already belonging to this setting. For a platform, the lit lip, tactile paving and receding rails can be enough. Keep unrelated figures, lettering, badges and decorative props out.
+- Check physical layers. A view through a window ends at the inside of its frame. Carry the sill beneath the paws, the frame behind the head, and the glass behind both. Keep exterior marks off opaque surfaces. Align reflections beneath the objects that cast them and shadows away from the light. Trace rails to their supports and follow receding lines to a common horizon.
+- Favour asymmetry with a quiet third of the frame, half on a wide cover. Let vertical shots breathe above or below. At 1200×630 the distance studies use a 600×315 grid enlarged 2×, the framed balcony 400×210 enlarged 3×. Preserve the reference's apparent stroke width at delivery size.
 
-One implied cool light source: the moon (or a single lamp), up and slightly off-centre. Bright planes are carved out through the dither, not painted — the lit deck and rail tops are silver-white stipple that gets denser toward the light and sparser into charcoal as it recedes. The moon is a solid white disc. Contrast is extreme: near-black to pure white with one mid-tone between. No smooth gradients, no glow, no airbrush.
+## Editorial and site work
 
-## Composition
+For a post, read the supplied text or `~/Developer/caliper_web/content/posts/<slug>.md`. Identify one visible relationship that conveys the idea without a caption. Consider two places and choose the one that reads at thumbnail size. For example, a river bend that leaves nested traces can suggest recurrence. Describe the visible scene alone. Exclude private details and local paths from the prompt.
 
-- Push the subject **off-centre**. Leave a large field of deep charcoal (an empty third, or half of a wide banner).
-- **Never centre a logo lockup or a badge.**
-- Favour **a sweep of interest against negative space** — a diagonal or horizontal band, not a filled frame.
-- Use framing-within-the-frame and leading lines to pull the eye to the light.
-- The thumbnail must read as **one pool of light in a large dark space**.
+- Home entry uses `--style river --scene-type bridge` for the arched walkway and railings leading into the moonlit skyline.
+- The 404 uses `--style shelter --scene-type dead-end` for an alley terminating at a blank wall under one lamp.
+- For post cards, start empty. Include a resident or recurring character when the idea calls for them. Use `--side right` or `--side left` for the focal side and allow the opposite margin to fall to charcoal. Keep the subject inside the final crop. For a banner ask for extra space above and below if the model cannot render 3:1.
 
-## The relationship a scene expresses
-
-The world answers an idea with a place, not a diagram. Choose one relationship per scene and invent the place that carries it. Examples of the relationships the world is good at:
-
-- A **threshold** the viewer is about to cross (the world is about to be entered).
-- A **dead end** — a passage with no way forward (the reader must turn back).
-- A **trace** — one object quietly holding the imprint of something larger.
-- A **shape of the idea** — a place where one concept becomes physical.
-
-The oddity can be physically impossible, but it must be deliberate, visible and specific. Do not label it or spell out the algorithm inside the image. If the scene could accompany any post, find a sharper relationship; if it takes a paragraph to explain, simplify.
-
-## The belongs test
-
-An element belongs here if **all** of these hold:
-
-1. It is a real, present-day urban thing (a place inside the city, or an object that exists there).
-2. It is lit by the one cool source and falls to charcoal away from the light.
-3. It can be drawn on the fine grid in the three inks.
-4. At thumbnail size, the whole image reads as one luminous cluster against uninterrupted darkness.
-
-Reject an element if it needs a caption, or if it reads as retro, sci-fi, decorative, or digital — screen glow, scanlines, glitch type, flat grey panels, signage, crowds, garlands, or any texture that is not the halftone.
-
-## People and characters
-
-- A card is **uninhabited by default** — a quiet place in the city. Do not add a person unless the idea needs one.
-- When the idea needs a person, you may place **a distinct character** in the world — not necessarily Caliper. Give every character their own appearance, wardrobe and posture; no signature outfit, no recurring prop. They are drawn on the same fine pixel grid and in the same light as the scene. Use a silhouette (`--figure anonymous`), a distinct person (`--figure character`), or the author's avatar (`--figure avatar`) only when the author's identity is indispensable.
-- **Caliper (the mascot) appears only when the idea is specifically about Caliper — the young engineer, the person at the machine.** Use `--figure avatar` for that. Otherwise other characters carry the scene, or no one does.
-
-## The mascot
-
-A young engineer about **176 cm (5 ft 9 in)** with **short, tousled, serrated black hair**, **thick rectangular glasses**, a calm, wry, quietly attentive expression, and a lean, athletic build, cut off at the bottom edge (bust). Face is white with one flat silver plane on the lit side. The hair is a pure black mass whose silhouette carries the character — no interior modelling.
-
-The mascot is the **logo only**. It does not appear in share cards by default. Cards are places in the world.
-
-## Established applications (examples, not the definition)
-
-These are the known uses of the rules, kept for continuity. New scenes follow the same rules and may be invented.
-
-| Scene | When | What it shows |
-| --- | --- | --- |
-| Entry | Home / landing card | The world is about to be entered: a threshold under one light, leading into the dark city. |
-| Dead end | 404 | A passage with no way forward: one dim light, a lot of empty black. |
-| Post scene | Per-post card | A place in the world that embodies the post's idea. |
-
-## Acceptance test
-
-At thumbnail: one luminous cluster in uninterrupted darkness. At full size: delicate stepped contours, distinct silver halftone patches, crisp white highlights. Reject a generic dithered photo, a two-tone stencil, a smooth gradient, a chunky sprite, or a flat gray field — even if the palette is correct.
+If asked to install website assets, consult that repository's current `AGENTS.md` and `DESIGN.md` for naming, placement, front matter and checks.

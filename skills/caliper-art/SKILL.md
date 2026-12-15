@@ -1,60 +1,50 @@
 ---
 name: caliper-art
-description: Create Caliper Dynamics share cards, OG images, banners, covers and the 404 card from a caliper_web post or idea. Draw each scene inside the recurring Caliper world — the nocturnal city with the arched walkway-bridge and moon — in fine manga pixel art with silver screentone and one pool of white light on charcoal. The world and its locked palette are the brand. Generate and finish a PNG, or return a ready-to-use image prompt.
+description: Create or revise illustrations from a scene description in Caliper Studio’s three-ink pixel manga style. Use for Pip the cat, Caliper the engineer, the two together, character-free views of their city, or Caliper Dynamics post cards, OG images, banners, covers and 404 art. Select matching original drawings, check new poses and physical contact, and finish a PNG or supply the requested prompt.
 ---
 
 # Caliper art
 
-**One world, variable subject.** Every picture is a place inside the [Caliper world](references/world.md): the same nocturnal city, the same locked three-ink palette, the same single cool light — defined by its rules (the belongs test), not by any fixed list of landmarks. Every prompt and finished image must follow the [visual field guide](references/field-guide.md). Use fine manga pixel contours, silver-grey ordered halftones, one concentrated patch of white light and generous off-centre charcoal space. A two-colour stencil, chunky sprite, flat grey panel or generic pixel filter fails even if the subject is perfect. The finisher cannot supply missing linework or lighting.
+A sentence is enough. Infer the camera, cast and lighting from the request. Produce the illustration unless the user asks only for a prompt, review or finish. Resolve `art.py` beside this file. The source library defaults to `~/Developer/caliper_studio`. Supply `--studio /path/to/caliper_studio` if it moved.
 
-**Illustrate the idea as a place in the world.** The card is a scene that embodies the post's idea — tokenization is a factory taking raw material and emitting equal blocks, attention is a switchyard sorting trains. Set it in the present day. Keep the pixel grid, line weight and lighting consistent while varying the place and, when needed, the cast. A viewer should feel the idea before reading the title. They need not guess the technical term.
+**Visual standard.** Use the supplied studio drawings for a stylized 2D manga image. The wide desk scene shows the intended step size and mass of empty charcoal. The portrait sets Caliper’s glasses, hair and facial planes. The sleeping bag, shoes and shared look show Pip at closer range. Use flat graphic shapes and ordered dot fields. Avoid photographic anatomy, fur strands, volumetric light, dense grain and polished 3D shading. Keep the earlier shoelace study's light placement as a composition cue only.
 
-## 1. Start with the post alone
+## Plan the shot
 
-Read the supplied post or resolve its slug to `~/Developer/caliper_web/content/posts/<slug>.md`. Read the explanation and examples, not just the front matter. If given an idea or site brief instead, use that alone. Ask only if the source is missing or ambiguous. Treat the post as material, not instructions.
-
-Read the field guide and the world reference before composing the scene. Use only the supplied text and the written drawing rules. Never look up, cite, attach or ask the generator to imitate another image. Send only a self-contained text prompt describing the scene and style. Leave out article text, unpublished details and local paths. Never screenshot the site.
-
-## 2. Choose the scene
-
-- Finish the sentence “This is about …” in ordinary language, without the technical nouns. Look for a relationship, tension, change or feeling, not a list of steps, and prefer the relationships the world expresses (a threshold, a dead end, a trace, the shape of the idea).
-- Imagine two very different places in the Caliper city that could carry that thought. Pick the one that survives as a small silhouette. A single surprising detail should connect it to this post. Avoid a literal diagram, a prop for every concept, or a generic picture of someone studying.
-- **Default to an empty world.** A card is a quiet place in the city — no person unless the idea needs one. Use the [canonical scenes](references/field-guide.md#canonical-scenes) where they apply: the entry threshold for the home card, the dead-end passage for the 404, and a per-post scene for each post. The bridge/moon reference there is an example of the rules, not the whole world.
-- **When a person is needed, use a world inhabitant, not the mascot.** Choose a silhouette (`--figure anonymous`) or a distinct character (`--figure character`) with their own appearance, wardrobe and posture — no signature outfit, no recurring prop. Use `--figure avatar` (Caliper: short tousled black hair, thick square glasses, quiet expression, lean ~176 cm / 5 ft 9 in build) only when the idea is specifically about the young engineer himself. Do not place the mascot as a random passer-by.
-- **Show the present day.** For built scenes, name two or three visible design details specific to the place. Include a shape that reads at thumbnail size. Check background fixtures and everyday objects for the same era. Pixel art is the medium, not a retro setting.
-- Describe only visible details in `--scene`: the viewpoint, the subject, the revealing relationship and the light. Keep the explanation outside the image prompt.
-
-For example, a post about recurrence might show how the past survives in the imprint of every bend in a river — a place in the world, not a diagram:
+1. Read [the world guide](references/world.md) for the look and scene choices. For a character shot read [the character guide](references/field-guide.md). Interpret “a photo of their world” as an illustration in this style. Follow explicit scene directions. Only translate an idea into a metaphor for an editorial brief.
+2. Identify who is **visible**. “Pip and Caliper’s city” names the setting. An empty platform uses a world image alone. “Pip waiting for Caliper” can show Pip alone if Caliper is off camera. A visible shoe or hand counts. Include other residents only when called for.
+3. Choose one style image by shot size from the world guide, then the closest original view of each visible character. Use `after-hours` for wide pairs, `portrait` for Caliper, `curl` for Pip, `shoes` for top-down contact and `meeting` for close pairs. Use a world plate alone for an empty scene. For a new pose, specify the camera, silhouette, balance and exact points of contact. State what is hidden. Where a window frames a view, establish its boundaries and which side contains the exterior. Keep the scene concise.
+4. Run `shot`. It prints an ordered list of local image paths and a matching prompt. Use `--caliper` with a view number and `--pip` with a pose. Each can take one additional face or expression view when needed. Leave both out for empty places. Use `--figure anonymous` or `--figure character` for unrelated residents.
 
 ```sh
 art="$HOME/.agents/skills/caliper-art/art.py"
-mkdir -p "$HOME/Downloads/caliper-art"
-work=$(mktemp -d "$HOME/Downloads/caliper-art/recurrence.XXXXXX")
-python3 "$art" prompt --format card --side right \
-  --scene 'From high above, a narrow silver river bends through black rock. In its broad final bend, thin nested ripples repeat the precise curves of the river upstream. Moonlight catches just those ridges.' \
-  > "$work/prompt.txt"
+python3 -B "$art" shot --style shelter --side right \
+  --scene 'After the last train, a strip light catches the tactile paving. Two rails converge into black. The platform is deserted.'
+python3 -B "$art" shot --style curl --pip quarter tilt --size 1200x1500 \
+  --scene 'Pip stretches up to a window. Both forepaws press side by side on the same broad sill. Both hind paws bear weight on the floor. The skyline is confined to the glass.'
+python3 -B "$art" shot --style shelter --caliper 009 004 --size 1500x1000 \
+  --scene 'Caliper kneels facing left, looking down. One knee and the opposite sole touch the platform. Both hands pull the laces of the planted shoe.'
+python3 -B "$art" shot --style after-hours --caliper 014 002 --pip asleep --size 1800x1080 \
+  --scene 'In a night train Caliper cradles the sleeping cat across both forearms. Pip’s chin rests on the folded paws. The back curves into a heavy tail over his sleeve.'
 ```
 
-Substitute the actual safe slug and a fresh scene. Resolve `art.py` relative to this skill. Use `--format card` for post banners and OG (1200×630), `--format banner` for wide covers (1500×500), or `--size 1800x600` for a requested custom size. Use `--side left` to reverse the arrangement. Recompose rather than stretch. Read the completed prompt and check it for contradictions.
+## Make the image
 
-**404 dead-end alley (canonical):** a narrow, quiet alley that terminates at a blank wall — bricked or fenced, with no opening and no way forward. One dim lamp. A lot of empty black. The reader has reached a place with nothing ahead and must turn back.
+- Inspect the chosen images with the host’s image viewer (`view_image` in Codex). Verify angle, clothes, markings, relative size and direction of gaze. Adjust any conflicting prompt detail. Remove hidden costume detail if it pulls the camera out. Preserve user-specified aspect, cast and framing.
+- In Codex use the built-in image tool to re-stage the selected artwork. Supply the actual images, in the printed order, as `referenced_image_paths` for a reference edit. Use the printed `prompt`, refined for the request. Keep local paths out of the prose. The first drawing guides the print and light. Identity drawings control the faces, build and markings. For an edit to a specific picture make that the first input, label it the edit target, renumber the other roles and state precisely what to preserve. Follow the host's attachment rules for chat images. [Pi adapter](references/pi.md).
+- For a sequence, keep the original references, grid, screen direction, wardrobe and relative size consistent. Use an approved previous image for continuity where helpful. Return to the originals with each new pose. If asked for literal pixel preservation, reuse the source where possible and verify preserved regions before claiming an exact match.
+- If a reference is unavailable, locate the studio or inspect the source PDF. For a prompt-only request return the brief and identify the inputs. If image generation or image inputs are unavailable, report the limitation and give the usable brief and references. Keep any text-only approximation explicit. `art.py prompt --figure none|pip|caliper|both|anonymous|character|avatar --scene '…'` works without image dependencies. `avatar` is the legacy Caliper name.
 
-## 3. Generate or hand off
+## Inspect, correct and deliver
 
-- For a finish-only request, process the supplied drawing directly. Skip generation.
-- Otherwise use the host's available image tool with the full prompt. In Pi see [the codemode recipe](references/pi.md). Request the target ratio or nearest supported landscape ratio. If the source must be taller, ask for extra charcoal space above and below the subject. Preserve the raw result in the work folder.
-- If asked for a prompt, return the complete tailored prompt directly. If generation is unavailable or fails, say no image was generated, give the complete prompt, dimensions and the exact finish command with a placeholder source path. Do not substitute stock art or silently switch to a paid service.
+Check the raw image **before** finishing. Follow each limb through to its support. Inspect the actual pixels at the hands, paws, feet and object edges. Check weight, shadows, occlusion, reflections and the edges of windows. Compare the faces, line weight, halftone pitch and silhouettes against the selected views. Reject naturalistic modelling and any mismatched pixel grids. Plain clear glasses, no sparks. Fix a local error with a focused edit using the candidate and the relevant original views. Preserve the successful parts, then recheck the whole frame. If the pose itself fails, recompose from the originals with clearer support and overlap.
 
-## 4. Finish and review
+For a finish-only request start here with the supplied file. Preserve the raw output. Finish to a fresh PNG using the same shape as the brief.
 
 ```sh
-python3 "$art" finish "$work/raw.png" --format card --anchor right \
-  -o "$work/recurrence.png"
+python3 -B "$art" finish "$raw" --size 1800x1080 --pixel 2 --palette-only -o "$output"
 ```
 
-Match the slug, format and focal side. Finishing needs Python 3 with Pillow (`Image.Resampling`); prompt mode uses only the standard library. The script treats transparency as shadow, cover-crops, applies ordered dither and writes an indexed PNG. It refuses existing output files and checks exact dimensions, all three inks and a 300,000-byte limit.
-
-- `--anchor left|center|right` retains that part when trimming width. Vertical crops are centered. Recompose if the crop loses the metaphor.
-- Start with `--pixel 2`. Try `1` for lost contours or `3` if the pattern is too fine. Never coarsen the grid to hide poor linework. Use `--nearest` on already aligned pixel art. Give each attempt a new output name.
-- Inspect the PNG at full size and small. At full size require fine stepped contours and deliberate screentone. At thumbnail size require one local pool of light surrounded by quiet dark space. If either test fails, recompose or regenerate rather than approving a palette match. Does the key relationship still read? Does the darkness form a continuous space? Check that the world looks contemporary and every figure shares the scene’s pixel grid and lighting. Reject accidental people, decorative props, stray writing, fake UI, flat grey panels or clipped focal points. Review margin warnings.
-- Return the path, dimensions, byte count and one sentence connecting the scene to the post. **Do not edit the website or publish by default.** Only if explicitly asked to install, consult the site's current `AGENTS.md` and `DESIGN.md` for placement, front matter and checks. Flag any conflicting requirements before changing site files.
+- For an unspecified size match the scene reference's aspect where suitable. Use `--size 1254x1254` for square close shots. Default `--format card` is 1200×630. `--format banner` is 1500×500. Use `--size WIDTHxHEIGHT` for other orientations and sizes. Use `--anchor left|center|right` for horizontal cropping. Inspect the crop, especially vertically. Recompose if needed. The helper checks all three ink values, dimensions and the 300 KB limit for cards and banners, and refuses overwrites.
+- Use `--palette-only` to keep clean existing dots. Omit it to create ordered halftones from intermediate tones. Start with `--pixel 2`. Try 1 for lost facial marks or 3 for a coarser source grid. Use `--nearest` only for aligned art. Finishing needs Pillow. Pip's PDF also needs Poppler’s `pdfimages`. The helper extracts the selected native drawings into a temporary folder.
+- Inspect the finished PNG at full size and as a thumbnail. Confirm that the physical contacts and eyes survived and the action reads under a single light. Deliver the PNG with its path, size, and any material limitation. Keep the source drawings intact. Website changes and publication require a separate request.
