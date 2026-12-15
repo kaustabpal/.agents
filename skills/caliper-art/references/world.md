@@ -1,6 +1,6 @@
 # Caliper’s world
 
-The five images in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. Caliper’s home base is Bengaluru. His usual setting is a quiet present-day city after dark. A trip, another city or a stretch of countryside belongs in the same world. Preserve the place and time the user describes. Carry the ink, shapes and lighting across locations. If the location matters, use specific observed details of its architecture, transit or landscape. Avoid inventing a landmark, sign or travel history.
+The five character and scene drawings in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. Caliper’s home base is Bengaluru. His usual setting is a quiet present-day city after dark. A trip, another city or a stretch of countryside belongs in the same world. Preserve the place and time the user describes. Carry the ink, shapes and lighting across locations. If the location matters, use specific observed details of its architecture, transit or landscape. Avoid inventing a landmark, sign or travel history.
 
 ## What Caliper notices
 
@@ -21,6 +21,17 @@ Think in terms of who saw the moment. “Caliper at a station” permits a view 
 - From his desk chair, look down past the notebook at a cup leaving a wet ring. From his seat on a train, look through glass at a lit balcony. From standing height look down at Pip stretched across the laces of his shoes. Each is a different physical view.
 - When the phone is the camera, keep it and its controls outside the frame. In an observer view, the phone can be the object he is reading. Omit social overlays, captions, handles and timestamps. Include a reflection or part of Caliper only if it belongs to that view. For a visible hand, adjust the cast sentence to allow precisely that hand, then follow the wrist to the near edge. Use only a relevant detail reference. Check that the photographer could actually hold the phone from the implied position.
 - When the shot is about daily life, keep AI symbolism, screens and work props incidental to the request. Keep the drawing stylized even when the user calls it a photo. The camera sets framing, height and timing.
+
+## Caliper's workstation
+
+Use the two supplied drawings in `style_references/` when the hardware is in view. Choose one with `--workstation`. For a phone shot from his chair use `--pov` as well. With a visible character the helper adds the hardware after the likeness references. Keep their original proportions and the scene’s drawing style.
+
+- **`monitor`** uses `workstation-monitor.png`. A single wide dark monitor has a slim bezel, a central rectangular stem and a broad low foot. A short bracket clips a long rounded light bar to the top centre. Its bright underside spans about two thirds of the screen width.
+- **`full`** uses `workstation-full.png`. The dark Keychron K8 sits just left of centre in front of the monitor. Keep its tenkeyless layout, separate function row, Command and Option keys, six-key navigation block, inverted-T arrows and no numeric keypad. A rounded dark mouse with a scroll wheel sits just to its right from Caliper’s seat.
+
+Rotate the layout with the viewpoint. A camera behind the monitor sees its back. Let hands overlap the correct keys and rest the mouse and monitor foot on the desk. Keep the mug and window optional. Use `--style desk` alone for the notebook still life.
+
+The display changes with the story. A different research paper, a code editor, a graph or a sleeping screen all fit. For a paper, suggest the layout with small ink lines unless the user supplies specific wording. Never copy the sample title, author or contact information by default. Keep any requested text inside the display and check it at delivery size.
 
 ## Choose one scene image
 

@@ -12,6 +12,10 @@ WORLD = {
     "shelter": "world/04-Bus-shelter.png",
     "desk": "world/05-Notebook.png",
 }
+WORKSTATION = {
+    "monitor": "style_references/workstation-monitor.png",
+    "full": "style_references/workstation-full.png",
+}
 CALIPER = {
     "portrait": "style_references/caliper-portrait.png",
     "train": "caliper/references/07-Train-window.png",
@@ -119,9 +123,37 @@ def pip_drawings(folder, style, views):
         return result
 
 
-def references(root, style, caliper, pip):
+def workstation_reference(root, view):
+    """Use the desk drawings for the equipment. The screen belongs to the new scene."""
+    path = root / WORKSTATION[view]
+    if not path.is_file():
+        raise ValueError(f"Missing workstation reference at {path}. Check the --studio directory.")
+    role = (
+        "Caliper’s workstation. Match the single wide dark monitor, slim bezel, centred stem, "
+        "low broad base and long light bar clipped to the top centre with a white underside. "
+    )
+    if view == "full":
+        role += (
+            "The dark Keychron K8 sits slightly left of centre. Keep the tenkeyless layout, "
+            "function row, six-key navigation block, inverted-T arrows and no number pad. "
+            "The rounded dark mouse with a scroll wheel sits immediately "
+            "to the keyboard’s right as seen from the chair. "
+        )
+    role += (
+        "Show only equipment visible from the requested angle. Ignore incidental props and replace "
+        "the sample document entirely. Follow the scene for screen content. Use abstract marks "
+        "unless specific text is requested. Never inherit names or contact details from this reference."
+    )
+    return path, role
+
+
+def references(root, style, caliper, pip, workstation=None):
     """Return ordered pairs of absolute image paths and their roles."""
+    root = root.expanduser().resolve()
+    hardware = workstation_reference(root, workstation) if workstation else None
     if style == "auto":
+        if hardware and not (caliper or pip):
+            return [hardware]
         if caliper and pip:
             style = "after-hours"
         elif caliper:
@@ -139,7 +171,6 @@ def references(root, style, caliper, pip):
     if len(caliper) > 2 or len(pip) > 2:
         raise ValueError("Use one view per character and an optional second detail view.")
 
-    root = root.expanduser().resolve()
     human = root / "caliper" / "references"
     cat = root / "pip_cat" / "references"
     caliper_paths = []
@@ -169,4 +200,6 @@ def references(root, style, caliper, pip):
                        "body proportions and plume silhouette wherever visible."))
         if len(pip) == 2:
             images.append((drawings[pip[1]], "Pip’s expression only. Match the ear angles, eyes and muzzle."))
+    if hardware:
+        images.append(hardware)
     return images

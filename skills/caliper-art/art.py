@@ -59,7 +59,7 @@ FIGURES = {
 }
 
 
-def prompt(scene, side, size, figure="none", scene_type=None, images=(), pov=False):
+def prompt(scene, side, size, figure="none", scene_type=None, images=(), pov=False, workstation=False):
     w, h = size
     if scene_type:
         scene = f"{SCENES[scene_type]} {scene.strip()}"
@@ -68,8 +68,10 @@ def prompt(scene, side, size, figure="none", scene_type=None, images=(), pov=Fal
         empty = "left" if side == "right" else "right"
         space = "half" if w / h >= 2.5 else "third"
         framing = f"Group the detail on the {side}. Keep the {empty} {space} almost entirely charcoal."
+    wording = "uncaptioned" if workstation else "wordless"
+    lettering = "Limit lettering to explicitly requested screen text." if workstation else "No lettering."
     parts = [
-        f"Draw one wordless scene in stylized two-dimensional pixel manga, {w} × {h}. {scene.strip()}",
+        f"Draw one {wording} scene in stylized two-dimensional pixel manga, {w} × {h}. {scene.strip()}",
         FIGURES[figure],
     ]
     if pov:
@@ -85,8 +87,10 @@ def prompt(scene, side, size, figure="none", scene_type=None, images=(), pov=Fal
         roles = [f"Image {i} — {role}" for i, (_, role) in enumerate(images, 1)]
         parts.append("\n".join(roles))
         if len(images) > 1:
-            parts.append("Keep one drawing style throughout, set by image 1. Repose the characters as requested. "
-                         "Show only visible features. Keep the balance, support and overlap clear. "
+            parts.append("Keep one drawing style throughout, set by image 1.")
+        if figure in ("caliper", "pip", "both", "partial"):
+            parts.append("Repose the characters as requested. Show only visible features. "
+                         "Keep the balance, support and overlap clear. "
                          "Draw a contact edge and small shadow wherever weight rests. Omit sheet backgrounds.")
     parts.extend([
         "Follow the specified place and time. Default to a quiet present-day city after dark. "
@@ -96,13 +100,13 @@ def prompt(scene, side, size, figure="none", scene_type=None, images=(), pov=Fal
         "silver #A0A0A0 and white #FFFFFF. Large clean flat ink shapes, economical interior marks. "
         "Show half-tones as deliberate ordered checks on the page, thinning to isolated squares in shadow. "
         "Leave the white and charcoal planes clear. No photorealism, three-dimensional rendering, "
-        "airbrushed shading, random grain, gradients, borders, lettering or watermark.",
+        f"airbrushed shading, random grain, gradients, borders or watermark. {lettering}",
     ])
     return "\n\n".join(parts)
 
 
 def shot(args, size):
-    images = studio.references(args.studio, args.style, args.caliper, args.pip)
+    images = studio.references(args.studio, args.style, args.caliper, args.pip, args.workstation)
     if args.style in ("shoes", "riverwalk"):
         figure = "partial"
     elif args.caliper and args.pip:
@@ -115,7 +119,8 @@ def shot(args, size):
         figure = args.figure
     return {
         "referenced_image_paths": [str(path) for path, _ in images],
-        "prompt": prompt(args.scene, args.side, size, figure, args.scene_type, images, pov=args.pov),
+        "prompt": prompt(args.scene, args.side, size, figure, args.scene_type, images,
+                         pov=args.pov, workstation=bool(args.workstation)),
     }
 
 
@@ -196,6 +201,8 @@ def main():
     plan.add_argument("--studio", type=Path, default=Path.home() / "Developer" / "caliper_studio")
     plan.add_argument("--style", choices=["auto", *sorted(studio.PLATES)], default="auto",
                       help="drawing reference, chosen by cast if omitted")
+    plan.add_argument("--workstation", choices=studio.WORKSTATION,
+                      help="monitor and light bar, or full desk including the Keychron K8 and mouse")
     plan.add_argument("--caliper", type=int, nargs="+", default=[], metavar="ID",
                       help="one Caliper view, e.g. 008, and optionally a detail view")
     plan.add_argument("--pip", choices=studio.PIP_VIEWS, nargs="+", default=[],
