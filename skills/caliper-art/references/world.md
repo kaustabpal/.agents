@@ -1,6 +1,17 @@
-# Caliper's city
+# Caliper’s world
 
-The five images in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. This is a quiet present-day city after dark. A terrace, a train, a room and a lane can belong to it without sharing a single landmark.
+The five images in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. Caliper’s home base is Bengaluru. His usual setting is a quiet present-day city after dark. A trip, another city or a stretch of countryside belongs in the same world. Preserve the place and time the user describes. Carry the ink, shapes and lighting across locations. If the location matters, use specific observed details of its architecture, transit or landscape. Avoid inventing a landmark, sign or travel history.
+
+## What Caliper notices
+
+Readers meet a working ML engineer who spends evenings trying to understand how LLMs and other AI systems work. Show the difference between a workday and a late study session through the action. A study image might catch him returning to the same notebook page after a run finishes. A personal post might simply show Pip asleep across the open page. Let a quiet moment stand on its own.
+
+Think in terms of who saw the moment. “Caliper at a station” permits a view of him. “The station Caliper photographed on his way back” means the reader is standing where he stood. A scene for X can use either viewpoint when specified. If described as a personal snapshot, start with `--pov`. For an ordinary view of an empty place use the most revealing camera position.
+
+- Compose from the platform edge, a seat, the stair landing or the doorway within reach. Choose one detail that made him stop. A window frame near the lens or a table edge at the bottom can establish his position. Keep verticals and perspective plausible. A casual photo can be level and still.
+- From his desk chair, look down past the notebook at a cup leaving a wet ring. From his seat on a train, look through glass at a lit balcony. From standing height look down at Pip stretched across the laces of his shoes. Each is a different physical view.
+- Keep the phone, shutter controls, X interface, captions, handles and timestamps outside the art. Include a reflection or part of Caliper only if it belongs to that view. For a visible hand, adjust the cast sentence to allow precisely that hand, then follow the wrist to the near edge. Use only a relevant detail reference. Check that the photographer could actually hold the phone from the implied position.
+- When the shot is about daily life, keep AI symbolism, screens and work props incidental to the request. Keep the drawing stylized even when the user calls it a photo. The camera sets framing, height and timing.
 
 ## Choose one scene image
 
@@ -36,9 +47,24 @@ Use the five masters above first for the corresponding camera distances. The kne
 - Check physical layers. A view through a window ends at the inside of its frame. Carry the sill beneath the paws, the frame behind the head, and the glass behind both. Keep exterior marks off opaque surfaces. Align reflections beneath the objects that cast them and shadows away from the light. Trace rails to their supports and follow receding lines to a common horizon.
 - Favour asymmetry with a quiet third of the frame, half on a wide cover. Let vertical shots breathe above or below. At 1200×630 the distance studies use a 600×315 grid enlarged 2×, the framed balcony 400×210 enlarged 3×. Preserve the reference's apparent stroke width at delivery size.
 
+## Photo to share card
+
+A photo for @caliperdynamics can later illustrate a post on caliperdynamics.com. Preserve the moment that connects them. For example, a row of lit windows reflected in a puddle could later accompany a post about repetition. The reflection has to survive the crop.
+
+When a new shot might serve both uses, favour a 4:3 landscape photo when it suits the scene. Keep faces, contact points and the telling detail in the middle 70% of its height when practical. With a 1200×900 original the centred 1200×630 crop removes 135 pixels from the top and bottom. Respect an explicit portrait or square composition.
+
+For an existing photo, locate the actual original, inspect it, and identify the detail that should survive. When the user supplies the image, treat it as the source. When creating both versions, finish the full image first. Use separate paths for the two outputs. For an existing three-ink photo start with the second command.
+
+```sh
+python3 -B "$art" finish "$raw" --format photo --pixel 2 --palette-only -o "$photo"
+python3 -B "$art" finish "$photo" --format card --vertical-anchor center --nearest --pixel 1 --palette-only -o "$card"
+```
+
+For a 1200×900 finished three-ink PNG, the second command preserves the retained pixels. Move the framing vertically with `--vertical-anchor top` or `bottom`, or horizontally with `--anchor` for wider sources. For other sizes inspect the resampled grid for interference patterns. Compare the photo and card at full size and thumbnail size. Preserve perspective, weather, light, expression and the detail Caliper photographed. If all crops sever the subject, extend the dark side margins in a separate edit with the original composition protected. Identify any extension in the handoff. Avoid adding a new metaphor, title, invented cast or social UI. Return the requested file(s) and keep the original available.
+
 ## Editorial and site work
 
-For a post, read the supplied text or `~/Developer/caliper_web/content/posts/<slug>.md`. Identify one visible relationship that conveys the idea without a caption. Consider two places and choose the one that reads at thumbnail size. For example, a river bend that leaves nested traces can suggest recurrence. Describe the visible scene alone. Exclude private details and local paths from the prompt.
+For an original post illustration, read the supplied text or `~/Developer/caliper_web/content/posts/<slug>.md`. Identify one visible relationship that conveys the idea without a caption. Consider two places and choose the one that reads at thumbnail size. For example, a river bend that leaves nested traces can suggest recurrence. Describe the visible scene alone. Exclude private details and local paths from the prompt.
 
 - Home entry uses `--style river --scene-type bridge` for the arched walkway and railings leading into the moonlit skyline.
 - The 404 uses `--style shelter --scene-type dead-end` for an alley terminating at a blank wall under one lamp.

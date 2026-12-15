@@ -1,25 +1,34 @@
 ---
 name: caliper-art
-description: Create or revise illustrations from a scene description in Caliper Studio’s three-ink pixel manga style. Use for Pip the cat, Caliper the engineer, the two together, character-free views of their city, or Caliper Dynamics post cards, OG images, banners, covers and 404 art. Select matching original drawings, check new poses and physical contact, and finish a PNG or supply the requested prompt.
+description: Illustrate Pip, Caliper and their world in three-ink pixel manga. Use for character scenes, empty places, first-person phone photos Caliper might share on X, Caliper Dynamics blog illustrations, OG cards, banners and 404 art. Reuse an existing scene as a share card or prepare a reference-guided prompt.
 ---
 
 # Caliper art
 
-A sentence is enough. Infer the camera, cast and lighting from the request. Produce the illustration unless the user asks only for a prompt, review or finish. Resolve `art.py` beside this file. The source library defaults to `~/Developer/caliper_studio`. Supply `--studio /path/to/caliper_studio` if it moved.
+A scene description is enough. When asked for artwork, infer the camera, cast and light and produce the illustration. For a prompt, review, finish or share-card crop, do just that task. Resolve `art.py` beside this file. The source library defaults to `~/Developer/caliper_studio`. Supply `--studio /path/to/caliper_studio` if it moved.
 
-**Visual standard.** Use the supplied studio drawings for a stylized 2D manga image. The wide desk scene shows the intended step size and mass of empty charcoal. The portrait sets Caliper’s glasses, hair and facial planes. The sleeping bag, shoes and shared look show Pip at closer range. Use flat graphic shapes and ordered dot fields. Avoid photographic anatomy, fur strands, volumetric light, dense grain and polished 3D shading. Keep the earlier shoelace study's light placement as a composition cue only.
+Caliper and his cat Pip are the main characters. Caliper works as an ML engineer and studies AI and LLMs after hours. He writes up what he learns at caliperdynamics.com and shares moments from his life on X as @caliperdynamics. Let the reader discover the world through what catches his attention. Keep the domain and handle out of the drawing.
+
+**Visual standard.** Use the supplied studio drawings for a stylized 2D manga image. The wide desk scene shows the intended step size and mass of empty charcoal. The portrait sets Caliper’s glasses, hair and facial planes. For close views of Pip, match the bag, shoes and shared-gaze drawings. Use flat graphic shapes and ordered dot fields. Avoid photographic anatomy, fur strands, volumetric light, dense grain and polished 3D shading. Keep the earlier shoelace study's light placement as a composition cue only.
+
+## Choose the viewpoint
+
+- **A scene about them.** Show the requested action from outside. An image of Caliper taking a photo can show Caliper and the phone.
+- **A photo he took.** Use `--pov` for the view through his phone. Keep Caliper behind the camera. A snapshot for his personal X account can show just Pip, an ordinary detail or an empty place. Give the camera a physical position, a direction and something specific he noticed. Show only what could be in that frame. Keep the same pixel art.
+- **A view of the world.** The place can carry the whole scene. Respect the requested location, time and weather, including outside the city. Choose a first-person or observer view according to the brief.
+- **A blog card.** If the user names a photo or asks to reuse a moment, start with the existing file and follow [photo to share card](references/world.md#photo-to-share-card). For a new editorial concept, see [editorial and site work](references/world.md#editorial-and-site-work). A social photo can become a card later. Deliver both sizes only when requested.
 
 ## Plan the shot
 
 1. Read [the world guide](references/world.md) for the look and scene choices. For a character shot read [the character guide](references/field-guide.md). Interpret “a photo of their world” as an illustration in this style. Follow explicit scene directions. Only translate an idea into a metaphor for an editorial brief.
-2. Identify who is **visible**. “Pip and Caliper’s city” names the setting. An empty platform uses a world image alone. “Pip waiting for Caliper” can show Pip alone if Caliper is off camera. A visible shoe or hand counts. Include other residents only when called for.
+2. Identify who is **visible**. “Pip and Caliper’s city” names the setting. An empty platform uses a world image alone. “Pip waiting for Caliper” can show Pip alone if Caliper is off camera. For a snapshot of Pip use `--pov --pip` with the pose. For Pip on his shoes use `--style shoes --caliper 009 --pip` followed by the pose. A named photographer alone never calls for a portrait. Include other residents only when called for.
 3. Choose one style image by shot size from the world guide, then the closest original view of each visible character. Use `after-hours` for wide pairs, `portrait` for Caliper, `curl` for Pip, `shoes` for top-down contact and `meeting` for close pairs. Use a world plate alone for an empty scene. For a new pose, specify the camera, silhouette, balance and exact points of contact. State what is hidden. Where a window frames a view, establish its boundaries and which side contains the exterior. Keep the scene concise.
 4. Run `shot`. It prints an ordered list of local image paths and a matching prompt. Use `--caliper` with a view number and `--pip` with a pose. Each can take one additional face or expression view when needed. Leave both out for empty places. Use `--figure anonymous` or `--figure character` for unrelated residents.
 
 ```sh
 art="$HOME/.agents/skills/caliper-art/art.py"
-python3 -B "$art" shot --style shelter --side right \
-  --scene 'After the last train, a strip light catches the tactile paving. Two rails converge into black. The platform is deserted.'
+python3 -B "$art" shot --pov --style shelter \
+  --scene 'From the end of a bench on an empty platform, rain has filled a single footprint beside the tactile strip. The canopy light reflects in it.'
 python3 -B "$art" shot --style curl --pip quarter tilt --size 1200x1500 \
   --scene 'Pip stretches up to a window. Both forepaws press side by side on the same broad sill. Both hind paws bear weight on the floor. The skyline is confined to the glass.'
 python3 -B "$art" shot --style shelter --caliper 009 004 --size 1500x1000 \
@@ -45,6 +54,6 @@ For a finish-only request start here with the supplied file. Preserve the raw ou
 python3 -B "$art" finish "$raw" --size 1800x1080 --pixel 2 --palette-only -o "$output"
 ```
 
-- For an unspecified size match the scene reference's aspect where suitable. Use `--size 1254x1254` for square close shots. Default `--format card` is 1200×630. `--format banner` is 1500×500. Use `--size WIDTHxHEIGHT` for other orientations and sizes. Use `--anchor left|center|right` for horizontal cropping. Inspect the crop, especially vertically. Recompose if needed. The helper checks all three ink values, dimensions and the 300 KB limit for cards and banners, and refuses overwrites.
+- For a phone shot, `--pov` defaults to 1200×900. Finish with `--format photo` or the requested size. For other shots match the reference aspect where suitable. Use `--size 1254x1254` for square close shots. Default `--format card` is 1200×630. `--format banner` is 1500×500. Use `--size WIDTHxHEIGHT` for other orientations and sizes. Use `--anchor left|center|right` and `--vertical-anchor top|center|bottom` to place the crop. Recompose if needed. The helper checks all three ink values, dimensions and the 300 KB limit for cards and banners, and refuses overwrites.
 - Use `--palette-only` to keep clean existing dots. Omit it to create ordered halftones from intermediate tones. Start with `--pixel 2`. Try 1 for lost facial marks or 3 for a coarser source grid. Use `--nearest` only for aligned art. Finishing needs Pillow. Pip's PDF also needs Poppler’s `pdfimages`. The helper extracts the selected native drawings into a temporary folder.
 - Inspect the finished PNG at full size and as a thumbnail. Confirm that the physical contacts and eyes survived and the action reads under a single light. Deliver the PNG with its path, size, and any material limitation. Keep the source drawings intact. Website changes and publication require a separate request.
