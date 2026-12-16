@@ -1,6 +1,6 @@
 # Character continuity
 
-Use the five user-supplied pictures under `style_references/` for the drawing style. Match each character to the closest *angle* first. Pose is a separate instruction. When someone looks away or is cropped, respect what is hidden. Use only the references the shot needs.
+Use the original character drawings under `style_references/` for the drawing style. Match each character to the closest *angle* first. Pose is a separate instruction. When someone looks away or is cropped, respect what is hidden. Use only the references the shot needs.
 
 ## Caliper
 
@@ -20,13 +20,16 @@ Use the five user-supplied pictures under `style_references/` for the drawing st
 
 ## Pip
 
-- **Character.** Pip is a male cat. He often plays Caliper’s supervisor. For dry humour, give Pip an ordinary feline reason to interrupt and let Caliper’s reaction finish the joke. Pip settles across Caliper’s forearm. Caliper reads around him, holding the iPad at an awkward angle with his free hand and its lower edge braced on his lap. Keep Pip feline and let the joke land on Caliper. A quiet sleeping scene can stay quiet.
+- **Character.** Pip is an 18-month-old, 5 kg male cat. He has a compact young adult build. His head nestles into his ruff, the haunches are round and his visible forelegs are short when sitting. He often plays Caliper’s supervisor. For dry humour, give Pip an ordinary feline reason to interrupt and let Caliper’s reaction finish the joke. Pip settles across Caliper’s forearm. Caliper reads around him, holding the iPad at an awkward angle with his free hand and its lower edge braced on his lap. Keep Pip feline and let the joke land on Caliper. A quiet sleeping scene can stay quiet.
 - **Shape.** The cap comes down each side of a white blaze that widens into the muzzle and pointed bib. Keep the white forelegs, compact paws and shaded saddle. Two sharp turns define each cheek. The plume tail is a broad solid charcoal curl with a split tip. Describe its lit edge sparingly. Use clean silhouettes to show the long coat. Reject naturalistic fur, sculpted muscles, rows of whiskers or fabric-like checks.
 - **Face.** Use `shared-look.png` for the open eyes and `pip-on-bag.png` for sleep. The eye is a stepped arc over a dark oval with one small white catchlight. In sleep, two short curved marks. Keep the tiny triangle nose, small fork of the mouth and a pair of short cheek marks. A slight head tilt or one ear turning conveys curiosity.
-- **Input.** `--pip` extracts a single drawing from `pip_cat/references/Pip-Pixel-Guide.pdf`. Use a full view plus an optional expression for a new action. For close faces, the expression alone can suffice.
+- **Scale.** Compare objects at the same distance. In a full study view, use the desk leg and Caliper’s sneaker to establish the floor. A seated Pip reaches about chair-seat height. Compare his paw-to-ear height with the short side of the 27-inch display, excluding the stand. This is a drawing guide. Weight and age alone do not determine height. Adjust for stance, camera angle and depth. Keep a dark gap behind his ears so he reads at thumbnail size.
+- **Input.** Use one full silhouette with `--pip` and optionally one expression from the original PDF. For close faces, the expression alone can suffice. Match the user’s originals first. The two generated sheets in `pip_cat/references/pip-poses/` provide supplemental poses. Choose the individual PNG through the helper to keep a single cat in the scene. The original PDF views remain available.
 
 | Purpose | View names |
 | --- | --- |
+| Seated and alert | `sit-front` faces the visitor, `sit-angled` turns toward Caliper, `paws-forward` lies low with head raised |
+| Movement and rest | `step` walks with one paw lifted, `stretch` presses both front paws down, `curled` sleeps with muzzle resting on paws |
 | Turnaround | `front` seated, `quarter`, `profile`, `rear-quarter`, `back` |
 | Body language | `stride`, `look-back` with a raised paw, `waiting` seated and looking up, `asleep` curled |
 | Expression | `neutral`, `tilt`, `listening`, `focus`, `blink`, `chirp` |

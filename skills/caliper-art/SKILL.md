@@ -11,7 +11,9 @@ Caliper and Pip are the main characters. Caliper works as an ML engineer and liv
 
 **Reading.** Caliper usually reads on his phone or iPad. Choose one for the moment and name it in the scene. A phone suits a crowded metro or a short post. An iPad suits a longer paper or diagram when seated. Honour an explicitly requested medium. Keep notebooks available for sketching and taking notes.
 
-**Caliper’s desk.** When his workstation is visible, use [the hardware references](references/world.md#calipers-workstation). Add `--workstation full` for his Keychron K8 tenkeyless keyboard or mouse, or `--workstation monitor` for a close view of the monitor and light bar. Describe what is on screen for this scene. The paper in the references is an example. Leave the gear out of unrelated scenes.
+**Relative size.** Pip is a 5 kg, 18-month-old male cat. For a wide shot, compare him with something at his depth before drawing. Preserve his compact shape and make him legible through contrast. Choose a single [Pip pose](references/field-guide.md#pip) and use the supplied originals for his face and markings.
+
+**Caliper’s desk.** When his 27-inch monitor or desk hardware is visible, use [the hardware references](references/world.md#calipers-workstation). Add `--workstation full` for his Keychron K8 tenkeyless keyboard or mouse, or `--workstation monitor` for a close view of the monitor and light bar. Describe what is on screen for this scene. The paper in the references is an example. Leave the gear out of unrelated scenes.
 
 **Visual standard.** Use the supplied studio drawings for a stylized 2D manga image. The wide desk scene shows the intended step size and mass of empty charcoal. The portrait sets Caliper’s glasses, hair and facial planes. For close views of Pip, match the bag, shoes and shared-gaze drawings. Use flat graphic shapes and ordered dot fields. Avoid photographic anatomy, fur strands, volumetric light, dense grain and polished 3D shading. Keep the earlier shoelace study's light placement as a composition cue only.
 
@@ -26,13 +28,15 @@ Caliper and Pip are the main characters. Caliper works as an ML engineer and liv
 
 1. Read [the world guide](references/world.md) for the look and scene choices. For a character shot read [the character guide](references/field-guide.md). Interpret “a photo of their world” as an illustration in this style. Follow explicit scene directions. Only translate an idea into a metaphor for an editorial brief.
 2. Identify who is **visible**. “Pip and Caliper’s city” names the setting. An empty platform uses a world image alone. “Pip waiting for Caliper” can show Pip alone if Caliper is off camera. For a snapshot of Pip use `--pov --pip` with the pose. For Pip on his shoes use `--style shoes --caliper 009 --pip` followed by the pose. A named photographer alone never calls for a portrait. Include other residents only when called for.
-3. Choose one style image by shot size from the world guide, then the closest original view of each visible character. Use `after-hours` for wide pairs, `portrait` for Caliper, `curl` for Pip, `shoes` for top-down contact and `meeting` for close pairs. For an empty place choose a world plate. For a shot of the workstation alone, omit `--style` to use the hardware drawing by itself. For a new pose, specify the camera, silhouette, balance and exact points of contact. State what is hidden. Where a window frames a view, establish its boundaries and which side contains the exterior. Keep the scene concise.
+3. Choose one style image by shot size from the world guide, then the closest original view of each visible character. Use `study` for a full view of both characters by the desk, `after-hours` for wide pairs, `portrait` for Caliper, `curl` for Pip, `shoes` for top-down contact and `meeting` for close pairs. For an empty place choose a world plate. For a shot of the workstation alone, omit `--style` to use the hardware drawing by itself. For a new pose, specify the camera, silhouette, balance and exact points of contact. State what is hidden. Where a window frames a view, establish its boundaries and which side contains the exterior. Keep the scene concise.
 4. Run `shot`. It prints an ordered list of local image paths and a matching prompt. Use `--caliper` with a view number and `--pip` with a pose. Each can take one additional face or expression view when needed. Leave both out for empty places. Use `--figure anonymous` or `--figure character` for unrelated residents.
 
 ```sh
 art="$HOME/.agents/skills/caliper-art/art.py"
 python3 -B "$art" shot --pov --style shelter \
   --scene 'From the end of a bench on an empty platform, rain has filled a single footprint beside the tactile strip. The canopy light reflects in it.'
+python3 -B "$art" shot --style study --caliper 003 --pip sit-front --workstation full --format card \
+  --scene 'From the hall, the dark door frames Caliper typing in profile. Only Pip notices the visitor. He sits by the desk leg, paws level with the shoes. His ears fall just below the seat of the chair.'
 python3 -B "$art" shot --pov --workstation full \
   --scene 'From his chair, the loss curve on the monitor has finally dipped. The light bar picks out the top edges of the keys.'
 python3 -B "$art" shot --style train --caliper 004 \
@@ -52,7 +56,7 @@ python3 -B "$art" shot --style after-hours --caliper 014 002 --pip asleep --size
 
 ## Inspect, correct and deliver
 
-Check the raw image **before** finishing. Follow each limb through to its support. Inspect the actual pixels at the hands, paws, feet and object edges. Check weight, shadows, occlusion, reflections and the edges of windows. Compare the faces, line weight, halftone pitch and silhouettes against the selected views. Reject naturalistic modelling and any mismatched pixel grids. Plain clear glasses, no sparks. At the desk, check the keyboard layout, mouse position, light bar attachment and screen content. Verify any requested text against the supplied wording. Fix a local error with a focused edit using the candidate and the relevant original views. Preserve the successful parts, then recheck the whole frame. If the pose itself fails, recompose from the originals with clearer support and overlap.
+Check the raw image **before** finishing. Follow each limb through to its support. Inspect the actual pixels at the hands, paws, feet and object edges. Check weight, shadows, occlusion, reflections and the edges of windows. Compare the faces, line weight, halftone pitch and silhouettes against the selected views. Reject naturalistic modelling and any mismatched pixel grids. Plain clear glasses, no sparks. Compare Pip’s apparent size with nearby objects. At the desk, check the keyboard layout, mouse position, light bar attachment and screen content. Verify any requested text against the supplied wording. Fix a local error with a focused edit using the candidate and the relevant original views. Preserve the successful parts, then recheck the whole frame. If the pose itself fails, recompose from the originals with clearer support and overlap.
 
 For a finish-only request start here with the supplied file. Preserve the raw output. Finish to a fresh PNG using the same shape as the brief.
 

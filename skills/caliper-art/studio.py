@@ -28,6 +28,7 @@ PIP = {
 }
 PAIR = {
     "after-hours": "style_references/after-hours.png",
+    "study": "style_references/study-scale.png",
     "meeting": "style_references/shared-look.png",
     "shoes": "style_references/pip-on-shoes.png",
     "rooftop": "pip_cat/references/01-Rooftop.png",
@@ -41,6 +42,8 @@ PLATES = {**WORLD, **CALIPER, **PIP, **PAIR}
 STYLE_NOTES = {
     "after-hours": "Match the wide spacing, crisp stepped contours and small white faces. "
                    "Use the same density of ordered dots in shadows and reflections.",
+    "study": "Use the full seated figure, floor plane and desk for scale. Draw exactly one man and one cat. "
+             "Omit the avatar, typography and branding. Use the requested cat pose and equipment.",
     "portrait": "Match the jagged hair mass, flat white face, small silver shadow planes and simple frames.",
     "curl": "Match the compact silhouette, white tufts, printed dot fields and clean flat facial shapes.",
     "meeting": "Match the simple white faces, relative head sizes, quiet gaze and screened clothing.",
@@ -75,13 +78,28 @@ PIP_SHEETS = {
     }),
 }
 PIP_VIEWS = {view: number for number, (_, views) in PIP_SHEETS.items() for view in views}
+# Individual crops of the two supplemental pose sheets. They do not require PDF extraction.
+PIP_POSES = ("sit-front", "sit-angled", "paws-forward", "step", "stretch", "curled")
 # The guide carries the clean three-ink artwork for these scenes. Loose copies
 # of Shared Gaze and Riverwalk use different crops and intermediate colours.
 PIP_SCENES = {"gaze": (0, (1776, 888)), "bag": (16, (1776, 888)), "riverwalk": (21, (1080, 1920))}
 
 
 def pip_drawings(folder, style, views):
-    """Extract only the requested plates into a unique temporary reference folder."""
+    """Select single poses from disk and extract any remaining views from the PDF."""
+    result = {}
+    guide_views = []
+    for view in views:
+        if view in PIP_POSES:
+            path = folder / "pip-poses" / f"pip-{view}.png"
+            if not path.is_file():
+                raise ValueError(f"Missing Pip pose at {path}. Check the --studio directory.")
+            result[view] = path
+        else:
+            guide_views.append(view)
+    if not guide_views and style not in PIP_SCENES:
+        return result
+
     try:
         from PIL import Image
     except ImportError:
@@ -94,7 +112,7 @@ def pip_drawings(folder, style, views):
     if style in PIP_SCENES:
         number, size = PIP_SCENES[style]
         wanted[style] = (number, size, None)
-    for view in views:
+    for view in guide_views:
         number = PIP_VIEWS[view]
         size, bounds = PIP_SHEETS[number]
         wanted[view] = (number, size, bounds[view])
@@ -108,7 +126,6 @@ def pip_drawings(folder, style, views):
         except subprocess.CalledProcessError:
             raise ValueError(f"Could not extract the artwork from {pdf}") from None
 
-        result = {}
         output = Path(tempfile.mkdtemp(prefix="caliper-refs-"))
         for name, (number, size, bounds) in wanted.items():
             source = Path(f"{prefix}-{number:03d}.png")
@@ -129,7 +146,7 @@ def workstation_reference(root, view):
     if not path.is_file():
         raise ValueError(f"Missing workstation reference at {path}. Check the --studio directory.")
     role = (
-        "Caliper’s workstation. Match the single wide dark monitor, slim bezel, centred stem, "
+        "Caliper’s workstation. Match the single 27-inch landscape monitor, slim dark bezel, centred stem, "
         "low broad base and long light bar clipped to the top centre with a white underside. "
     )
     if view == "full":
@@ -140,7 +157,7 @@ def workstation_reference(root, view):
             "to the keyboard’s right as seen from the chair. "
         )
     role += (
-        "Show only equipment visible from the requested angle. Ignore incidental props and replace "
+        "Turn the screen toward the user at the chair. Show only equipment visible from the requested angle. Ignore incidental props and replace "
         "the sample document entirely. Follow the scene for screen content. Use abstract marks "
         "unless specific text is requested. Never inherit names or contact details from this reference."
     )

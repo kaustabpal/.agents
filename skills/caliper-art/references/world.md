@@ -1,6 +1,6 @@
 # Caliper’s world
 
-The five character and scene drawings in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. Caliper’s home base is Bengaluru. His usual setting is a quiet present-day city after dark. A trip, another city or a stretch of countryside belongs in the same world. Preserve the place and time the user describes. Carry the ink, shapes and lighting across locations. If the location matters, use specific observed details of its architecture, transit or landscape. Avoid inventing a landmark, sign or travel history.
+The original character and scene drawings in `style_references/` set the graphic language. The studio's `Caliper-Style-Guide.pdf` supplies the three inks and city rules. Caliper’s home base is Bengaluru. His usual setting is a quiet present-day city after dark. A trip, another city or a stretch of countryside belongs in the same world. Preserve the place and time the user describes. Carry the ink, shapes and lighting across locations. If the location matters, use specific observed details of its architecture, transit or landscape. Avoid inventing a landmark, sign or travel history.
 
 ## What Caliper notices
 
@@ -26,7 +26,7 @@ Think in terms of who saw the moment. “Caliper at a station” permits a view 
 
 Use the two supplied drawings in `style_references/` when the hardware is in view. Choose one with `--workstation`. For a phone shot from his chair use `--pov` as well. With a visible character the helper adds the hardware after the likeness references. Keep their original proportions and the scene’s drawing style.
 
-- **`monitor`** uses `workstation-monitor.png`. A single wide dark monitor has a slim bezel, a central rectangular stem and a broad low foot. A short bracket clips a long rounded light bar to the top centre. Its bright underside spans about two thirds of the screen width.
+- **`monitor`** uses `workstation-monitor.png`. The single 27-inch landscape monitor has a slim bezel, a central rectangular stem and a broad low foot. A short bracket clips a long rounded light bar to the top centre. Its bright underside spans about two thirds of the screen width.
 - **`full`** uses `workstation-full.png`. The dark Keychron K8 sits just left of centre in front of the monitor. Keep its tenkeyless layout, separate function row, Command and Option keys, six-key navigation block, inverted-T arrows and no numeric keypad. A rounded dark mouse with a scroll wheel sits just to its right from Caliper’s seat.
 
 Rotate the layout with the viewpoint. A camera behind the monitor sees its back. Let hands overlap the correct keys and rest the mouse and monitor foot on the desk. Keep the mug and window optional. Use `--style desk` alone for the notebook still life.
@@ -43,6 +43,7 @@ Use these names with `art.py shot --style`. The first four are uninhabited and w
 | `river` | Empty | Very wide view, low thin horizon and tiny lit windows. Bridges, skylines, rail lines. |
 | `balcony` | Empty | A view through an opening. Foreground frame, receding streets and a distant river. |
 | `desk` | Empty | Close still life. Light across paper, thin reflected rim, sparse steam. |
+| `study` | Both | **Room scale.** The supplied `study-scale.png` shows Caliper seated from head to shoes, Pip beside the chair, the floor and the desk. Leave the sample branding out of the scene. Follow the hardware references for equipment. |
 | `after-hours` | Both | **Wide master.** Small figures, clean hard-edged ink shapes and a pool of ordered light. Use for a wide two-shot anywhere in the city. |
 | `portrait` | Caliper | **Portrait master.** Matte square frames, solid serrated hair, white face and restrained silver planes. |
 | `curl` | Pip | **Pip close-up.** Tucked paws, curved white muzzle and large dark tail. |
@@ -56,7 +57,7 @@ Use these names with `art.py shot --style`. The first four are uninhabited and w
 | `rooftop` | Both | Seated from behind, quiet sky, adjacent silhouettes. |
 | `riverwalk` | Both | Vertical cat-height view, wet reflections and a human shoe for scale. |
 
-Use the five masters above first for the corresponding camera distances. The kneeling shoelace study in `pose_studies/` guides one pool of light and dark framing only. Refer to it visually for composition if helpful. Keep all generated studies out of the image inputs by default. They vary in rendering and can push the model toward realism. The city drawings come from `world/`, `caliper/references/` and `pip_cat/references/`. The helper uses the three-ink versions of Gaze, Bag and Riverwalk embedded in Pip’s guide. For a place without characters, exclude character pictures even when the place is a regular location for them.
+Use the supplied drawings above for the corresponding camera distances. The kneeling shoelace study in `pose_studies/` guides one pool of light and dark framing only. Refer to it visually for composition if helpful. Exclude the older scenes in `pose_studies/` by default. They vary in rendering and can push the model toward realism. Use individual Pip pose crops from the character guide when helpful. The city drawings come from `world/`, `caliper/references/` and `pip_cat/references/`. The helper uses the three-ink versions of Gaze, Bag and Riverwalk embedded in Pip’s guide. For a place without characters, exclude character pictures even when the place is a regular location for them.
 
 ## Print and light
 

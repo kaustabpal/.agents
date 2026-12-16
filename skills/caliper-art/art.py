@@ -40,7 +40,9 @@ CALIPER = (
     "on his left thigh and white low-top sneakers."
 )
 PIP = (
-    "Pip is a small, stylized manga cat. A white blaze opens between the eyes into the white "
+    "Pip is a 5 kg, 18-month-old male house cat drawn in simple manga shapes. Compact young adult, "
+    "round haunches, head resting close to the bib and short visible forelegs when seated. "
+    "A white blaze opens between the eyes into the white "
     "muzzle and pointed chest ruff. Triangular ears, two angular cheek tufts, tiny triangular nose, "
     "two short cheek marks per side, oval ink eyes with a single white pixel when open, "
     "short curved strokes when closed. Even silver screentone "
@@ -74,6 +76,12 @@ def prompt(scene, side, size, figure="none", scene_type=None, images=(), pov=Fal
         f"Draw one {wording} scene in stylized two-dimensional pixel manga, {w} × {h}. {scene.strip()}",
         FIGURES[figure],
     ]
+    if workstation and figure in ("both", "pip"):
+        parts.append(
+            "For scale only, Pip’s seated height from paws to ears is roughly the short edge of the "
+            "27-inch panel at equal depth. Keep the requested pose and location. Check against nearby "
+            "furniture, accounting for distance and foreshortening."
+        )
     if pov:
         parts.append(
             "First-person snapshot from Caliper’s position. Frame only what his phone camera can see. "
@@ -202,10 +210,10 @@ def main():
     plan.add_argument("--style", choices=["auto", *sorted(studio.PLATES)], default="auto",
                       help="drawing reference, chosen by cast if omitted")
     plan.add_argument("--workstation", choices=studio.WORKSTATION,
-                      help="monitor and light bar, or full desk including the Keychron K8 and mouse")
+                      help="27-inch monitor and light bar, or full desk including the Keychron K8 and mouse")
     plan.add_argument("--caliper", type=int, nargs="+", default=[], metavar="ID",
                       help="one Caliper view, e.g. 008, and optionally a detail view")
-    plan.add_argument("--pip", choices=studio.PIP_VIEWS, nargs="+", default=[],
+    plan.add_argument("--pip", choices=[*studio.PIP_VIEWS, *studio.PIP_POSES], nargs="+", default=[],
                       help="one Pip view and optionally an expression")
     plan.add_argument("--figure", choices=("none", "anonymous", "character"), default="none",
                       help="for shots of other residents without Caliper or Pip")
