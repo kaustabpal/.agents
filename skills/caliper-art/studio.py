@@ -11,6 +11,7 @@ WORLD = {
     "balcony": "world/03-Balcony.png",
     "shelter": "world/04-Bus-shelter.png",
     "desk": "world/05-Notebook.png",
+    "canopy": "style_references/cubbon-canopy.png",
 }
 WORKSTATION = {
     "monitor": "style_references/workstation-monitor.png",
@@ -40,6 +41,10 @@ PLATES = {**WORLD, **CALIPER, **PIP, **PAIR}
 # The lighting example is deliberately excluded from image inputs. The
 # character sheets and supplied manga artwork define the rendering.
 STYLE_NOTES = {
+    "canopy": "Group nearby leaves and branches into connected charcoal silhouettes. "
+              "Use ordered silver dots in the middle distance and pale crowns around an opening. "
+              "Let small gaps carry light through the leaves. Adapt to the requested time of day. "
+              "Leave out the bench and curved path unless they belong in the scene.",
     "after-hours": "Match the wide spacing, crisp stepped contours and small white faces. "
                    "Use the same density of ordered dots in shadows and reflections.",
     "study": "Use the full seated figure, floor plane and desk for scale. Draw exactly one man and one cat. "

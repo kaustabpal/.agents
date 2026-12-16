@@ -35,7 +35,7 @@ The display changes with the story. A different research paper, a code editor, a
 
 ## Choose one scene image
 
-Use these names with `art.py shot --style`. The first four are uninhabited and work for *any* cast. `--style auto` selects a starting point by cast. Set a name explicitly when the camera distance matters. A populated scene requires its visible characters. Choose by camera distance, materials and light. Tell the image model which original elements to remove when the location changes.
+Use these names with `art.py shot --style`. An empty scene image works for *any* cast. `--style auto` selects a starting point by cast. Set a name explicitly when the camera distance matters. A populated scene requires its visible characters. Choose by camera distance, materials and light. Tell the image model which original elements to remove when the location changes.
 
 | Name | Visible cast | What to borrow |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ Use these names with `art.py shot --style`. The first four are uninhabited and w
 | `river` | Empty | Very wide view, low thin horizon and tiny lit windows. Bridges, skylines, rail lines. |
 | `balcony` | Empty | A view through an opening. Foreground frame, receding streets and a distant river. |
 | `desk` | Empty | Close still life. Light across paper, thin reflected rim, sparse steam. |
+| `canopy` | Empty | Use for parks, gardens, tree-lined streets and leafy views from indoors. Layered crowns and pools of light from Cubbon Park. |
 | `study` | Both | **Room scale.** The supplied `study-scale.png` shows Caliper seated from head to shoes, Pip beside the chair, the floor and the desk. Leave the sample branding out of the scene. Follow the hardware references for equipment. |
 | `after-hours` | Both | **Wide master.** Small figures, clean hard-edged ink shapes and a pool of ordered light. Use for a wide two-shot anywhere in the city. |
 | `portrait` | Caliper | **Portrait master.** Matte square frames, solid serrated hair, white face and restrained silver planes. |
@@ -58,6 +59,16 @@ Use these names with `art.py shot --style`. The first four are uninhabited and w
 | `riverwalk` | Both | Vertical cat-height view, wet reflections and a human shoe for scale. |
 
 Use the supplied drawings above for the corresponding camera distances. The kneeling shoelace study in `pose_studies/` guides one pool of light and dark framing only. Refer to it visually for composition if helpful. Exclude the older scenes in `pose_studies/` by default. They vary in rendering and can push the model toward realism. Use individual Pip pose crops from the character guide when helpful. The city drawings come from `world/`, `caliper/references/` and `pip_cat/references/`. The helper uses the three-ink versions of Gaze, Bag and Riverwalk embedded in Pip’s guide. For a place without characters, exclude character pictures even when the place is a regular location for them.
+
+## Trees, gardens and Bengaluru streets
+
+For greenery, use `--style canopy` with the original `style_references/cubbon-canopy.png`. Add `--pov` when Caliper took the picture. Keep the scene's own viewpoint, season and light. If a close character study needs a different first reference, use the canopy only as a supporting reference for visible foliage.
+
+- Connect nearby trunks, limbs and leaves into one dark shape. Let a few distinct leaves cross the light. Screen the next row of crowns in silver and leave air between distant trees. On a sunny day let a few patches of light land on the ground. At night a street lamp can pick out a single branch.
+- Show size with a kerb, bench or other object sharing the ground plane. Check that trunks meet the earth, leaves connect to stems and outdoor shapes stop at any opaque window frame. Avoid bare claw-like limbs, stacks of round tufts, individual bark strokes and dense sketch marks.
+- `world/greenery/` has optional studies of a trailing money plant, broad leaves and a five-petal flower. Choose just the relevant plant for a close-up. The five drawings in `world/bengaluru/` are location studies. Use them for staging and check specific architectural details against the place when accuracy matters.
+- For moving vehicles, establish the direction of the road from the kerb and lane markings first. Aim the vehicle’s long edges towards the same vanishing point. When it recedes diagonally, shorten the visible side, reveal a little of the rear and place the front contact patch farther up the road. Keep the uprights vertical. Check tyre contact, shadows and wet reflections together at delivery size.
+- See the auto-rickshaw in `world/bengaluru/05-vidhana-soudha.png` for a slight rear angle. Keep the open passenger bay under the curved roof, a seated driver and a projecting mudguard over one front wheel. Let the viewpoint determine which rear wheels show. Include traffic only when it fits the shot.
 
 ## Print and light
 
