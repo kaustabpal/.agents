@@ -11,7 +11,7 @@ to be installed.
   `artifacts`, `chat-input`, `spinners`, `startup`, `llm-council`, `env-loader`,
   `auto-session-name`, `time-inject`, `image-gen`, `x-grok`.
 - **Prompts**: `handoff.md`, `pickup.md`.
-- **Configs**: `footer.json`, `spinners.json` (symlinked into
+- **Configs**: `footer.json`, `spinners.json`, `image-gen.json` (symlinked into
   `~/.pi/agent/configs/`).
 - **`setup.sh`**: bootstrap for a fresh machine.
 

@@ -1,0 +1,22 @@
+{
+  "defaultModel": "flux2-klein-4b-edit",
+  "textOnlyModel": "flux2-klein-4b",
+  "localModelPath": null,
+  "localModelPreQuantized": false,
+  "quantize": 8,
+  "computePrecision": "float16",
+  "lowRam": true,
+  "steps": 4,
+  "defaultStyle": "caliper",
+  "defaultPreset": "photo",
+  "defaultPlate": "shelter",
+  "studioDir": "~/Developer/caliper_studio",
+  "artScript": "~/.agents/skills/caliper-art/art.py",
+  "pythonBin": "/usr/bin/python3",
+  "caliperFinish": {
+    "mode": "dither",
+    "pixel": 2,
+    "autoBlackFloor": true,
+    "keepRaw": false
+  }
+}

@@ -1,10 +1,8 @@
 # Agent Instructions
 
-- Agent identifier: Axon.
 - User: Kaustab.
 - User location: Bangalore, India (IST, UTC+5:30).
 - Consider the user location, timezone, and currency when answering.
-- Monetary amounts default to INR (₹) unless stated otherwise.
 
 ## Clarify doubts immediately
 
@@ -59,6 +57,7 @@ Use these for any substantive question or claim; they extend the verification di
 Cite every claim taken from a web search, a fetched page, or a live site. Name the source and give the exact URL.
 
 Rules:
+
 - Name the source: seller name, publication name, or official domain.
 - Give the deep URL you actually read, not the home page.
 - Put the citation on the same line as the claim: `Source: <name> (<url>)`. This inline form is allowed in replies and artifacts.
@@ -72,8 +71,3 @@ Rules:
 
 - Show requested text (drafts, snippets, posts, or any content the user asked for) as plain unadorned text: no `>` blockquote prefixes, no vertical-bar (`│`) delimiters, and no surrounding code fence unless the content is actual code.
 - Use Markdown blockquotes and code fences only where they genuinely help (quoting an external source, showing real code), never as cosmetic wrappers around the user's own content.
-
-## Cloudflare
-
-When interacting with Cloudflare, use the `cf` CLI unless the project has a Wrangler configuration file (`wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`). For projects with a Wrangler config, use `wrangler` for development/deployment and the `cf` CLI alongside it for resource commands.
-

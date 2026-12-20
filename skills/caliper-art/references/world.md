@@ -22,6 +22,25 @@ Think in terms of who saw the moment. “Caliper at a station” permits a view 
 - When the phone is the camera, keep it and its controls outside the frame. In an observer view, the phone can be the object he is reading. Omit social overlays, captions, handles and timestamps. Include a reflection or part of Caliper only if it belongs to that view. For a visible hand, adjust the cast sentence to allow precisely that hand, then follow the wrist to the near edge. Use only a relevant detail reference. Check that the photographer could actually hold the phone from the implied position.
 - When the shot is about daily life, keep AI symbolism, screens and work props incidental to the request. Keep the drawing stylized even when the user calls it a photo. The camera sets framing, height and timing.
 
+### Caliper’s camera (iPhone 18 Pro)
+
+When `--pov` is used, Caliper is shooting on his **iPhone 18 Pro** (48MP Pro Fusion camera system). Pick `--lens` deliberately so the perspective and framing match what he is looking at. If omitted, `--pov` defaults to `24mm` (`1x`). Both focal-length names and zoom aliases (`0.5x`, `1x`, `1.2x`, `1.5x`, `2x`, `4x`, `8x`) are accepted by `art.py`.
+
+| `--lens` | Zoom | iPhone 18 Pro hardware | Best for | Pixel-manga optical cue |
+| --- | --- | --- | --- | --- |
+| `13mm` | `0.5x` | 48MP Fusion Ultra Wide (ƒ/2.2, 120° FOV) | Tight transit interiors, corridors, towering architecture, full-room context | Expansive FOV, steep converging lines, strong near-edge scale, crisp front-to-back detail |
+| `24mm` | `1x` (default) | 48MP Fusion Main (variable ƒ/1.48, ƒ/1.8, ƒ/2.8, ƒ/4.0) | Everyday phone snapshots: commute, streets, desk, Pip in a room | Natural smartphone wide-angle depth, balanced context, crisp shapes across the frame |
+| `28mm` | `1.2x` | 48MP Fusion Main crop | Casual street and workstation framing | Slightly tighter wide-normal FOV, tidier verticals, less edge stretch |
+| `35mm` | `1.5x` | 48MP Fusion Main crop | Documentary moments, seated subjects, café or platform details | Classic reportage proportion, minimal distortion, clear subject-to-room separation |
+| `48mm` | `2x` | 12MP optical-quality Main crop (variable ƒ/1.48–ƒ/4.0) | Isolated objects, desk still lifes, Pip across a table without clutter | Normal eye-level proportion, flat verticals, quieter simplified background ink |
+| `100mm` | `4x` | 48MP Fusion Telephoto (tetraprism, ƒ/2.8) | Across a platform, down a street, distant windows, tight Pip portraits | Compressed foreground/background planes, near-parallel verticals, sparse distant dots |
+| `200mm` | `8x` | 12MP optical-quality Telephoto crop (ƒ/2.8) | Far architectural layers, skyline slices, distant lamps or rooftops | Strong long-telephoto flattening, tightly stacked graphic planes |
+| `macro` | Close-up | 13mm Fusion Ultra Wide autofocus macro | Inches away: paws, coffee cup rim, raindrop, keycaps, notebook grain | Exaggerated near-object scale with the background falling quickly into sparse dots and charcoal |
+
+Keep the optical language strictly **geometric and graphic**: express focal length through field of view, perspective convergence, foreshortening, and how quickly distant shapes simplify into sparse ordered dots or flat charcoal. Crisp manga speed lines and horizontal exterior motion streaks clipped to moving trains or windows are welcome when showing speed; never add smooth photographic bokeh blur, lens flare, vignette, or chromatic aberration.
+
+When adding curved wide-angle or fisheye lens optics in post, use `art.py finish --warp wide|fisheye-full|fisheye` (with optional `--fov`) on the **pre-dither raw render** so Bayer dithering runs cleanly after the warp. Real wide-angle and fisheye optics bend outer straight lines **outward away from the center** (barrel distortion)—never inward pincushion. For distortion-free `0.5x` (`13mm`) rectilinear framing where the center recedes further away and poles remain straight, pull the camera physically wider during generation rather than warping a narrow crop.
+
 ## Caliper's workstation
 
 Use the two supplied drawings in `style_references/` when the hardware is in view. Choose one with `--workstation`. For a phone shot from his chair use `--pov` as well. With a visible character the helper adds the hardware after the likeness references. Keep their original proportions and the scene’s drawing style.
@@ -77,7 +96,7 @@ For greenery, use `--style canopy` with the original `style_references/cubbon-ca
 - Pick one cool source. Name the surface catching the most light. Use broken narrow highlights on nearby edges. Keep half-tones visibly constructed from regular squares. Avoid the diffuse, noisy modelling of a photographic surface. At thumbnail size the lit area should read as a single group surrounded by calm darkness.
 - Let lines converge and details thin with distance. Use material details already belonging to this setting. For a platform, the lit lip, tactile paving and receding rails can be enough. Keep unrelated figures, lettering, badges and decorative props out.
 - Check physical layers. A view through a window ends at the inside of its frame. Carry the sill beneath the paws, the frame behind the head, and the glass behind both. Keep exterior marks off opaque surfaces. Align reflections beneath the objects that cast them and shadows away from the light. Trace rails to their supports and follow receding lines to a common horizon.
-- Favour asymmetry with a quiet third of the frame, half on a wide cover. Let vertical shots breathe above or below. At 1200×630 the distance studies use a 600×315 grid enlarged 2×, the framed balcony 400×210 enlarged 3×. Preserve the reference's apparent stroke width at delivery size.
+- Favour natural, unbalanced street-photo framing—let shadows breathe without forcing an entire side or half of a wide frame into empty charcoal. Let vertical shots breathe above or below. At 1200×630 the distance studies use a 600×315 grid enlarged 2×, the framed balcony 400×210 enlarged 3×. Preserve the reference's apparent stroke width at delivery size.
 
 ## Photo to share card
 
@@ -96,10 +115,10 @@ For a 1200×900 finished three-ink PNG, the second command preserves the retaine
 
 ## Editorial and site work
 
-For an original post illustration, read the supplied text or `~/Developer/caliper_web/content/posts/<slug>.md`. Identify one visible relationship that conveys the idea without a caption. Consider two places and choose the one that reads at thumbnail size. For example, a river bend that leaves nested traces can suggest recurrence. Describe the visible scene alone. Exclude private details and local paths from the prompt.
+Blog post share cards (`og:image`) are street or world photos Caliper clicked on his phone (`--pov`)—observational slices of his city and everyday surroundings, not technical diagrams, UI, or forced visual metaphors. The X post text and article title explain the technical topic; the card carries mood and Caliper's world. A subtle visual echo of the post is welcome if it happens naturally, never required. Describe the visible scene alone and exclude private details and local paths from the prompt.
 
 - Home entry uses `--style river --scene-type bridge` for the arched walkway and railings leading into the moonlit skyline.
 - The 404 uses `--style shelter --scene-type dead-end` for an alley terminating at a blank wall under one lamp.
-- For post cards, start empty. Include a resident or recurring character when the idea calls for them. Use `--side right` or `--side left` for the focal side and allow the opposite margin to fall to charcoal. Keep the subject inside the final crop. For a banner ask for extra space above and below if the model cannot render 3:1.
+- For post cards, shoot from Caliper's perspective (`--pov` with an intentional `--lens`) and anchor every scene on a clear focal subject—any human (use `--figure anonymous` for a silhouette or describe a distinct resident with `--figure street`), animal, or object in an interesting situation or pool of light—so it reads as street photography rather than an empty backdrop. Let the scene fill the wide `1200×630` frame naturally like a real street photo; do not force the opposite half into empty charcoal (omit `--side` unless a specific composition calls for it). Keep the subject inside the final `1168×598` inner crop—`art.py finish --format card` automatically wraps every `1200×630` share card in an equal `16px` `--plate` (`#d2d2d2`) mat border on all four sides with `16px` pixel-stepped rounded inner corners and zero text on the border. For a banner ask for extra space above and below if the model cannot render 3:1.
 
 If asked to install website assets, consult that repository's current `AGENTS.md` and `DESIGN.md` for naming, placement, front matter and checks.
