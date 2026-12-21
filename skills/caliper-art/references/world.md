@@ -58,19 +58,19 @@ Use these names with `art.py shot --style`. `--style auto` selects a starting po
 | `river` | Very wide view, low thin horizon and tiny lit windows. Bridges, skylines, rail lines. |
 | `balcony` | A view through an opening. Foreground frame, receding streets and a distant river. |
 | `desk` | Close still life. Light across paper, thin reflected rim, sparse steam. |
-| `canopy` | Parks, gardens, tree-lined streets and leafy views from indoors. Layered crowns and pools of light from Cubbon Park. |
+| `canopy` | Parks, gardens, tree-lined streets and leafy views from indoors. Layered crowns and pools of light on a park path. |
 
 Use the supplied style plates above for the corresponding camera distances. The kneeling shoelace study in `pose_studies/` guides one pool of light and dark framing only. Refer to it visually for composition if helpful. Exclude the older scenes in `pose_studies/` by default. They vary in rendering and can push the model toward realism. The city drawings come from `world/`. Exclude character and prop pictures from the reference when the scene has no one in it.
 
-## Trees, gardens and Bengaluru streets
+## Trees, gardens and street greenery
 
 For greenery, use `--style canopy` with the original `style_references/cubbon-canopy.png`. Add `--pov` when the photo is a first-person snapshot. Keep the scene's own viewpoint, season and light. If a close study needs a different first reference, use the canopy only as a supporting reference for visible foliage.
 
 - Connect nearby trunks, limbs and leaves into one dark shape. Let a few distinct leaves cross the light. Screen the next row of crowns in silver and leave air between distant trees. On a sunny day let a few patches of light land on the ground. At night a street lamp can pick out a single branch.
 - Show size with a kerb, bench or other object sharing the ground plane. Check that trunks meet the earth, leaves connect to stems and outdoor shapes stop at any opaque window frame. Avoid bare claw-like limbs, stacks of round tufts, individual bark strokes and dense sketch marks.
-- `world/greenery/` has optional studies of a trailing money plant, broad leaves and a five-petal flower. Choose just the relevant plant for a close-up. The five drawings in `world/bengaluru/` are location studies. Use them for staging and check specific architectural details against the place when accuracy matters.
+- `world/greenery/` has optional studies of a trailing money plant, broad leaves and a five-petal flower. Choose just the relevant plant for a close-up. The location studies under `world/` are optional staging references. Use them for staging and check specific architectural details against the place being drawn when accuracy matters.
 - For moving vehicles, establish the direction of the road from the kerb and lane markings first. Aim the vehicle’s long edges towards the same vanishing point. When it recedes diagonally, shorten the visible side, reveal a little of the rear and place the front contact patch farther up the road. Keep the uprights vertical. Check tyre contact, shadows and wet reflections together at delivery size.
-- See the auto-rickshaw in `world/bengaluru/05-vidhana-soudha.png` for a slight rear angle. Keep the open passenger bay under the curved roof, a seated driver and a projecting mudguard over one front wheel. Let the viewpoint determine which rear wheels show. Include traffic only when it fits the shot.
+- For an auto-rickshaw seen at a slight rear angle, keep the open passenger bay under the curved roof, a seated driver and a projecting mudguard over one front wheel. Let the viewpoint determine which rear wheels show. Include traffic only when it fits the shot.
 
 ## Print and light
 
