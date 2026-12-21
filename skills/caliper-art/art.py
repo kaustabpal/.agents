@@ -1,4 +1,4 @@
-"""Compose a Caliper illustration brief or finish an image model's raster locally."""
+"""Compose a three-ink pixel-manga illustration brief or finish an image model's raster locally."""
 
 import argparse
 import json
@@ -17,46 +17,45 @@ CARD_MAT = (16, 16, 16, 16)  # left, top, right, bottom (1168x598 inner art -> 1
 CARD_MAT_RADIUS = 16         # concentric pixel-stepped inner corner radius (matches X card corners)
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
-# iPhone 18 Pro (48MP Pro Fusion) optical and optical-quality focal lengths for --pov shots.
-# Each entry translates real lens geometry into 2D three-ink manga framing without photographic blur.
+# Phone focal lengths for --pov shots. Each entry translates lens geometry into 2D three-ink manga framing without photographic blur.
 LENSES = {
     "13mm": (
-        "Shot on an iPhone 18 Pro 13mm Ultra Wide lens (0.5x, 120° field of view). "
+        "Shot on a phone 13mm ultra-wide lens (0.5x, 120° field of view). "
         "Use expansive wide-angle perspective with steep converging lines, strong foreground scale "
         "near the frame edges, and crisp graphic detail from near foreground to background."
     ),
     "24mm": (
-        "Shot on an iPhone 18 Pro 24mm Main lens (1x). "
+        "Shot on a phone 24mm main lens (1x). "
         "Use natural everyday smartphone wide-angle perspective with balanced room or street context, "
         "moderate depth recession, and clean crisp shapes across the frame."
     ),
     "28mm": (
-        "Shot on an iPhone 18 Pro 28mm Main lens crop (1.2x). "
+        "Shot on a phone 28mm main lens crop (1.2x). "
         "Use classic wide-normal street framing with gentle perspective and tidy verticals, "
         "keeping the subject grounded in its surroundings."
     ),
     "35mm": (
-        "Shot on an iPhone 18 Pro 35mm Main lens crop (1.5x). "
+        "Shot on a phone 35mm main lens crop (1.5x). "
         "Use natural documentary framing with minimal perspective distortion and a clear, "
         "unhurried separation between foreground subject and background."
     ),
     "48mm": (
-        "Shot on an iPhone 18 Pro 48mm 2x Telephoto crop (2x). "
+        "Shot on a phone 48mm 2x telephoto crop (2x). "
         "Use a normal-focal-length field of view with flat, undistorted verticals and tighter framing "
         "that isolates the subject without wide-angle stretch; simplify distant shapes into quieter ink."
     ),
     "100mm": (
-        "Shot on an iPhone 18 Pro 100mm Fusion Telephoto lens (4x). "
+        "Shot on a phone 100mm telephoto lens (4x). "
         "Use telephoto perspective compression that stacks foreground and background planes closer "
         "together with near-parallel verticals and tight framing; let distant planes simplify into sparse dots or charcoal."
     ),
     "200mm": (
-        "Shot on an iPhone 18 Pro 200mm 8x Telephoto crop (8x). "
+        "Shot on a phone 200mm 8x telephoto crop (8x). "
         "Use strong long-telephoto compression that flattens distant architectural or street layers "
         "into tight, stacked graphic planes with minimal perspective convergence."
     ),
     "macro": (
-        "Shot on an iPhone 18 Pro 13mm Ultra Wide in Macro mode, inches from the subject. "
+        "Shot on a phone ultra-wide macro lens, inches from the subject. "
         "Fill the frame with the close small detail at exaggerated near scale while the immediate "
         "background falls quickly into sparse screentone and deep charcoal."
     ),
@@ -73,7 +72,7 @@ LENS_ALIASES = {
 DEFAULT_LENS = "24mm"
 
 
-# Fixed scenes in the recurring Caliper city. `--scene-type` picks one; if used,
+# Fixed scenes in a quiet present-day city. `--scene-type` picks one; if used,
 # `--scene` supplies the extra, visible detail that makes this card specific.
 SCENES = {
     "bridge": "A pedestrian bridge with a concrete parapet and a repeating baluster-and-rail railing recedes in one-point perspective toward a dense city skyline of towers under a single full moon. A large rounded arch behind the walkway frames the skyline and the moon. Moonlight catches the deck and the distant towers fall back into charcoal.",
@@ -101,34 +100,11 @@ def dimensions(value):
     return w, h
 
 
-CALIPER = (
-    "Caliper is a young Indian ML engineer, lean, seven heads tall when standing. "
-    "Solid charcoal hair with short uneven spikes and a jagged fringe, tapered face, short chin. "
-    "Thick square charcoal frames. Plain, clear lenses, no glint, sparkle, star or lens flare. "
-    "Flat white face, short line for the mouth, small dark oval eyes one eye-width apart. "
-    "Subtle expressions, relaxed shoulders. If shown, faded straight carpenter jeans with a loop "
-    "on his left thigh and white low-top sneakers."
-)
-PIP = (
-    "Pip is a 5 kg, 18-month-old male house cat drawn in simple manga shapes. Compact young adult, "
-    "round haunches, head resting close to the bib and short visible forelegs when seated. "
-    "A white blaze opens between the eyes into the white "
-    "muzzle and pointed chest ruff. Triangular ears, two angular cheek tufts, tiny triangular nose, "
-    "two short cheek marks per side, oval ink eyes with a single white pixel when open, "
-    "short curved strokes when closed. Even silver screentone "
-    "on cap and back, white paws, solid charcoal plume tail with a two-tuft tip. Keep the coat "
-    "monochrome. Suggest fur with a few pointed turns in the silhouette. No individual hairs."
-)
 FIGURES = {
     "none": "No people or animals anywhere, even in reflections or at the frame edges.",
-    "street": "Omit Caliper and Pip. Include only the people, animals or objects explicitly described in the scene.",
+    "street": "Include only the people, animals or objects explicitly described in the scene.",
     "anonymous": "Keep the human presence anonymous, a simple silhouette without portrait detail.",
-    "character": "Draw the requested people with individual silhouettes and contemporary clothing. Omit the recurring pair.",
-    "caliper": "One human subject, Caliper alone. No pets. " + CALIPER,
-    "avatar": "One human subject, Caliper alone. No pets. " + CALIPER,
-    "pip": "One cat, Pip alone. No people or human body parts. " + PIP,
-    "both": "One young man and one small cat. Keep their relative scale and shared perspective. " + CALIPER + " " + PIP,
-    "partial": "Pip beside Caliper’s white low-tops and straight denim hems. Crop the person at the legs. " + PIP,
+    "character": "Draw the requested people with individual silhouettes and contemporary clothing.",
 }
 
 
@@ -150,18 +126,12 @@ def prompt(scene, side, size, figure="street", scene_type=None, images=(), pov=F
         f"Draw one {wording} scene in stylized two-dimensional pixel manga, {w} × {h}. {scene.strip()}",
         FIGURES[figure],
     ]
-    if workstation and figure in ("both", "pip"):
-        parts.append(
-            "For scale only, Pip’s seated height from paws to ears is roughly the short edge of the "
-            "27-inch panel at equal depth. Keep the requested pose and location. Check against nearby "
-            "furniture, accounting for distance and foreshortening."
-        )
     if pov:
         active_lens = lens or DEFAULT_LENS
         parts.append(
-            "First-person snapshot from Caliper’s position. Frame only what his phone camera can see. "
+            "First-person phone snapshot. Frame only what the phone camera can see. "
             f"{LENSES[active_lens]} "
-            "Capture one detail he paused to notice. Keep the photographer behind the lens "
+            "Capture one detail the photographer paused to notice. Keep the photographer behind the lens "
             "except for any explicitly described detail or reflection. No phone border, camera controls, "
             "timestamp, caption or social interface. Translate optical framing and depth into crisp "
             "drawn manga geometry—allow crisp manga speed lines or horizontal motion streaks clipped "
@@ -174,10 +144,6 @@ def prompt(scene, side, size, figure="street", scene_type=None, images=(), pov=F
         parts.append("\n".join(roles))
         if len(images) > 1:
             parts.append("Keep one drawing style throughout, set by image 1.")
-        if figure in ("caliper", "pip", "both", "partial"):
-            parts.append("Repose the characters as requested. Show only visible features. "
-                         "Keep the balance, support and overlap clear. "
-                         "Draw a contact edge and small shadow wherever weight rests. Omit sheet backgrounds.")
     parts.extend([
         "Follow the specified place and time. Default to a quiet present-day city after dark. "
         f"{framing} One main light picks out a single cluster. Lose shadow edges in charcoal.",
@@ -192,20 +158,10 @@ def prompt(scene, side, size, figure="street", scene_type=None, images=(), pov=F
 
 
 def shot(args, size):
-    images = studio.references(args.studio, args.style, args.caliper, args.pip, args.workstation)
-    if args.style in ("shoes", "riverwalk"):
-        figure = "partial"
-    elif args.caliper and args.pip:
-        figure = "both"
-    elif args.caliper:
-        figure = "caliper"
-    elif args.pip:
-        figure = "pip"
-    else:
-        figure = args.figure
+    images = studio.references(args.studio, args.style, args.workstation)
     return {
         "referenced_image_paths": [str(path) for path, _ in images],
-        "prompt": prompt(args.scene, args.side, size, figure, args.scene_type, images,
+        "prompt": prompt(args.scene, args.side, size, args.figure, args.scene_type, images,
                          pov=args.pov, workstation=bool(args.workstation), lens=args.lens),
     }
 
@@ -389,20 +345,16 @@ def main():
     plan = commands.add_parser("shot", help="print an image brief with ordered local reference paths")
     plan.add_argument("--studio", type=Path, default=Path.home() / "Developer" / "caliper_studio")
     plan.add_argument("--style", choices=["auto", *sorted(studio.PLATES)], default="auto",
-                      help="drawing reference, chosen by cast if omitted")
+                      help="drawing reference (auto picks shelter or the requested workstation)")
     plan.add_argument("--workstation", choices=studio.WORKSTATION,
                       help="27-inch monitor and light bar, or full desk including the Keychron K8 and mouse")
-    plan.add_argument("--caliper", type=int, nargs="+", default=[], metavar="ID",
-                      help="one Caliper view, e.g. 008, and optionally a detail view")
-    plan.add_argument("--pip", choices=[*studio.PIP_VIEWS, *studio.PIP_POSES], nargs="+", default=[],
-                      help="one Pip view and optionally an expression")
     plan.add_argument("--figure", choices=("street", "none", "anonymous", "character"), default="street",
                       help="street (default: keep explicitly described subjects), none (strictly uninhabited), "
                            "anonymous (silhouette passerby), or character (distinct residents)")
     for command in (brief, plan):
-        command.add_argument("--pov", action="store_true", help="a phone snapshot from Caliper’s viewpoint")
+        command.add_argument("--pov", action="store_true", help="a first-person phone snapshot")
         command.add_argument("--lens", type=lens_choice,
-                             help="iPhone 18 Pro lens for --pov shots: 13mm (0.5x), 24mm (1x, default), "
+                             help="phone lens for --pov shots: 13mm (0.5x), 24mm (1x, default), "
                                   "28mm (1.2x), 35mm (1.5x), 48mm (2x), 100mm (4x), 200mm (8x), or macro")
         command.add_argument("--scene", default="", help="the visible action, camera and light")
         command.add_argument("--scene-type", choices=SCENES, help="canonical site scene")
@@ -445,8 +397,6 @@ def main():
     size = args.size or SIZES[args.format or default_format]
     try:
         if args.command == "shot":
-            if args.figure != "street" and (args.caliper or args.pip):
-                parser.error("use --figure for residents/empty scenes or --caliper and --pip for the recurring characters")
             print(json.dumps(shot(args, size), ensure_ascii=False, indent=2))
         elif args.command == "prompt":
             print(prompt(args.scene, args.side, size, args.figure, args.scene_type,

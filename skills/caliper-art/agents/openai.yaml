@@ -1,4 +1,4 @@
 interface:
   display_name: "Caliper Art"
-  short_description: "Draw Pip, Caliper, phone snapshots and blog share cards"
-  default_prompt: "Use $caliper-art to draw the view Caliper photographed from the last train."
+  short_description: "Draw three-ink pixel manga scenes, phone snapshots and blog share cards"
+  default_prompt: "Use $caliper-art to draw a first-person phone photo of a rain-lit station platform."
