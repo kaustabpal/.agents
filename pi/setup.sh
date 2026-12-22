@@ -2,7 +2,7 @@
 # setup.sh — bootstrap @caliper/pi on a fresh machine.
 #
 # After cloning ~/.agents, run this to wire the Pi package back up:
-#   - installs the runtime npm deps (diff2html, highlight.js, marked)
+#   - installs the runtime npm deps
 #   - symlinks per-user configs into ~/.pi/agent/configs/
 #   - registers the local package source in ~/.pi/agent/settings.json
 #
@@ -27,7 +27,7 @@ for arg in "$@"; do
   esac
 done
 
-# 1. Runtime dependencies (only `artifacts` needs these).
+# 1. Runtime dependencies.
 if [[ "$RUN_NPM" -eq 1 ]]; then
   echo "Installing runtime deps in ${SCRIPT_DIR} ..."
   (cd "$SCRIPT_DIR" && npm install)
@@ -46,6 +46,12 @@ for cfg in "$SCRIPT_DIR"/configs/*.json; do
   ln -sfn "$cfg" "$target"
   echo "  Linked $name -> $cfg"
 done
+
+# Hashline reads its configuration directly from the agent directory.
+hashline_config="${PI_CONFIG_DIR%/configs}/hashline.json"
+if [[ ! -e "$hashline_config" && ! -L "$hashline_config" ]]; then
+  ln -s "$SCRIPT_DIR/hashline.json" "$hashline_config"
+fi
 
 # 3. Register the local package source in Pi settings (idempotent).
 echo "Registering package source in ${PI_SETTINGS} ..."

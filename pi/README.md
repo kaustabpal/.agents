@@ -15,7 +15,7 @@ to be installed.
   `~/.pi/agent/configs/`).
 - **`setup.sh`**: bootstrap for a fresh machine.
 
-Every extension reads its user config from `~/.pi/agent/configs/<name>.json` and
+Each Caliper extension reads its user config from `~/.pi/agent/configs/<name>.json` and
 its runtime dependencies from this package's `node_modules`, so it does not
 depend on pikit at runtime. The `footer` extension gracefully no-ops the
 segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
@@ -28,11 +28,16 @@ Runtime packages imported by the extensions live in `dependencies`:
 npm install
 ```
 
-Only `artifacts` pulls third-party npm packages (`diff2html`, `highlight.js`,
-`marked`). Host-provided packages (Pi itself, `typebox`) are **not** declared or
-bundled here — Pi's extension loader maps them to its own copies, so a fresh
-`npm install` in this package installs only the 3 runtime deps and no
-duplicate-module warning is emitted.
+The artifacts extension uses `diff2html`, `highlight.js` and `marked`. The
+project .npmrc leaves Pi and typebox peer dependencies to the Pi loader.
+
+## Hashline edits
+
+`styled-outputs` loads `pi-hashline-edit` for read and edit and keeps Caliper's
+terminal renderers. Avoid installing a second copy as a standalone Pi extension.
+Setup links `hashline.json` to `~/.pi/agent/hashline.json` unless a config already
+exists. Reads supply three-character anchors to the model. Search stays with
+the existing tools, so read a file before making an anchored edit.
 
 ## Fresh-clone bootstrap
 

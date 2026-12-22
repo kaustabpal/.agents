@@ -26,6 +26,7 @@
   "dependencies": {
     "diff2html": "^3.4.52",
     "highlight.js": "^11.11.1",
-    "marked": "^18.0.5"
+    "marked": "^18.0.5",
+    "pi-hashline-edit": "0.9.0"
   }
 }

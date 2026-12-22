@@ -1,5 +1,6 @@
+import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createReadTool, createBashTool, createEditTool, createWriteTool, createLsTool, createGrepTool, createFindTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
+import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, createGrepTool, createFindTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
 import { Markdown, Text } from "@earendil-works/pi-tui";
 import { PATCH_FLAG, setCurrentTheme, currentTheme, applyColor, toolPrefix, errorPrefix } from "./utils.js";
 import { CONFIG } from "./config.js";
@@ -382,24 +383,17 @@ export default function styledOutputs(pi: ExtensionAPI) {
   // --- Register styled tool renderers ---
   const cwd = process.cwd();
 
-  const readTool = createReadTool(cwd);
-  pi.registerTool({
-    name: "read",
-    label: "read",
-    description: readTool.description,
-    promptSnippet: "Read file contents",
-    promptGuidelines: ["Use read to examine files instead of cat or sed."],
-    parameters: readTool.parameters,
-    async execute(toolCallId, params, signal, onUpdate) {
-      return readTool.execute(toolCallId, params, signal, onUpdate);
-    },
-    renderCall(args, theme, ctx) {
-      return renderReadCall(args, theme, ctx);
-    },
-    renderResult(result, options, theme, ctx) {
-      return renderReadResult(result, options, theme, ctx);
-    },
-  });
+  // Keep Hashline's schemas, execution context and snapshot lifecycle intact.
+  // Register once with Caliper's terminal renderers. Leave search to FFF.
+  const hashlineApi = Object.create(pi) as ExtensionAPI;
+  hashlineApi.registerTool = (tool) => {
+    if (tool.name === "read") {
+      pi.registerTool({ ...tool, renderShell: "default", renderCall: renderReadCall, renderResult: renderReadResult });
+    } else if (tool.name === "edit") {
+      pi.registerTool({ ...tool, renderShell: "default", renderCall: renderEditCall, renderResult: renderEditResult });
+    }
+  };
+  registerHashline(hashlineApi);
 
   const bashTool = createBashTool(cwd);
   pi.registerTool({
@@ -416,26 +410,6 @@ export default function styledOutputs(pi: ExtensionAPI) {
     },
     renderResult(result, options, theme, ctx) {
       return renderBashResult(result, options, theme, ctx);
-    },
-  });
-
-  const editTool = createEditTool(cwd);
-  pi.registerTool({
-    name: "edit",
-    label: "edit",
-    description: editTool.description,
-    promptSnippet: "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
-    renderShell: "default",
-    prepareArguments: editTool.prepareArguments,
-    parameters: editTool.parameters,
-    async execute(toolCallId, params, signal, onUpdate) {
-      return editTool.execute(toolCallId, params, signal, onUpdate);
-    },
-    renderCall(args, theme, ctx) {
-      return renderEditCall(args, theme, ctx);
-    },
-    renderResult(result, options, theme, ctx) {
-      return renderEditResult(result, options, theme, ctx);
     },
   });
 

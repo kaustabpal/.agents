@@ -27,7 +27,11 @@ export function renderReadCall(args: any, theme: Theme, ctx: any): Component {
 }
 
 export function renderReadResult(result: any, options: { expanded: boolean; isPartial: boolean }, theme: Theme, ctx: any): Component {
-  const text = getFirstTextContent(result);
+  const raw = getFirstTextContent(result);
+  // Strip anchors only for display, preserving raw reads and diagnostics.
+  const text = result.details?.snapshotId && !ctx.args?.raw && !ctx.isError
+    ? raw.replace(/^ *\d+#[A-Z]{2,4}:/gm, "")
+    : raw;
 
   if (ctx.isError) {
     const lines = outputLines(text).filter((l: string) => l.trim().length > 0);
