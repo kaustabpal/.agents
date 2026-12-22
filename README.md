@@ -26,6 +26,7 @@ so there is exactly one copy to edit:
 | pi | `~/.pi/agent/AGENTS.md` → link | scans `~/.agents/skills/` |
 | DeepSeek Harness (dsh) | `~/.dsh/AGENTS.md` → link | `~/.dsh/skills/<name>` → link |
 | Grok Build | `~/.grok/AGENTS.md` → link | scans `~/.agents/skills/` |
+| goose | reads `~/.agents/AGENTS.md` natively | scans `~/.agents/skills/` (also `~/.agents/recipes/`, `~/.agents/agents/`) |
 | Claude Code | — | `~/.claude/skills/<name>` → link |
 
 dsh and this setup treat `~/.agents/` and `~/.dsh/skills` as **read-only ranked
