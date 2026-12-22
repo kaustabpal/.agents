@@ -1,15 +1,15 @@
 # Agent Configuration (`~/.agents`)
 
 Single source of truth for this machine's multi-agent setup. One canonical
-`AGENTS.md` and one shared `skills/` library, symlinked into each agent so they
-all read the same instructions and skills. Backed up on GitHub
+`AGENTS.md` and one shared `skills/` library, read by each agent so they
+all see the same instructions and skills. Backed up on GitHub
 (`kaustabpal/.agents`).
 
 ## What's here
 
 | Path | Purpose |
 |---|---|
-| `AGENTS.md` | The canonical agent instructions — identity, fact-checking, reasoning discipline, citation rules, Cloudflare, shared-skill rules. |
+| `AGENTS.md` | The canonical agent instructions — identity, clarify-doubts, shared-skill rules, fact-checking, and citation rules. |
 | `skills/` | Canonical sources for shared Agent Skills. |
 | `pi/` | Self-contained Pi config: extensions + prompts + configs forked from @adrianapan/pikit. Loaded by Pi as a local package source; `pi/setup.sh` re-wires it on a fresh machine. |
 | `.gitignore` | Ignores `.DS_Store`, `**/node_modules/`, `.ruff_cache`. |
@@ -17,8 +17,9 @@ all read the same instructions and skills. Backed up on GitHub
 
 ## How each agent sees it
 
-Agents read `AGENTS.md` and their skills through **symlinks** to this folder,
-so there is exactly one copy to edit:
+Agents read `AGENTS.md` through symlinks to this folder, and read skills
+directly from `~/.agents/skills/` where the harness supports that (dsh and
+Claude Code use per-agent symlinks), so there is exactly one copy to edit:
 
 | Agent | Instructions | Skills |
 |---|---|---|
@@ -73,8 +74,8 @@ bash ~/.agents/pi/setup.sh
 ```
 
 See [`pi/README.md`](pi/README.md) for the Pi package details. Each harness
-still exposes `AGENTS.md` and `skills/` through its own symlinks; the Pi package
-is wired by `pi/setup.sh`.
+still exposes `AGENTS.md` through its own symlink and sees shared skills
+from `~/.agents/skills/`; the Pi package is wired by `pi/setup.sh`.
 
 ## Caveats
 
