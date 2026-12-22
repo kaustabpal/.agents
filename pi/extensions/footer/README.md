@@ -208,7 +208,7 @@ The conservative settings flagged 5 of 298 intact comparison windows and
 These are proxy labels. Real conversations can change tasks within a session,
 and two different sessions can concern the same task.
 
-Use `/drift-test` to preview the footer for 45 seconds without running inference
+Use `/drift-test` to show **Drift preview** for 45 seconds without running inference
 or changing the alert cooldown. Automatic detection also checks for a coherent
 new pair far from the previous three prompts when the old topic was mixed.
 In a later replay this triggered on 8 of 299 intact comparison windows and

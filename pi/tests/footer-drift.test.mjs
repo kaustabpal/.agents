@@ -10,7 +10,7 @@ const handlers = {},
     on: (n, f) => (handlers[n] = f),
   };
 let calls = 0;
-const visible = attachDrift(pi, () => calls++);
+const label = attachDrift(pi, () => calls++);
 const prompts = [
   "Fix missing token in Pi model config",
   "Find the problem with my model config",
@@ -19,11 +19,19 @@ const prompts = [
   "Plan a trip to Spain in winter",
   "Find me train routes between Spanish cities",
 ];
-const send = (content, branch = []) =>
-  handlers.message_start(
-    { message: { role: "user", content } },
-    { hasUI: true, sessionManager: { getBranch: () => branch } },
-  );
+let branch = [];
+let session = "one";
+const ctx = {
+  hasUI: true,
+  sessionManager: { getBranch: () => branch.slice(), getSessionId: () => session },
+};
+const visible = () => label(ctx);
+const send = (content, previous = branch) => {
+  branch = previous;
+  const message = { role: "user", content };
+  handlers.message_start({ message }, ctx);
+  branch.push({ id: String(branch.length), type: "message", message });
+};
 assert.equal(excerpt("ok go ahead"), undefined);
 test(
   "Local MiniLM footer warning and branch reset",
@@ -31,7 +39,7 @@ test(
   async () => {
     for (const text of prompts) send(text);
     for (let i = 0; i < 40 && !visible(); i++) await sleep(100);
-    assert(visible());
+    assert.equal(visible(), "Drift detected");
     send("thanks");
     assert(!visible());
     assert.equal(calls, 2);
@@ -41,7 +49,12 @@ test(
       prompts.slice(0, 5).map((content) => ({ type: "message", message: { role: "user", content } })),
     );
     for (let i = 0; i < 40 && !visible(); i++) await sleep(100);
-    assert(visible());
+    assert.equal(visible(), "Drift detected");
+    session = "two";
+    assert(!visible());
+    session = "one";
+    branch = [];
+    assert(!visible());
     handlers.session_tree();
     assert(!visible());
   },
@@ -59,8 +72,19 @@ test("Footer fits the terminal", () => {
 });
 
 test("Preview only uses the footer and clears on the next message", async () => {
-  await handlers["drift-test"]("", { hasUI: true });
-  assert(visible());
+  handlers.session_start();
+  branch = [];
+  assert(!visible());
+  await handlers["drift-test"]("", ctx);
+  assert.equal(visible(), "Drift preview");
   send("ok");
+  assert(!visible());
+});
+
+test("No persisted history never triggers a warning", async () => {
+  handlers.session_start();
+  branch = [];
+  for (const content of prompts) handlers.message_start({ message: { role: "user", content } }, ctx);
+  await sleep(500);
   assert(!visible());
 });

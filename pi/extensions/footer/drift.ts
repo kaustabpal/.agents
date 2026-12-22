@@ -1,4 +1,4 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -28,8 +28,7 @@ export function excerpt(content: unknown): string | undefined {
 }
 
 export function attachDrift(pi: ExtensionAPI, redraw: () => void) {
-  let visible = false;
-  let recent: string[] = [];
+  let alert: { session: string; label: "Drift detected" | "Drift preview"; userId?: string } | undefined;
   let cooldown = 0;
   let worker: ReturnType<typeof execFile> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -38,31 +37,30 @@ export function attachDrift(pi: ExtensionAPI, redraw: () => void) {
     clearTimeout(expiry);
     worker?.kill();
     worker = undefined;
-    if (visible) {
-      visible = false;
+    if (alert) {
+      alert = undefined;
       redraw();
     }
   }
 
   function reset() {
     clear();
-    recent = [];
     cooldown = 0;
   }
 
-  function show() {
-    visible = true;
+  function show(notice: NonNullable<typeof alert>) {
+    alert = notice;
     expiry = setTimeout(clear, 45000);
     expiry.unref();
     redraw();
   }
 
   pi.registerCommand("drift-test", {
-    description: "Preview the Drift detected footer for 45 seconds without changing the session",
+    description: "Show a labeled footer preview for 45 seconds",
     handler: async (_args, ctx) => {
       if (!ctx.hasUI) return;
       clear();
-      show();
+      show({ session: ctx.sessionManager.getSessionId(), label: "Drift preview" });
     },
   });
 
@@ -74,17 +72,17 @@ export function attachDrift(pi: ExtensionAPI, redraw: () => void) {
     clear();
     const text = excerpt(event.message.content);
     if (!text || !existsSync(python)) return;
-    // On resume, restore only the active branch. Pi sends message_start before persisting the message.
-    if (!recent.length) {
-      const branch = ctx.sessionManager.getBranch();
-      for (let i = branch.length - 1; i >= 0 && recent.length < 5; i--) {
-        const entry = branch[i];
-        if (entry.type !== "message" || entry.message.role !== "user") continue;
-        const prior = excerpt(entry.message.content);
-        if (prior) recent.unshift(prior);
-      }
+    // Pi persists the current message after message_start. Never reuse
+    // excerpts from a different branch or a previously active session.
+    const session = ctx.sessionManager.getSessionId();
+    const branch = ctx.sessionManager.getBranch();
+    const recent = [text];
+    for (let i = branch.length - 1; i >= 0 && recent.length < 6; i--) {
+      const entry = branch[i];
+      if (entry.type !== "message" || entry.message.role !== "user") continue;
+      const prior = excerpt(entry.message.content);
+      if (prior) recent.unshift(prior);
     }
-    recent = [...recent.slice(-5), text];
     if (cooldown > 0) {
       cooldown--;
       return;
@@ -103,23 +101,42 @@ export function attachDrift(pi: ExtensionAPI, redraw: () => void) {
         if (worker !== child) return;
         worker = undefined;
         if (err || output.trim() !== "1") return;
+        if (ctx.sessionManager.getSessionId() !== session) return;
+        // Accept only the same six qualifying prompts, now persisted.
+        const entries = ctx.sessionManager.getBranch();
+        let userId: string | undefined;
+        let remaining = recent.length;
+        for (let i = entries.length - 1; i >= 0 && remaining; i--) {
+          const entry = entries[i];
+          if (entry.type !== "message" || entry.message.role !== "user") continue;
+          const saved = excerpt(entry.message.content);
+          if (!saved) continue;
+          if (saved !== recent[--remaining]) return;
+          userId ??= entry.id;
+        }
+        if (remaining || !userId) return;
         cooldown = 4;
-        show();
+        show({ session, label: "Drift detected", userId });
       },
     );
     worker = child;
     child.stdin?.on("error", () => {});
     child.stdin?.end(JSON.stringify(recent));
   });
-  return () => visible;
+  return (ctx: ExtensionContext) => {
+    if (!alert || alert.session !== ctx.sessionManager.getSessionId()) return;
+    const { userId, label } = alert;
+    if (userId && !ctx.sessionManager.getBranch().some((entry) => entry.id === userId)) return;
+    return label;
+  };
 }
 
 export function driftDivider(
   width: number,
   color: (text: string) => string,
   warn: (text: string) => string,
+  label: "Drift detected" | "Drift preview" = "Drift detected",
 ) {
-  const label = "Drift detected";
   const gap = Math.max(0, width - label.length);
   const left = Math.floor(gap / 2);
   const side = (size: number) => "─".repeat(Math.max(0, size - 1));
