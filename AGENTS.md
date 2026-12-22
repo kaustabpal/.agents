@@ -55,8 +55,3 @@ Rules:
 - Cite once per claim. Do not repeat the citation for every repetition.
 - When the source contradicts the claim, report the contradiction with both URLs.
 - If the user requests stricter citation for one domain, obey until told otherwise.
-
-## Output formatting
-
-- Show requested text (drafts, snippets, posts, or any content the user asked for) as plain unadorned text.
-- Use Markdown blockquotes and code fences only where they genuinely help (quoting an external source, showing real code), never as cosmetic wrappers around the user's own content: no `>` blockquote prefixes, no vertical-bar (`│`) delimiters, and no surrounding code fence unless the content is actual code.
