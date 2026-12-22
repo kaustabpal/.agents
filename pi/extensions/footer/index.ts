@@ -1,3 +1,4 @@
+import { attachDrift, driftDivider } from "./drift.js";
 import type { ExtensionAPI, ReadonlyFooterDataProvider, Theme, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth, truncateToWidth } from "@earendil-works/pi-tui";
@@ -102,6 +103,8 @@ export default function footer(pi: ExtensionAPI) {
   let lastBranchLength = 0;
   let cachedUsageStats: UsageStats | null = null;
   let tuiRef: TUI | null = null;
+
+  const driftVisible = attachDrift(pi, () => tuiRef?.requestRender());
 
   // Track session start
   pi.on("session_start", async (_event: unknown, ctx: ExtensionContext) => {
@@ -257,7 +260,10 @@ export default function footer(pi: ExtensionAPI) {
             width,
           );
 
-          const divider = fg(theme, "separator", "─".repeat(width), segmentCtx.colors);
+          const separator = (text: string) => fg(theme, "separator", text, segmentCtx.colors);
+          const divider = driftVisible()
+            ? driftDivider(width, separator, text => theme.fg("warning", text))
+            : separator("─".repeat(width));
 
           return ["", row1, divider, row2];
         },
