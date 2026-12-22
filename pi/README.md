@@ -75,6 +75,7 @@ upstream fixes.
 ## Copy a block
 
 Run `/copy-block` and click a row or use ↑/↓ to preview the block.
+Click **Expand** or press Space to hide the list and enlarge the preview.
 Scroll over the preview or use Page Up/Down to read long blocks. Click
 **Copy block** or press Enter to copy the full selection.
 Esc cancels. The picker starts at the newest assistant reply containing blocks

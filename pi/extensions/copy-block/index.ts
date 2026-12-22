@@ -8,6 +8,7 @@ export default function (pi: ExtensionAPI) {
     handler: (args, ctx) => copyBlock(args, ctx, copyToClipboard, (title, labels, contents) =>
       ctx.ui.custom<string | undefined>((tui, theme, _, done) => {
         let selected = 0, first = 0, offset = 0;
+        let expanded = false, listRow = 0, toggleX = 0;
         let count = 1, height = 1, actionRow = 0, maxOffset = 0;
         const choose = (i: number) => {
           selected = Math.max(0, Math.min(labels.length - 1, i));
@@ -21,10 +22,10 @@ export default function (pi: ExtensionAPI) {
           invalidate() {},
           render(width) {
             const inner = Math.max(1, width - 4);
-            const rows = Math.max(8, tui.terminal.rows - 2);
-            count = Math.min(labels.length, Math.max(1, Math.min(6, Math.floor((rows - 5) / 3))));
-            first = Math.max(selected - count + 1, Math.min(first, selected, labels.length - count));
-            height = Math.min(24, rows - count - 6);
+            const rows = Math.max(5, tui.terminal.rows - (tui.terminal.rows > 14 ? 2 : 0));
+            count = expanded ? 0 : Math.min(labels.length, 5, Math.max(0, Math.floor((rows - 7) / 3)));
+            if (count) first = Math.max(selected - count + 1, Math.min(first, selected, labels.length - count));
+            height = rows - 4 - count - (count ? 1 : 0);
             const older = selected === contents.length;
             const text = older ? "Find blocks in earlier assistant replies." : contents[selected];
             // Display controls safely. The clipboard receives the original text.
@@ -41,21 +42,26 @@ export default function (pi: ExtensionAPI) {
             };
             const rule = (left: string, right: string) =>
               edge(left + "─".repeat(Math.max(0, width - 2)) + right);
-            const out = [rule("╭", "╮"), row(theme.bold(title))];
+            const range = maxOffset ? ` · rows ${offset + 1}–${offset + height}/${lines.length}` : "";
+            const heading = older ? "Earlier replies" : `Preview  ${selected + 1}/${contents.length}${range}`;
+            const out = [rule("╭", "╮"), row(edge(theme.bold(heading)) + "   " + title)];
+            for (let i = 0; i < height; i++) out.push(row(lines[offset + i] ?? ""));
+            if (count) out.push(rule("├", "┤"));
+            listRow = out.length;
             for (let i = first; i < first + count; i++) {
               out.push(row(i === selected ? edge("▶ ") + theme.bold(labels[i]) : "  " + labels[i], i === selected));
             }
-            const range = maxOffset ? ` · rows ${offset + 1}–${offset + height}/${lines.length} · scroll or PgUp/PgDn` : "";
-            out.push(rule("├", "┤"), row(edge(older ? "History" : `Preview · block ${selected + 1} of ${contents.length}${range}`)));
-            for (let i = 0; i < height; i++) out.push(row(lines[offset + i] ?? ""));
             actionRow = out.length;
-            out.push(row(theme.bold(older ? "[ Open earlier replies ]" : "[ Copy block ]") +
-              "   Enter · ↑↓ select · Esc cancel", true), rule("╰", "╯"));
+            const action = older ? "[ Open earlier replies ]" : "[ Copy block ]";
+            toggleX = action.length + 4;
+            const toggle = expanded ? "[ Restore ]" : "[ Expand ]";
+            out.push(row(theme.bold(action) + "  " + toggle + " Space · ↑↓ select · Esc cancel", true), rule("╰", "╯"));
             return out.map(line => truncateToWidth(line, width, ""));
           },
           handleInput(key) {
             if (matchesKey(key, "escape") || matchesKey(key, "ctrl+c")) return done(undefined);
             if (matchesKey(key, "enter")) return done(labels[selected]);
+            if (matchesKey(key, "space")) expanded = !expanded;
             if (matchesKey(key, "up") || key === "k") choose(selected - 1);
             if (matchesKey(key, "down") || key === "j") choose(selected + 1);
             if (matchesKey(key, "pageUp")) scroll(-height);
@@ -65,11 +71,12 @@ export default function (pi: ExtensionAPI) {
           handleMouse(event) {
             const { x, y } = event;
             if (event.type === "wheel" && event.wheelDelta) {
-              if (y < 2 + count) choose(selected + Math.sign(event.wheelDelta));
+              if (y >= listRow && y < actionRow) choose(selected + Math.sign(event.wheelDelta));
               else scroll(event.wheelDelta);
             } else if (event.button === "left" && event.type === "click") {
-              if (y >= 2 && y < 2 + count) choose(first + y - 2);
-              if (y === actionRow && x >= 2 && x < (selected === contents.length ? 26 : 16)) done(labels[selected]);
+              if (y >= listRow && y < actionRow) choose(first + y - listRow);
+              if (y === actionRow && x >= 2 && x < toggleX - 2) done(labels[selected]);
+              if (y === actionRow && x >= toggleX && x < toggleX + (expanded ? 11 : 10)) expanded = !expanded;
             }
             return { handled: true, render: true };
           },
