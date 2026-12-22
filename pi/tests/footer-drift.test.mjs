@@ -5,7 +5,10 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import test from "node:test";
 const handlers = {},
-  pi = { on: (n, f) => (handlers[n] = f) };
+  pi = {
+    registerCommand: (name, command) => (handlers[name] = command.handler),
+    on: (n, f) => (handlers[n] = f),
+  };
 let calls = 0;
 const visible = attachDrift(pi, () => calls++);
 const prompts = [
@@ -53,4 +56,11 @@ test("Footer fits the terminal", () => {
     assert.equal(d.length, i);
     if (i >= 14) assert(d.includes("Drift detected"));
   }
+});
+
+test("Preview only uses the footer and clears on the next message", async () => {
+  await handlers["drift-test"]("", { hasUI: true });
+  assert(visible());
+  send("ok");
+  assert(!visible());
 });

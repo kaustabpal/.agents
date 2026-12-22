@@ -50,6 +50,22 @@ export function attachDrift(pi: ExtensionAPI, redraw: () => void) {
     cooldown = 0;
   }
 
+  function show() {
+    visible = true;
+    expiry = setTimeout(clear, 45000);
+    expiry.unref();
+    redraw();
+  }
+
+  pi.registerCommand("drift-test", {
+    description: "Preview the Drift detected footer for 45 seconds without changing the session",
+    handler: async (_args, ctx) => {
+      if (!ctx.hasUI) return;
+      clear();
+      show();
+    },
+  });
+
   pi.on("session_shutdown", reset);
   pi.on("session_start", reset);
   pi.on("session_tree", reset);
@@ -87,11 +103,8 @@ export function attachDrift(pi: ExtensionAPI, redraw: () => void) {
         if (worker !== child) return;
         worker = undefined;
         if (err || output.trim() !== "1") return;
-        visible = true;
         cooldown = 4;
-        expiry = setTimeout(clear, 45000);
-        expiry.unref();
-        redraw();
+        show();
       },
     );
     worker = child;

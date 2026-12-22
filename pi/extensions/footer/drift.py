@@ -35,7 +35,14 @@ def detect(texts):
     # Reward two coherent clusters and discount overlap with any previous prompt.
     pair = new[0] @ new[1]
     score = distance + 0.35 * pair + 0.5 * (old @ center).mean() - 0.4 * (old @ new.T).max()
-    return pair >= 0.15 and score >= 1.26
+    if pair >= 0.15 and score >= 1.26:
+        return True
+    # A mixed session may lack a tight baseline. Check the most recent
+    # three prompts for consistent separation from both new prompts.
+    recent = old[1:]
+    recent_distance = 1 - normalized(recent.mean(axis=0)) @ normalized(new.mean(axis=0))
+    return (pair >= 0.22 and distance >= 0.78 and recent_distance >= 0.85
+            and (recent @ new.T).max() <= 0.22)
 
 
 if __name__ == "__main__":
