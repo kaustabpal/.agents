@@ -8,7 +8,7 @@ to be installed.
 ## What's here
 
 - **Extensions** (loaded as a Pi package): `styled-outputs`, `footer`,
-  `artifacts`, `chat-input`, `spinners`, `startup`, `llm-council`, `env-loader`,
+  `artifacts`, `copy-block`, `chat-input`, `spinners`, `startup`, `llm-council`, `env-loader`,
   `auto-session-name`, `time-inject`, `image-gen`, `x-grok`.
 - **Prompts**: `handoff.md`, `pickup.md`.
 - **Configs**: `footer.json`, `spinners.json`, `image-gen.json` (symlinked into
@@ -71,3 +71,15 @@ This is a fork. Configuration decisions for the extensions themselves (colors,
 segments, council members, etc.) still follow the conventions documented in the
 upstream project. Periodically diff against `@adrianapan/pikit` to pick up
 upstream fixes.
+
+## Copy a block
+
+Run `/copy-block` and click a preview in fullscreen Pi, or use ↑/↓ and Enter.
+Esc cancels. The picker starts at the newest assistant reply containing blocks
+on the current branch. Choose **Earlier replies…** to browse back.
+Use `/copy-block 2` to copy the second block from the newest matching reply
+immediately. Pi's built-in `/copy` still copies the whole reply.
+
+The picker strips outer quote markers or code fences and supports indented
+code, backtick and tilde fences, and nested blocks. A quote containing code
+appears first as a whole quote, then as a separate code choice.
