@@ -24,7 +24,7 @@ export async function copyBlock(
   args: string,
   ctx: ExtensionCommandContext,
   copy: (text: string) => Promise<void>,
-  select: (title: string, labels: string[]) => Promise<string | undefined>,
+  select: (title: string, labels: string[], contents: string[]) => Promise<string | undefined>,
 ) {
   const number = args.trim();
   if (number && !/^[1-9]\d*$/.test(number)) {
@@ -46,7 +46,7 @@ export async function copyBlock(
       const labels = blocks.map(({ kind, text }, i) =>
         `${i + 1}. ${preview(kind, 18)} · ${preview(text, 80)}`);
       const older = "Earlier replies…";
-      const choice = await select(`Copy from ${source}`, [...labels, older]);
+      const choice = await select(`Copy from ${source}`, [...labels, older], blocks.map(block => block.text));
       if (choice === older) continue;
       if (!choice) return;
       index = labels.indexOf(choice);

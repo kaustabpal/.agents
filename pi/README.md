@@ -74,7 +74,9 @@ upstream fixes.
 
 ## Copy a block
 
-Run `/copy-block` and click a preview in fullscreen Pi, or use ↑/↓ and Enter.
+Run `/copy-block` and click a row or use ↑/↓ to preview the block.
+Scroll over the preview or use Page Up/Down to read long blocks. Click
+**Copy block** or press Enter to copy the full selection.
 Esc cancels. The picker starts at the newest assistant reply containing blocks
 on the current branch. Choose **Earlier replies…** to browse back.
 Use `/copy-block 2` to copy the second block from the newest matching reply

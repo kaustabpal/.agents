@@ -1,24 +1,79 @@
-import { copyToClipboard, getSelectListTheme, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Container, SelectList, Text } from "@earendil-works/pi-tui";
+import { copyToClipboard, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { copyBlock } from "./picker.js";
 
 export default function (pi: ExtensionAPI) {
   pi.registerCommand("copy-block", {
-    description: "Pick a quote or code block to copy, or pass its number",
-    handler: (args, ctx) => copyBlock(args, ctx, copyToClipboard, (title, labels) =>
+    description: "Preview and copy a quote or code block, or pass its number",
+    handler: (args, ctx) => copyBlock(args, ctx, copyToClipboard, (title, labels, contents) =>
       ctx.ui.custom<string | undefined>((tui, theme, _, done) => {
-        const list = new SelectList(
-          labels.map(label => ({ label, value: label })),
-          Math.max(1, Math.min(10, tui.terminal.rows - 6)),
-          getSelectListTheme(),
-        );
-        list.onSelect = item => done(item.value);
-        list.onCancel = () => done(undefined);
-        const panel = new Container();
-        panel.addChild(new Text(theme.fg("accent", theme.bold(title)), 1, 0));
-        panel.addChild(list);
-        panel.addChild(new Text(theme.fg("muted", "Click or ↑↓ Enter to copy · Esc to cancel"), 1, 0));
-        return Object.assign(panel, { handleInput: (key: string) => list.handleInput(key) });
+        let selected = 0, first = 0, offset = 0;
+        let count = 1, height = 1, actionRow = 0, maxOffset = 0;
+        const choose = (i: number) => {
+          selected = Math.max(0, Math.min(labels.length - 1, i));
+          offset = 0;
+        };
+        const scroll = (delta: number) => {
+          offset = Math.max(0, Math.min(maxOffset, offset + delta));
+        };
+
+        return {
+          invalidate() {},
+          render(width) {
+            const inner = Math.max(1, width - 4);
+            const rows = Math.max(8, tui.terminal.rows - 2);
+            count = Math.min(labels.length, Math.max(1, Math.min(6, Math.floor((rows - 5) / 3))));
+            first = Math.max(selected - count + 1, Math.min(first, selected, labels.length - count));
+            height = Math.min(24, rows - count - 6);
+            const older = selected === contents.length;
+            const text = older ? "Find blocks in earlier assistant replies." : contents[selected];
+            // Display controls safely. The clipboard receives the original text.
+            const lines = text.split("\n").flatMap(line =>
+              wrapTextWithAnsi(line.replace(/\t/g, "    ").replace(/\p{Cc}/gu, "�"), inner));
+            maxOffset = Math.max(0, lines.length - height);
+            scroll(0);
+
+            const edge = (s: string) => theme.fg("accent", s);
+            const row = (s: string, active = false) => {
+              const clipped = truncateToWidth(s, inner);
+              const padded = " " + clipped + " ".repeat(Math.max(0, inner - visibleWidth(clipped)) + 1);
+              return edge("│") + theme.bg(active ? "selectedBg" : "toolPendingBg", padded) + edge("│");
+            };
+            const rule = (left: string, right: string) =>
+              edge(left + "─".repeat(Math.max(0, width - 2)) + right);
+            const out = [rule("╭", "╮"), row(theme.bold(title))];
+            for (let i = first; i < first + count; i++) {
+              out.push(row(i === selected ? edge("▶ ") + theme.bold(labels[i]) : "  " + labels[i], i === selected));
+            }
+            const range = maxOffset ? ` · rows ${offset + 1}–${offset + height}/${lines.length} · scroll or PgUp/PgDn` : "";
+            out.push(rule("├", "┤"), row(edge(older ? "History" : `Preview · block ${selected + 1} of ${contents.length}${range}`)));
+            for (let i = 0; i < height; i++) out.push(row(lines[offset + i] ?? ""));
+            actionRow = out.length;
+            out.push(row(theme.bold(older ? "[ Open earlier replies ]" : "[ Copy block ]") +
+              "   Enter · ↑↓ select · Esc cancel", true), rule("╰", "╯"));
+            return out.map(line => truncateToWidth(line, width, ""));
+          },
+          handleInput(key) {
+            if (matchesKey(key, "escape") || matchesKey(key, "ctrl+c")) return done(undefined);
+            if (matchesKey(key, "enter")) return done(labels[selected]);
+            if (matchesKey(key, "up") || key === "k") choose(selected - 1);
+            if (matchesKey(key, "down") || key === "j") choose(selected + 1);
+            if (matchesKey(key, "pageUp")) scroll(-height);
+            if (matchesKey(key, "pageDown")) scroll(height);
+            tui.requestRender();
+          },
+          handleMouse(event) {
+            const { x, y } = event;
+            if (event.type === "wheel" && event.wheelDelta) {
+              if (y < 2 + count) choose(selected + Math.sign(event.wheelDelta));
+              else scroll(event.wheelDelta);
+            } else if (event.button === "left" && event.type === "click") {
+              if (y >= 2 && y < 2 + count) choose(first + y - 2);
+              if (y === actionRow && x >= 2 && x < (selected === contents.length ? 26 : 16)) done(labels[selected]);
+            }
+            return { handled: true, render: true };
+          },
+        };
       }, { overlay: true, overlayOptions: { width: "90%" } }),
     ),
   });
