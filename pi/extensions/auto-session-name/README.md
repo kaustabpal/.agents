@@ -1,27 +1,29 @@
-# auto-session-name
+# Pi automatic session names
 
-Name each Pi session from the conversation, omp-style.
+The first substantive request gets a short local title. Greetings and brief
+acknowledgements are skipped. Pi and Rex continue to use the same session name.
 
-On the first user message the extension makes a small dedicated LLM call to the
-configured provider (the same `title-generator` idea omp uses) to produce a
-short hyphenated label of the task — e.g. `fix-login-redirect`,
-`rename-rex-tabs` — and sets it as the session name.
+After Pi finishes and stays idle for 2.5 seconds, the extension can refine the
+title on Spark. A second automatic request is reserved for a likely change of
+task. Starting more work cancels a pending request. Existing named sessions
+without an ownership record and manual renames are left alone.
 
-On later substantive user messages it asks the model to compare the current
-session title with the latest message and decide: same task (keep the title) or
-task changed (emit a new label). So the tab renames as the work pivots, but it
-does not churn on ordinary follow-ups ("yes", "ok", "continue").
+Use `/retitle` while idle to request a new title for this session, including
+an old or manually named session. This explicitly permits renaming and costs
+one additional request. Use Pi's manual naming command to pin a title again.
 
-Pi reports the name over the Program Status Protocol (OSC 7501), and the Rex
-listener `~/.config/rex/pi-name-tabs.lua` copies it onto the tab label.
+## Budget and privacy
 
-If the model call fails, the **first** message falls back to a slug of that
-message, so a tab is never labelled `project:branch`. Later messages keep the
-current title on failure.
+- At most two automatic attempts per session, including failed requests.
+  The count and automatic title are stored as Pi custom metadata.
+- Only the active `spark-ds41f` provider receives naming requests. Other models
+  use the local fallback. No additional service or embedding model is required.
+- Each request includes a fixed instruction and up to 720 bytes of JSON with
+  the project basename, current title, excerpts from up to two user requests
+  and the latest relevant final answer. Tool results and thinking blocks are
+  excluded. Prose excerpts can still contain sensitive text.
+- Reasoning is disabled, output is capped at 24 tokens, retries are disabled,
+  and the client cancels after 10 seconds. Failures leave the title in place.
 
-## Config
-
-None. It reads the default provider/model from `~/.pi/agent/models.json` +
-`settings.json` and calls it as an OpenAI-compatible `/chat/completions`
-endpoint (reasoning disabled for vLLM). Other provider APIs fall back to the
-slug.
+Run `node --test tests/auto-session-name.test.mjs` from the Pi package root
+with Node 24. The tests use a mock model and clock.
