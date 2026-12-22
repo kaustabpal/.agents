@@ -90,6 +90,6 @@ from `~/.agents/skills/`; the Pi package is wired by `pi/setup.sh`.
 
 ```sh
 diff <(cat ~/.omp/agent/AGENTS.md) ~/.agents/AGENTS.md   # also pi, dsh, grok → empty
-find ~/.agents ~/.dsh ~/.claude -xtype l                   # prints nothing
+find ~/.agents ~/.dsh/skills ~/.claude/skills -type l ! -exec test -e {} \; -print  # prints nothing
 git -C ~/.agents status -sb                                # ## main...origin/main
 ```
