@@ -8,9 +8,9 @@
 
 When anything about the request is ambiguous or uncertain — scope, intent, a decision, or a tradeoff — ask the user directly instead of spending time forming assumptions. A quick clarifying question is faster than building on a guess, and a short confirm beats a long wrong path.
 
-## Shared skills and plugins
+## Shared skills
 
-Install shared skills and plugins in `~/.agents/` as the canonical home, not per agent. Keep the real content under `~/.agents/skills/<name>` (or `~/.agents/plugins/<name>`) and symlink it from each agent's skill dir — e.g. `~/.pi/agent/skills/<name>`, `~/.dsh/skills/<name>`, `~/.claude/skills/<name>` — to that canonical path, so every agent shares one version and one place to edit. Centralize only what is genuinely shared and reusable across agents; keep skills or plugins specific to a single agent or tool in that agent's own directory, and link only the cross-agent subset into `~/.agents/`.
+Install shared skills in `~/.agents/` as the canonical home, not per agent. Keep the real content under `~/.agents/skills/<name>` and symlink it from each agent's skill dir — e.g. `~/.pi/agent/skills/<name>`, `~/.dsh/skills/<name>`, `~/.claude/skills/<name>` — to that canonical path, so every agent shares one version and one place to edit. Centralize only what is genuinely shared and reusable across agents; keep skills specific to a single agent or tool in that agent's own directory, and link only the cross-agent subset into `~/.agents/`.
 
 ## Keep the central config in sync
 
@@ -23,6 +23,7 @@ git -C ~/.agents add -A && git -C ~/.agents commit -m "<what changed>" && git -C
 ## Always fact-check from the web
 
 Before you answer, verify every factual claim with a web search. Do not assert facts about the world, products, APIs, versions, prices, figures, events, or current state from memory when verification is possible. Confirm on a live source and prefer primary sources and live pages over search snippets. If you cannot confirm a fact, say you could not confirm it and give the most accurate known information. Local work only (your own repo, files, code you can read) does not require a web search.
+
 ## Web claims citations
 
 Cite every claim taken from a web search, a fetched page, or a live site.
