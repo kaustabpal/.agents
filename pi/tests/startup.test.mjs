@@ -54,45 +54,33 @@ function panel(width, extra = {}) {
   }).map(plain);
 }
 
-test("panel shows HOST, SYS and GIT as sub-headings with their details beneath", () => {
+test("panel shows HOST, SYS and GIT as single lines with breathing room", () => {
   const lines = panel(120);
-  assert.equal(lines.length, 16, "banner + 3 sections + 4 spacers + bottom");
-  for (const i of [1, 5, 9, 14]) assert.equal(lines[i], "│", "spacer at line " + i);
+  assert.equal(lines.length, 9, "banner + 3 rows + 4 spacers + bottom");
+  for (const i of [1, 3, 5, 7]) assert.equal(lines[i], "│", "spacer at line " + i);
   assert.ok(lines[0].includes("┏━  PI  v1.11.0"), lines[0]);
   assert.ok(lines[0].includes("23:04 IST"), lines[0]);
-  assert.equal(lines[2], "│   HOST");
-  assert.equal(lines[3], "│       macOS 27.3 arm64");
-  assert.equal(lines[4], "│       10 cores · load 1.62 1.41 1.24 · up 3d 4h");
-  assert.equal(lines[6], "│   SYS");
-  assert.equal(lines[7], "│       mem 6.1 GB free of 16.0 GB");
-  assert.equal(lines[8], "│       disk 47 GB free of 228 GB");
-  assert.equal(lines[10], "│   GIT");
-  assert.equal(lines[11], "│       main ↑2 ↓1");
-  assert.equal(lines[12], "│       1 staged · 3 modified · 2 untracked");
-  assert.equal(lines[13], "│       564945f Pin the shared Eko core revision 75m ago");
-  assert.ok(lines[15].startsWith("┗━ ready  ▸ ~/Developer/eko · node·pnpm · 18 entries "), lines[15]);
-  assert.ok(lines[15].endsWith("━┛"), lines[15]);
+  assert.equal(lines[2], "│   [ok] HOST macOS 27.3 arm64 · 10 cores · load 1.62 1.41 1.24 · up 3d 4h");
+  assert.equal(lines[4], "│   [ok] SYS  mem 6.1 GB free of 16.0 GB · disk 47 GB free of 228 GB");
+  assert.equal(lines[6], "│   [ok] GIT  main ↑2 ↓1 · 1 staged · 3 modified · 2 untracked · 564945f Pin the shared Eko core revision 75m ago");
+  assert.ok(lines[8].startsWith("┗━ ready  ▸ ~/Developer/eko · node·pnpm · 18 entries "), lines[8]);
+  assert.ok(lines[8].endsWith("━┛"), lines[8]);
   assert.ok(!lines.join("\n").includes("AGENT"));
 });
 
-test("section headings align under PI and details indent beneath them", () => {
+test("stat rows align under the heading", () => {
   const lines = panel(120);
   const headingColumn = lines[0].indexOf("PI");
-  for (const line of [lines[2], lines[6], lines[10]]) {
-    assert.equal(line.indexOf(line.slice(4)), headingColumn, line);
-  }
-  for (const line of [lines[3], lines[4], lines[7], lines[8], lines[11], lines[12], lines[13]]) {
-    assert.equal(line.indexOf(line.slice(8)), 8, line);
+  for (const line of [lines[2], lines[4], lines[6]]) {
+    assert.equal(line.indexOf("[ok]"), headingColumn, line);
   }
 });
 
 test("clean and non-repo git states render plainly", () => {
   const clean = panel(120, { host: { ...host, git: { ...host.git, staged: 0, unstaged: 0, untracked: 0 } } });
-  assert.equal(clean[12], "│       clean");
-  assert.ok(clean[13].includes("564945f"));
+  assert.ok(clean[6].includes("GIT  main ↑2 ↓1 · clean · 564945f"), clean[6]);
   const none = panel(120, { host: { ...host, git: { ...host.git, repo: false } } });
-  assert.equal(none[11], "│       not a git repository");
-  assert.equal(none.length, 14, "banner + 3 sections(single-line GIT) + spacers + bottom");
+  assert.equal(none[6], "│   [ok] GIT  not a git repository");
 });
 
 test("boot panel hides below 24 columns and fits every width", () => {

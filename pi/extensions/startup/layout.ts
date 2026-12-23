@@ -2,7 +2,7 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { VERSION } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-import { bold } from "./helpers.js";
+import { fitToWidth } from "./helpers.js";
 import type { HostStats } from "./stats.js";
 import { plate } from "../orbit.js";
 
@@ -15,14 +15,20 @@ export interface BootPanelInput {
 
 type Paint = (s: string) => string;
 type Run = readonly [text: string, paint: Paint];
-interface Section {
-  title: string;
-  lines: Run[][];
+interface Row {
+  tag: string;
+  runs: Run[];
+  plain: string;
 }
 
+const TAG_WIDTH = 4;
 const SUBJECT_WIDTH = 42;
 
-/** "75 minutes ago" -> "75m ago" so the git line stays compact. */
+function makeRow(tag: string, runs: Run[]): Row {
+  return { tag, runs, plain: runs.map(([text]) => text).join("") };
+}
+
+/** "75 minutes ago" -> "75m ago" so the git row stays compact. */
 function shortWhen(when: string): string {
   return when
     .replace(/(\d+) seconds? ago/, "$1s ago")
@@ -41,7 +47,7 @@ function clip(text: string, max: number): string {
   return `${truncateToWidth(text, max - 1, "")}…`;
 }
 
-function buildSections(theme: Theme, host: HostStats): Section[] {
+function buildRows(theme: Theme, host: HostStats): Row[] {
   const text = (s: string) => theme.fg("text", s);
   const dim = (s: string) => theme.fg("dim", s);
   const hot = (s: string) => theme.fg("accent", s);
@@ -50,67 +56,60 @@ function buildSections(theme: Theme, host: HostStats): Section[] {
   const bad = (s: string) => theme.fg("error", s);
   const sep = (): Run => [" · ", dim];
 
-  const hostLines: Run[][] = [
-    [[host.os, text], [` ${host.arch}`, text]],
-    [
-      [`${host.cores} cores`, text], sep(),
-      ["load ", dim], [host.load, text], sep(),
-      ["up ", dim], [host.uptime, text],
-    ],
+  const hostRuns: Run[] = [
+    [host.os, text], [` ${host.arch}`, text], sep(),
+    [`${host.cores} cores`, text], sep(),
+    ["load ", dim], [host.load, text], sep(),
+    ["up ", dim], [host.uptime, text],
   ];
 
-  const sysLines: Run[][] = [
-    [["mem ", dim], [host.memFree, text], [" free of ", dim], [host.memTotal, text]],
-    [["disk ", dim], [host.diskFree, text], [" free of ", dim], [host.diskTotal, text]],
+  const sysRuns: Run[] = [
+    ["mem ", dim], [host.memFree, text], [" free of ", dim], [host.memTotal, text],
+    sep(),
+    ["disk ", dim], [host.diskFree, text], [" free of ", dim], [host.diskTotal, text],
   ];
 
   const git = host.git;
-  const gitLines: Run[][] = [];
+  const gitRuns: Run[] = [];
   if (git.repo) {
-    const branchLine: Run[] = [[git.detached ? `${git.branch} (detached)` : git.branch, hot]];
-    if (git.ahead > 0) branchLine.push([` ↑${git.ahead}`, good]);
-    if (git.behind > 0) branchLine.push([` ↓${git.behind}`, bad]);
-    gitLines.push(branchLine);
-
+    gitRuns.push([git.detached ? `${git.branch} (detached)` : git.branch, hot]);
+    if (git.ahead > 0) gitRuns.push([` ↑${git.ahead}`, good]);
+    if (git.behind > 0) gitRuns.push([` ↓${git.behind}`, bad]);
     const dirty = git.staged + git.unstaged + git.untracked;
     if (dirty === 0) {
-      gitLines.push([["clean", good]]);
+      gitRuns.push(sep(), ["clean", good]);
     } else {
-      const parts: Array<[label: string, count: number]> = [
-        ["staged", git.staged],
-        ["modified", git.unstaged],
-        ["untracked", git.untracked],
-      ];
-      const changeLine: Run[] = [];
-      for (const [label, count] of parts) {
-        if (count === 0) continue;
-        if (changeLine.length > 0) changeLine.push(sep());
-        changeLine.push([`${count} ${label}`, key]);
-      }
-      gitLines.push(changeLine);
+      if (git.staged > 0) gitRuns.push(sep(), [`${git.staged} staged`, key]);
+      if (git.unstaged > 0) gitRuns.push(sep(), [`${git.unstaged} modified`, key]);
+      if (git.untracked > 0) gitRuns.push(sep(), [`${git.untracked} untracked`, key]);
     }
-
     if (git.lastCommit) {
-      gitLines.push([
+      gitRuns.push(
+        sep(),
         [git.lastCommit, key],
         [` ${clip(git.lastSubject, SUBJECT_WIDTH)}`, text],
         [` ${shortWhen(git.lastWhen)}`, dim],
-      ]);
+      );
     } else {
-      gitLines.push([["no commits yet", dim]]);
+      gitRuns.push(sep(), ["no commits yet", dim]);
     }
   } else {
-    gitLines.push([["not a git repository", dim]]);
+    gitRuns.push(["not a git repository", dim]);
   }
 
   return [
-    { title: "HOST", lines: hostLines },
-    { title: "SYS", lines: sysLines },
-    { title: "GIT", lines: gitLines },
+    makeRow("HOST", hostRuns),
+    makeRow("SYS", sysRuns),
+    makeRow("GIT", gitRuns),
   ];
 }
 
-function fitLine(line: string, width: number): string {
+function renderRow(theme: Theme, row: Row, width: number): string {
+  const rail = theme.fg("border", "│   ");
+  const glyph = theme.fg("success", "[ok]");
+  const tag = theme.fg("accent", fitToWidth(row.tag, TAG_WIDTH));
+  const content = row.runs.map(([text, paint]) => paint(text)).join("");
+  const line = `${rail}${glyph} ${tag} ${content}`;
   return visibleWidth(line) > width ? truncateToWidth(line, width, "…") : line;
 }
 
@@ -146,18 +145,11 @@ export function renderBootPanel(input: BootPanelInput): string[] {
   const { theme, host, clock, termWidth } = input;
   if (termWidth < 24) return [];
   const width = termWidth;
-  const rail = (s: string) => theme.fg("border", s);
-  const hot = (s: string) => theme.fg("accent", s);
-  const spacer = rail("│");
-  const heading = (title: string) => rail("│   ") + bold(hot(title));
-  const detail = (runs: Run[]) => fitLine(rail("│       ") + runs.map(([text, paint]) => paint(text)).join(""), width);
-
+  const spacer = theme.fg("border", "│");
+  const rows = buildRows(theme, host);
   const lines: string[] = [banner(theme, clock, width), spacer];
-  const sections = buildSections(theme, host);
-  for (const section of sections) {
-    lines.push(fitLine(heading(section.title), width));
-    for (const line of section.lines) lines.push(detail(line));
-    lines.push(spacer);
+  for (const row of rows) {
+    lines.push(renderRow(theme, row, width), spacer);
   }
   lines.push(bottomLine(theme, host.workspace, width));
   return lines;
