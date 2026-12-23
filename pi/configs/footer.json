@@ -23,8 +23,8 @@
       "filledChar": "⬢",
       "unfilledChar": "⬡",
       "bands": [
-        { "from": 0, "color": "#ff8250", "unfilledColor": "#503529" },
-        { "from": 33, "color": "#e8bb85", "unfilledColor": "#494036" },
+        { "from": 0, "color": "#e58158", "unfilledColor": "#503529" },
+        { "from": 33, "color": "#d1aa7d", "unfilledColor": "#494036" },
         { "from": 66, "color": "#f17b6d", "unfilledColor": "#4c3331" }
       ]
     },

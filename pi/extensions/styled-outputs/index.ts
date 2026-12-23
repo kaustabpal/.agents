@@ -31,6 +31,13 @@ const decorated = new WeakSet<Markdown>();
 function addMarker(md: Markdown, role: "YOU" | "PI" | "THINK") {
   if (decorated.has(md)) return;
   decorated.add(md);
+  // Pi leaves reply prose unstyled. Let Markdown restore the theme foreground
+  // after inline code, links and bold runs while preserving its native renderer.
+  if (role === "PI") {
+    const block = md as unknown as { defaultTextStyle?: { color?: (text: string) => string } };
+    block.defaultTextStyle ??= {};
+    block.defaultTextStyle.color ??= text => currentTheme?.fg("text", text) ?? text;
+  }
   const render = md.render.bind(md);
   const { userMessage: input, thinkingMessage: thought } = CONFIG;
   const glyph = role === "YOU" ? input.prefix : role === "PI" ? CONFIG.assistantMessage.prefix : thought.prefix;
