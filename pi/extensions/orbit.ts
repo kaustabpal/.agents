@@ -14,7 +14,7 @@ const colors = { YOU: "warning", THINK: "muted", PI: "accent", TOOL: "border", E
 export type Lane = keyof typeof colors;
 
 export function inset(width: number) {
-  return width >= 60 ? 10 : width >= 24 ? 3 : 0;
+  return width >= 24 ? 3 : 0;
 }
 
 export function transcript(theme: Theme, role: Lane, glyph: string, width: number, raw: readonly string[]) {
@@ -22,8 +22,8 @@ export function transcript(theme: Theme, role: Lane, glyph: string, width: numbe
   if (!pad) return [...raw];
   const first = raw.findIndex(line => stripTerminalSequences(line).trim());
   const paint = (s: string) => theme.fg(colors[role], s);
-  const lead = pad === 10 ? plate(paint, role.padEnd(5)) + " " : " ";
+  const lead = " " + paint(glyph) + " ";
   const rest = " ".repeat(pad - 2) + theme.fg("borderMuted", "│ ");
   return raw.map((line, i) => (i < first || first < 0 || (role === "YOU" && !stripTerminalSequences(line).trim()) ? " ".repeat(pad)
-    : i === first ? lead + paint(glyph) + " " : rest) + line);
+    : i === first ? lead : rest) + line);
 }

@@ -23,7 +23,7 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 ## Phosphor
 
 The startup strip, animated working indicator and context meter share a twelve-cell lattice.
-A left column identifies the speaker, thinking, tool calls and failures. At fewer than 60 columns it collapses to symbols.
+Conversation symbols occupy three columns, including spacing, and hide below 24 columns.
 The editor shares its frame with model and usage readouts. Shell mode changes the input label and color.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Tool outcomes retain a check or cross so color is never the only cue.
