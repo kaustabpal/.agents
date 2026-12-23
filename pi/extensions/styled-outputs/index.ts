@@ -1,7 +1,7 @@
 import { inset, transcript } from "../orbit.js";
 import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, createGrepTool, createFindTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
+import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
 import { Markdown, Text } from "@earendil-works/pi-tui";
 import { PATCH_FLAG, setCurrentTheme, currentTheme, applyColor, toolPrefix, errorPrefix } from "./utils.js";
 import { CONFIG } from "./config.js";
@@ -14,8 +14,6 @@ import {
   renderEditCall, renderEditResult,
   renderWriteCall, renderWriteResult,
   renderLsCall, renderLsResult,
-  renderGrepCall, renderGrepResult,
-  renderFindCall, renderFindResult,
 } from "./components/base-renderer.js";
 import { renderMcpCall, renderMcpResult } from "./components/mcp-renderer.js";
 import {
@@ -467,44 +465,6 @@ export default function styledOutputs(pi: ExtensionAPI) {
     },
     renderResult(result, options, theme, ctx) {
       return renderWriteResult(result, options, theme, ctx);
-    },
-  });
-
-  const grepTool = createGrepTool(cwd);
-  pi.registerTool({
-    name: "grep",
-    label: "grep",
-    description: grepTool.description,
-    promptSnippet: "Search file contents for patterns (respects .gitignore)",
-    promptGuidelines: ["Prefer grep/find over bash for file exploration (faster, respects .gitignore)"],
-    parameters: grepTool.parameters,
-    async execute(toolCallId, params, signal, onUpdate) {
-      return grepTool.execute(toolCallId, params, signal, onUpdate);
-    },
-    renderCall(args, theme, ctx) {
-      return renderGrepCall(args, theme, ctx);
-    },
-    renderResult(result, options, theme, ctx) {
-      return renderGrepResult(result, options, theme, ctx);
-    },
-  });
-
-  const findTool = createFindTool(cwd);
-  pi.registerTool({
-    name: "find",
-    label: "find",
-    description: findTool.description,
-    promptSnippet: "Find files by glob pattern (respects .gitignore)",
-    promptGuidelines: ["Prefer grep/find over bash for file exploration (faster, respects .gitignore)"],
-    parameters: findTool.parameters,
-    async execute(toolCallId, params, signal, onUpdate) {
-      return findTool.execute(toolCallId, params, signal, onUpdate);
-    },
-    renderCall(args, theme, ctx) {
-      return renderFindCall(args, theme, ctx);
-    },
-    renderResult(result, options, theme, ctx) {
-      return renderFindResult(result, options, theme, ctx);
     },
   });
 
