@@ -3,6 +3,6 @@
     "verb": "accent",
     "separator": "border",
     "status": "muted",
-    "separatorIcon": "└─"
+    "separatorIcon": "│"
   }
 }

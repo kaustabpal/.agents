@@ -1,3 +1,4 @@
+import { plate } from "../orbit.js";
 import { CustomEditor, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TUI, EditorTheme } from "@earendil-works/pi-tui";
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
@@ -78,7 +79,7 @@ class ChatInput extends CustomEditor {
 		if (width < 5 + CONFIG.BOX_PAD_X * padMultiplier) return super.render(width);
 
 		const contentWidth = CONFIG.BOXED_VIEW
-			? width - 3 - CONFIG.BOX_PAD_X * 3
+			? width - 3 - CONFIG.BOX_PAD_X * 3 - (width >= 60 ? 6 : 0)
 			: width - 2 * CONFIG.BOX_PAD_X - 1;
 		const stock = super.render(contentWidth);
 		if (stock.length < 2) return super.render(width);
@@ -168,8 +169,13 @@ class ChatInput extends CustomEditor {
 		const topScrollText = firstIdx !== -1 ? getScrollText(stock[firstIdx]!) : null;
 		const bottomScrollText = lastIdx !== -1 && lastIdx !== firstIdx ? getScrollText(stock[lastIdx]!) : null;
 
-		const top = buildTop(topScrollText);
-		const bottom = buildBottom(bottomScrollText);
+		const mode = this.isBashMode() ? "SHELL" : isPlanModeActive() ? "PLAN" : isChatModeActive() ? "CHAT" : "INPUT";
+		const title = border("┏━━━━━━━┯");
+		const tail = accent("╱╱╱");
+		const top = topScrollText || width < 20 ? buildTop(topScrollText)
+			: title + border("━".repeat(width - visibleWidth(title + tail))) + tail;
+		const bottom = bottomScrollText || width < 20 ? buildBottom(bottomScrollText)
+			: border("┗" + "─".repeat(7) + "┴" + "─".repeat(width - 10) + "┛");
 
 		// ── companion art ──
 		const companionLines = this.buildCompanionLines(width);
@@ -187,7 +193,9 @@ class ChatInput extends CustomEditor {
 			const vw = visibleWidth(stock[i]!);
 			const pad = vw < contentWidth ? " ".repeat(contentWidth - vw) : "";
 			const prefixStr = isFirstBodyLine ? accent(prefix) : " ";
-			body.push(border("│") + leftPad + prefixStr + leftPad + stock[i]! + pad + rightPad + border("│"));
+			const lead = width < 60 ? accent("┃") : isFirstBodyLine
+				? plate(accent, mode.padEnd(5)) : border("┃      ");
+			body.push(lead + leftPad + prefixStr + leftPad + stock[i]! + pad + rightPad + border("┃"));
 			isFirstBodyLine = false;
 		}
 

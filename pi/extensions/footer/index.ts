@@ -1,3 +1,4 @@
+import { plate } from "../orbit.js";
 import type { ExtensionAPI, ReadonlyFooterDataProvider, Theme, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth, truncateToWidth } from "@earendil-works/pi-tui";
@@ -244,23 +245,25 @@ export default function footer(pi: ExtensionAPI) {
             return [];
           }
 
+          const wide = width >= 68;
+          const inner = Math.max(2, width - (wide ? 9 : 0));
           const row1 = buildFooterContent(
             segmentCtx,
             effectiveConfig.row1LeftSegments,
             effectiveConfig.row1RightSegments,
-            width,
+            inner,
           );
           const row2 = buildFooterContent(
             segmentCtx,
             effectiveConfig.row2LeftSegments,
             effectiveConfig.row2RightSegments,
-            width,
+            inner,
           );
 
           const separator = (text: string) => fg(theme, "separator", text, segmentCtx.colors);
-          const divider = separator("─".repeat(width));
-
-          return ["", row1, divider, row2];
+          if (!wide) return [row1, row2].map(row => truncateToWidth(row, width));
+          const stamp = (name: string) => plate(s => theme.fg("border", s), name) + separator(" │");
+          return [stamp("MODEL") + row1, stamp("USAGE") + row2];
         },
       };
     });

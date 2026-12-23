@@ -26,7 +26,7 @@ export default function spinners(pi: ExtensionAPI) {
     const elapsed = duration(Date.now() - started);
     const tokens = characters ? ` · ↓ ~${Math.ceil(characters / 4).toLocaleString("en-US")} tokens` : "";
     ctx.ui.setWorkingMessage(
-      paint(themeTokens.verb, label) + "\n" +
+      paint(themeTokens.verb, label.toUpperCase()) + "  " +
       paint(themeTokens.separator, themeTokens.separatorIcon + " ") +
       paint(themeTokens.status, elapsed + tokens),
     );
@@ -41,7 +41,7 @@ export default function spinners(pi: ExtensionAPI) {
   pi.on("session_start", (_, ctx) => {
     if (!ctx.hasUI) return;
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
-    ctx.ui.setHiddenThinkingLabel(`⬡ ${key} to show thinking block`);
+    ctx.ui.setHiddenThinkingLabel(`⬡ THINK  /  ${key} to expand`);
     const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
     const frames = makeFrames(ctx.ui.theme, getEffectiveConfig().segmentOptions.contextBar);
     ctx.ui.setWorkingIndicator({ frames, intervalMs: 65 });

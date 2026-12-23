@@ -1,7 +1,8 @@
+import { inset, transcript } from "../orbit.js";
 import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, createGrepTool, createFindTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
-import { Markdown, Text, visibleWidth, stripTerminalSequences } from "@earendil-works/pi-tui";
+import { Markdown, Text } from "@earendil-works/pi-tui";
 import { PATCH_FLAG, setCurrentTheme, currentTheme, applyColor, toolPrefix, errorPrefix } from "./utils.js";
 import { CONFIG } from "./config.js";
 import { createAssistantMessage } from "./components/assistant-message.js";
@@ -29,29 +30,22 @@ import { branchLine, doneLabel, errorLabel, expandHint, formatExpandedLines } fr
 // Pi 1.11 renders user Markdown directly and wraps thinking in a clickable region.
 // Decorate the existing renderer so transforms, streaming caches and mouse events survive.
 const decorated = new WeakSet<Markdown>();
-function addMarker(md: Markdown, user: boolean) {
+function addMarker(md: Markdown, role: "YOU" | "PI" | "THINK") {
   if (decorated.has(md)) return;
   decorated.add(md);
   const render = md.render.bind(md);
   const { userMessage: input, thinkingMessage: thought } = CONFIG;
-  const glyph = user ? input.prefix : thought.prefix;
-  const label = !user && thought.isLabelVisible ? " " + thought.label : "";
-  const pad = 1 + visibleWidth(glyph + label);
+  const glyph = role === "YOU" ? input.prefix : role === "PI" ? CONFIG.assistantMessage.prefix : thought.prefix;
+  let previousWidth = -1;
   let source: readonly string[] | undefined;
   let lines: string[] = [];
   md.render = (width: number) => {
-    if (!currentTheme || width <= pad + 2) return render(width);
-    const raw = render(width - pad);
-    if (raw === source) return lines;
+    if (!currentTheme || !inset(width)) return render(width);
+    const raw = render(width - inset(width));
+    if (raw === source && width === previousWidth) return lines;
     source = raw;
-    const theme = currentTheme;
-    const mark = " " + applyColor(theme, user ? input.color : thought.prefixColor, glyph)
-      + (label ? applyColor(theme, thought.labelColor, label) : "");
-    const first = raw.findIndex(line => stripTerminalSequences(line).trim().length > 0);
-    lines = raw.map((line, i) => {
-      const prefix = i === first ? mark : " ".repeat(pad);
-      return (user && input.isThemeBackgroundVisible ? theme.bg("userMessageBg", prefix) : prefix) + line;
-    });
+    previousWidth = width;
+    lines = transcript(currentTheme, role, glyph, width, raw);
     return lines;
   };
 }
@@ -78,12 +72,12 @@ export default function styledOutputs(pi: ExtensionAPI) {
       if (!container?.children) return;
 
       for (const slot of this.markdownSlots ?? []) {
-        if (slot.kind === "thinking" && slot.markdown instanceof Markdown) addMarker(slot.markdown, false);
+        if (slot.markdown instanceof Markdown) addMarker(slot.markdown, slot.kind === "thinking" ? "THINK" : "PI");
       }
       const mdTheme = this.markdownTheme;
       for (let i = container.children.length - 1; i >= 0; i--) {
         const child = container.children[i];
-        if (child instanceof Markdown) {
+        if (child instanceof Markdown && !decorated.has(child)) {
           const mdChild = child as any;
           const text = mdChild.text;
           if (!text) continue;
@@ -108,7 +102,7 @@ export default function styledOutputs(pi: ExtensionAPI) {
     userProto.render = function patchedUserRender(width: number) {
       const contentBox = this.contentBox;
       if (!contentBox && this.children?.[0] instanceof Markdown) {
-        addMarker(this.children[0], true);
+        addMarker(this.children[0], "YOU");
       }
       if (contentBox?.children && !this._styledReplaced) {
         for (let i = 0; i < contentBox.children.length; i++) {
@@ -139,6 +133,14 @@ export default function styledOutputs(pi: ExtensionAPI) {
   // --- Patch ToolExecutionComponent (conditionally apply bg) ---
   const toolProto = ToolExecutionComponent.prototype as any;
   if (!toolProto[PATCH_FLAG]) {
+    const renderTool = toolProto.render;
+    toolProto.render = function(width: number) {
+      if (!currentTheme || !inset(width) || this.imageComponents?.length) return renderTool.call(this, width);
+      const failed = !this.isPartial && this.result?.isError;
+      const raw = renderTool.call(this, width - inset(width));
+      return transcript(currentTheme, failed ? "ERROR" : "TOOL", failed ? "×" : "├", width, raw);
+    };
+
     const originalUpdateDisplay = toolProto.updateDisplay;
     toolProto.updateDisplay = function patchedUpdateDisplay() {
       const savedResult = this.result;

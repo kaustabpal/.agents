@@ -19,6 +19,9 @@
   },
   "segmentOptions": {
     "contextBar": {
+      "barWidth": 12,
+      "filledChar": "⬢",
+      "unfilledChar": "⬡",
       "bands": [
         { "from": 0, "color": "#20e4ed", "unfilledColor": "#15434b" },
         { "from": 33, "color": "#ffda50", "unfilledColor": "#494022" },

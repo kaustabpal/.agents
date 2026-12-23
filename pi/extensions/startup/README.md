@@ -1,27 +1,6 @@
-# startup
+# Orbital Lattice header
 
-A startup header for the pi coding agent. Displays a three-column welcome box at session start showing the pi logo, loaded configuration counts, and quick keyboard shortcuts.
-
-<img alt="preview" src="https://github.com/user-attachments/assets/18d9730b-7df1-48a5-b91e-404454bcb06f" />
-
-## Features
-
-- **Pi logo**: ASCII art rendered in the accent colour
-- **Loaded counts**: Reports how many extensions, skills, MCP configs, prompt templates, and context files are active
-- **Quick tips**: Inline keyboard shortcut reminders
-- **Version banner**: Agent version shown in the top border
-- **Responsive layout**: Shortcuts hide below 70 columns. The panel hides below 44 columns.
-- **Orbital mark**: Three hexagons in the theme’s accent, warning and error colors
-
-## What it shows
-
-| Column | Content |
-|--------|---------|
-| Left | Pi ASCII art logo |
-| Centre | Counts of extensions, skills, MCP configs, prompt templates, and context files |
-| Right | Keyboard shortcuts |
-
-The `toggle chat mode` and `toggle plan mode` tips only render when the corresponding `chat-mode` / `plan-mode` extension is actually loaded (detected the same way the footer does — via the `__chatMode` / `__planMode` globals those extensions set). If the modes aren't installed, those two tips are omitted so the header never advertises a shortcut that is unbound.
+The Pi version and twelve-cell lattice sit above the loaded counts and active shortcuts. The six counts wrap into three or two columns on small terminals. The lattice hides below 50 columns and the header hides below 24. Chat and plan shortcuts appear only when their extensions are loaded.
 
 ## Loaded counts discovery
 

@@ -4,7 +4,7 @@
 
 Pi plays frames at 65 ms per frame. The label follows stream events. **Working** appears before the first event, **Thinking** during reasoning, **Preparing tool** while the model generates arguments, **Running tools** during execution, and **Writing** during answer text.
 
-The Caliper editor shows elapsed time across turns underneath. The approximate output count covers visible text in the current turn, estimated at four characters per token. The standard embedded editor may display only the first line.
+The editor shows the phase, elapsed time across turns and output estimate on a single line. The approximate output count covers visible text in the current turn, estimated at four characters per token.
 
 ## Configuration
 

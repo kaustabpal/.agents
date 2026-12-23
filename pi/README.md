@@ -22,7 +22,9 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 
 ## Phosphor
 
-Orbital Lattice and the context bar share cyan, yellow and coral with the Phosphor theme.
+The startup strip, animated working indicator and context meter share a twelve-cell lattice.
+A left column identifies the speaker, thinking, tool calls and failures. At fewer than 60 columns it collapses to symbols.
+The editor shares its frame with model and usage readouts. Shell mode changes the input label and color.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Tool outcomes retain a check or cross so color is never the only cue.
 Use `/reload` after an update. For a matching terminal background, the preview uses `#070d11`.
