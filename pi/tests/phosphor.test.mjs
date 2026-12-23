@@ -8,11 +8,11 @@ const footer = json("configs/footer.json");
 const output = json("configs/styled-outputs.json");
 const spinner = json("configs/spinners.json");
 
-test("Phosphor resolves all colors and the context meter uses segmented LED bands", () => {
+test("Phosphor resolves all colors and the context meter uses hexagons with LED colors", () => {
   for (const key of Object.values(colors)) assert.ok(vars[key] || /^#[\da-f]{6}$/i.test(key), key);
   const { bands, barWidth, filledChar, unfilledChar } = footer.segmentOptions.contextBar;
-  assert.equal(filledChar, "▋");
-  assert.equal(unfilledChar, filledChar);
+  assert.equal(filledChar, "⬢");
+  assert.equal(unfilledChar, "⬡");
   const cells = Array.from({ length: barWidth }, (_, i) =>
     bands.findLast(b => b.from <= i * 100 / barWidth).color);
   assert.deepEqual(cells, [...Array(5).fill("#20DDE0"), ...Array(4).fill("#F5DA43"), ...Array(3).fill("#FF5038")]);

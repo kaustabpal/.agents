@@ -20,8 +20,8 @@
   "segmentOptions": {
     "contextBar": {
       "barWidth": 12,
-      "filledChar": "▋",
-      "unfilledChar": "▋",
+      "filledChar": "⬢",
+      "unfilledChar": "⬡",
       "bands": [
         { "from": 0, "color": "#20DDE0", "unfilledColor": "#163D40" },
         { "from": 40, "color": "#F5DA43", "unfilledColor": "#443D1B" },
