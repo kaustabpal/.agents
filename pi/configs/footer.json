@@ -14,11 +14,27 @@
   },
   "segmentOptions": {
     "contextBar": {
-      "gradientStart": "#20e4ed",
-      "gradientMid": "#ffda50",
-      "gradientEnd": "#ff604c",
-      "gradientMidPoint": 0.5,
-      "unfilledBrightness": 0.3
+      "barWidth": 18,
+      "bands": [
+        { "from": 0, "color": "#20e4ed", "unfilledColor": "#0f696d" },
+        { "from": 5, "color": "#3ae3db", "unfilledColor": "#1b6865" },
+        { "from": 11, "color": "#54e2c8", "unfilledColor": "#27685c" },
+        { "from": 16, "color": "#6fe0b6", "unfilledColor": "#336754" },
+        { "from": 22, "color": "#89dfa3", "unfilledColor": "#3f674b" },
+        { "from": 27, "color": "#a3de91", "unfilledColor": "#4b6643" },
+        { "from": 33, "color": "#bddd7e", "unfilledColor": "#57663a" },
+        { "from": 38, "color": "#d8dc6c", "unfilledColor": "#636532" },
+        { "from": 44, "color": "#f2db59", "unfilledColor": "#6f6529" },
+        { "from": 50, "color": "#ffd350", "unfilledColor": "#756125" },
+        { "from": 55, "color": "#ffc44f", "unfilledColor": "#755a24" },
+        { "from": 61, "color": "#ffb64f", "unfilledColor": "#755424" },
+        { "from": 66, "color": "#ffa84e", "unfilledColor": "#754d24" },
+        { "from": 72, "color": "#ff994e", "unfilledColor": "#754624" },
+        { "from": 77, "color": "#ff8b4d", "unfilledColor": "#754023" },
+        { "from": 83, "color": "#ff7d4d", "unfilledColor": "#753a23" },
+        { "from": 88, "color": "#ff6e4c", "unfilledColor": "#753323" },
+        { "from": 94, "color": "#ff604c", "unfilledColor": "#752c23" }
+      ]
     },
     "model": {
       "nameOverrides": {
