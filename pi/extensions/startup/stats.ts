@@ -42,14 +42,6 @@ export interface HostStats {
   workspace: WorkspaceStats;
 }
 
-export interface AgentStats {
-  model: string;
-  provider: string;
-  thinking: string;
-  /** Local boot time, e.g. "23:04". */
-  clock: string;
-}
-
 function run(cmd: string, args: string[], timeoutMs = 350): string | null {
   try {
     return execFileSync(cmd, args, {
@@ -222,19 +214,9 @@ export function collectHostStats(cwd: string): HostStats {
   };
 }
 
-export function collectAgentStats(
-  model: string | undefined,
-  provider: string | undefined,
-  thinking: string | undefined,
-  now = new Date(),
-): AgentStats {
-  const clock = new Intl.DateTimeFormat("en-GB", {
+/** Local boot time in IST, e.g. "23:04". */
+export function bootClock(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata",
   }).format(now);
-  return {
-    model: model?.trim() || "unknown",
-    provider: provider?.trim() || "unknown",
-    thinking: thinking?.trim() || "",
-    clock,
-  };
 }

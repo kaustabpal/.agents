@@ -33,14 +33,10 @@ const hooks = registerHooks({
   },
 });
 const { renderBootPanel } = await import("../extensions/startup/layout.ts");
-const { collectHostStats, collectAgentStats } = await import("../extensions/startup/stats.ts");
+const { bootClock, collectHostStats } = await import("../extensions/startup/stats.ts");
 hooks.deregister();
 
 const theme = { fg: (_, s) => "\x1b[33m" + s + "\x1b[39m" };
-const keys = {
-  "app.model.cycleForward": "ctrl+p", "app.thinking.cycle": "shift+tab",
-  "chat-mode.toggle": "ctrl+shift+c", "plan-mode.toggle": "ctrl+shift+l",
-};
 const host = {
   os: "macOS 27.3", arch: "arm64", cores: 10, load: "1.62 1.41 1.24", uptime: "3d 4h",
   memFree: "6.1 GB", memTotal: "16.0 GB", diskFree: "47 GB", diskTotal: "228 GB",
@@ -51,47 +47,56 @@ const host = {
   },
   workspace: { path: "~/Developer/eko", name: "eko", stack: "node·pnpm", entries: 18 },
 };
-const agent = { model: "deepseek-v4.1-flash", provider: "spark-ds41f", thinking: "low", clock: "23:04" };
 
 function panel(width, extra = {}) {
   return renderBootPanel({
-    theme, host, agent, termWidth: width, keyMap: keys,
-    modes: { chat: false, plan: false }, progress: 1, frame: 0, ...extra,
+    theme, host, clock: "23:04", termWidth: width,
+    progress: 1, frame: 0, ...extra,
   }).map(plain);
 }
 
-test("boot panel shows host, sys, git, work and agent rows", () => {
+test("boot panel shows host, sys and git rows spaced apart", () => {
   const lines = panel(120);
-  assert.equal(lines.length, 7);
+  assert.equal(lines.length, 7, "banner + 3 rows + 2 spacers + bottom");
+  assert.equal(lines[2], "│");
+  assert.equal(lines[4], "│");
   const body = lines.join("\n");
   for (const needle of [
-    " PI  BOOT", "23:04 IST",
-    "HOST  macOS 27.3 arm64 · 10 cores · load 1.62 1.41 1.24 · up 3d 4h",
-    "SYS   mem 6.1 GB free of 16.0 GB · disk 47 GB free of 228 GB",
-    "GIT   main ↑2 ↓1 · 1 staged · 3 modified · 2 untracked · 564945f Pin the shared Eko core revision 75m ago",
-    "WORK  ~/Developer/eko · node·pnpm · 18 entries",
-    "AGENT spark-ds41f/deepseek-v4.1-flash · think low",
-    "ready", "/ commands", "ctrl+p model",
+    "┏━  PI  v1.11.0", "23:04 IST",
+    "HOST macOS 27.3 arm64 · 10 cores · load 1.62 1.41 1.24 · up 3d 4h",
+    "SYS  mem 6.1 GB free of 16.0 GB · disk 47 GB free of 228 GB",
+    "GIT  main ↑2 ↓1 · 1 staged · 3 modified · 2 untracked · 564945f Pin the shared Eko core revision 75m ago",
+    "┗━ ready  ▸ ~/Developer/eko · node·pnpm · 18 entries",
   ]) assert.ok(body.includes(needle), needle);
+  assert.ok(!body.includes("AGENT") && !body.includes("WORK") && !body.includes("CWD  "));
+});
+
+test("stat rows align under the heading", () => {
+  const lines = panel(120);
+  const headingColumn = lines[0].indexOf("PI");
+  for (const line of [lines[1], lines[3], lines[5]]) {
+    assert.equal(line.indexOf("[ok]"), headingColumn, line);
+  }
 });
 
 test("clean and non-repo git states render plainly", () => {
   const clean = panel(120, { host: { ...host, git: { ...host.git, staged: 0, unstaged: 0, untracked: 0 } } }).join("\n");
-  assert.ok(clean.includes("GIT   main ↑2 ↓1 · clean · 564945f"), clean);
+  assert.ok(clean.includes("GIT  main ↑2 ↓1 · clean · 564945f"), clean);
   const none = panel(120, { host: { ...host, git: { ...host.git, repo: false } } }).join("\n");
-  assert.ok(none.includes("GIT   not a git repository"), none);
+  assert.ok(none.includes("GIT  not a git repository"), none);
 });
 
 test("type-on progress reveals rows progressively and ends at ready", () => {
   const start = panel(100, { progress: 0.15, frame: 3 });
-  assert.ok(start.some(l => l.includes("booting")));
+  assert.ok(start.some(l => l.includes("loading")));
   assert.ok(start.some(l => l.includes("█")), "active row carries cursor");
-  assert.ok(!start.some(l => l.includes("AGENT")), "later rows not shown yet");
+  assert.ok(!start.some(l => l.includes("GIT")), "later rows not shown yet");
   assert.equal(start.length, 3, "banner + one active row + bottom");
 
   const end = panel(100, { progress: 1, frame: 99 });
   assert.ok(end.some(l => l.includes("ready")));
-  assert.ok(!end.some(l => l.includes("booting")));
+  assert.ok(!end.some(l => l.includes("loading")));
+  assert.ok(end[end.length - 1].includes("~/Developer/eko"));
 });
 
 test("boot panel hides below 24 columns and fits every width", () => {
@@ -105,10 +110,8 @@ test("boot panel hides below 24 columns and fits every width", () => {
   }
 });
 
-test("agent stats format the clock in IST", () => {
-  const stats = collectAgentStats("m", "p", "high", new Date("2026-12-23T17:34:00Z"));
-  assert.equal(stats.clock, "23:04");
-  assert.equal(stats.provider, "p");
+test("boot clock is formatted in IST", () => {
+  assert.equal(bootClock(new Date("2026-12-23T17:34:00Z")), "23:04");
 });
 
 test("host stats detect a dirty git repo and stack", () => {

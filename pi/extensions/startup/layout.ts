@@ -2,30 +2,15 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { VERSION } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-import { bold, fitToWidth } from "./helpers.js";
-import type { AgentStats, HostStats } from "./stats.js";
+import { fitToWidth } from "./helpers.js";
+import type { HostStats } from "./stats.js";
 import { plate } from "../orbit.js";
-
-export interface KeyMap {
-  "app.model.cycleForward": string;
-  "app.thinking.cycle": string;
-  "chat-mode.toggle": string;
-  "plan-mode.toggle": string;
-}
-
-/** Which mode extensions are actually loaded (so tips only show for real ones). */
-export interface ModeAvailability {
-  chat: boolean;
-  plan: boolean;
-}
 
 export interface BootPanelInput {
   theme: Theme;
   host: HostStats;
-  agent: AgentStats;
+  clock: string;
   termWidth: number;
-  keyMap: KeyMap;
-  modes: ModeAvailability;
   /** 0..1 type-on progress; 1 renders the finished panel. */
   progress: number;
   /** Spinner frame counter, advanced while booting. */
@@ -40,7 +25,7 @@ interface Row {
   plain: string;
 }
 
-const TAG_WIDTH = 5;
+const TAG_WIDTH = 4;
 const SUBJECT_WIDTH = 42;
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
@@ -93,7 +78,7 @@ function clip(text: string, max: number): string {
   return truncateToWidth(text, max - 1, "") + "…";
 }
 
-function buildRows(theme: Theme, host: HostStats, agent: AgentStats): Row[] {
+function buildRows(theme: Theme, host: HostStats): Row[] {
   const text = (s: string) => theme.fg("text", s);
   const dim = (s: string) => theme.fg("dim", s);
   const hot = (s: string) => theme.fg("accent", s);
@@ -143,22 +128,10 @@ function buildRows(theme: Theme, host: HostStats, agent: AgentStats): Row[] {
     }
   }
 
-  const work = host.workspace;
-  const workRuns: Run[] = [[work.path, text]];
-  if (work.stack) workRuns.push(sep(), [work.stack, text]);
-  workRuns.push(sep(), [`${work.entries} entries`, text]);
-
-  const agentRuns: Run[] = [
-    [agent.provider + "/", dim], [agent.model, hot],
-  ];
-  if (agent.thinking) agentRuns.push(sep(), ["think ", dim], [agent.thinking, text]);
-
   return [
     makeRow("HOST", hostRuns),
     makeRow("SYS", sysRuns),
     makeRow("GIT", gitRuns),
-    makeRow("WORK", workRuns),
-    makeRow("AGENT", agentRuns),
   ];
 }
 
@@ -170,7 +143,7 @@ function renderRow(
   frame: number,
   width: number,
 ): string {
-  const rail = theme.fg("border", "│ ");
+  const rail = theme.fg("border", "│   ");
   const glyph = active
     ? theme.fg("accent", SPIN[frame % SPIN.length]) + "   "
     : theme.fg("success", "[ok]");
@@ -181,12 +154,12 @@ function renderRow(
   return visibleWidth(line) > width ? truncateToWidth(line, width, "…") : line;
 }
 
-function banner(theme: Theme, agent: AgentStats, width: number): string {
+function banner(theme: Theme, clock: string, width: number): string {
   const rail = (s: string) => theme.fg("border", s);
   const hot = (s: string) => theme.fg("accent", s);
   const dim = (s: string) => theme.fg("dim", s);
-  const left = rail("┏━ ") + plate(hot, "PI") + bold(hot(" BOOT")) + dim(`  v${VERSION}`) + rail(" ");
-  const right = rail(" ") + dim(`${agent.clock} IST`) + rail(" ━┓");
+  const left = rail("┏━ ") + plate(hot, "PI") + dim(` v${VERSION}`) + rail(" ");
+  const right = rail(" ") + dim(`${clock} IST`) + rail(" ━┓");
   if (width < 46) return truncateToWidth(rail("┏" + "━".repeat(Math.max(0, width - 2)) + "┓"), width, "");
   const fill = width - visibleWidth(left) - visibleWidth(right);
   if (fill < 1) return truncateToWidth(left, width, "…");
@@ -195,7 +168,7 @@ function banner(theme: Theme, agent: AgentStats, width: number): string {
 
 function bottomLine(
   theme: Theme,
-  tips: string,
+  workspace: HostStats["workspace"],
   ready: boolean,
   frame: number,
   width: number,
@@ -203,9 +176,16 @@ function bottomLine(
   const rail = (s: string) => theme.fg("border", s);
   const hot = (s: string) => theme.fg("accent", s);
   const dim = (s: string) => theme.fg("dim", s);
-  const state = ready ? hot("ready") : hot(SPIN[frame % SPIN.length]) + dim(" booting");
+  const text = (s: string) => theme.fg("text", s);
+  const state = ready ? hot("ready") : hot(SPIN[frame % SPIN.length]) + dim(" loading");
   const head = rail("┗━ ") + state + rail(" ");
-  const tail = ready ? dim(" ▸ ") + tips + rail(" ") : "";
+  let tail = "";
+  if (ready) {
+    const parts: string[] = [text(workspace.path)];
+    if (workspace.stack) parts.push(text(workspace.stack));
+    parts.push(text(`${workspace.entries} entries`));
+    tail = dim(" ▸ ") + parts.join(dim(" · ")) + rail(" ");
+  }
   const end = rail("━┛");
   const fill = width - visibleWidth(head) - visibleWidth(tail) - visibleWidth(end);
   if (fill >= 0) return head + tail + rail("━".repeat(fill)) + end;
@@ -213,30 +193,21 @@ function bottomLine(
   return truncateToWidth(head + tail + end, width, "…");
 }
 
-function tipsFor(keyMap: KeyMap, modes: ModeAvailability): string {
-  const items: Array<[string, string]> = [
-    ["/", "commands"],
-    ["!", "shell"],
-    [keyMap["app.model.cycleForward"], "model"],
-    [keyMap["app.thinking.cycle"], "thinking"],
-  ];
-  if (modes.chat) items.push([keyMap["chat-mode.toggle"], "chat"]);
-  if (modes.plan) items.push([keyMap["plan-mode.toggle"], "plan"]);
-  return items.map(([key, label]) => `${bold(key)} ${label}`).join("  ·  ");
-}
-
 export function renderBootPanel(input: BootPanelInput): string[] {
-  const { theme, host, agent, termWidth, keyMap, modes, progress, frame } = input;
+  const { theme, host, clock, termWidth, progress, frame } = input;
   if (termWidth < 24) return [];
   const width = termWidth;
-  const rows = buildRows(theme, host, agent);
+  const rows = buildRows(theme, host);
   const total = rows.reduce((sum, row) => sum + visibleWidth(row.plain), 0);
   const done = progress >= 1;
   let budget = done ? total : Math.max(0, Math.floor(progress * total));
 
-  const lines: string[] = [banner(theme, agent, width)];
+  const lines: string[] = [banner(theme, clock, width)];
+  const spacer = theme.fg("border", "│");
   let allShown = true;
-  for (const row of rows) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (i > 0) lines.push(spacer);
     const len = visibleWidth(row.plain);
     if (budget >= len) {
       lines.push(renderRow(theme, row, row.runs, false, frame, width));
@@ -248,6 +219,6 @@ export function renderBootPanel(input: BootPanelInput): string[] {
     allShown = false;
     break;
   }
-  lines.push(bottomLine(theme, tipsFor(keyMap, modes), done && allShown, frame, width));
+  lines.push(bottomLine(theme, host.workspace, done && allShown, frame, width));
   return lines;
 }
