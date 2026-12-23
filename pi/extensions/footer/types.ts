@@ -76,6 +76,7 @@ export interface StatusLineSegmentOptions {
     unfilledChar?: string;
     unfilledColor?: ColorValue;
     bands?: { from: number; color: ColorValue; unfilledColor?: ColorValue }[];
+    unfilledBrightness?: number;
     gradientStart?: ColorValue;
     gradientMid?: ColorValue;
     gradientEnd?: ColorValue;

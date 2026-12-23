@@ -92,6 +92,7 @@ The `context_pct` segment's bar is fully configurable via `segmentOptions.contex
 | `unfilledChar` | string | `"▋"` | Character used for the unfilled portion |
 | `unfilledColor` | color | `"#4e4c49"` | Color of the unfilled portion — hex or pi theme token |
 | `bands` | array | unset | Optional ascending list of `{ from, color, unfilledColor? }` objects. Each block uses the last band starting at or before its left edge in percent. Unmatched blocks keep the gradient. |
+| `unfilledBrightness` | number | unset | Set from 0 to 1 to dim the same gradient across empty blocks instead of using a flat unfilled color. |
 | `gradientStart` | color | `"#f29373"` | Gradient color at the left/empty end — hex or pi theme token |
 | `gradientMid` | color | `"#d67858"` | Gradient midpoint color — hex or pi theme token |
 | `gradientEnd` | color | `"#ae4f2f"` | Gradient color at the right/full end — hex or pi theme token |

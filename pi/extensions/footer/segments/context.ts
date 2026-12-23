@@ -26,6 +26,7 @@ function positionColor(
   mid: { r: number; g: number; b: number },
   end: { r: number; g: number; b: number },
   midFrac: number,
+  brightness = 1,
 ): string {
   const t = pos / Math.max(barWidth - 1, 1);
   let r: number, g: number, b: number;
@@ -40,7 +41,8 @@ function positionColor(
     g = lerp(mid.g, end.g, f);
     b = lerp(mid.b, end.b, f);
   }
-  return `\x1b[38;2;${r};${g};${b}m`;
+  const scale = (channel: number) => Math.round(channel * brightness);
+  return `\x1b[38;2;${scale(r)};${scale(g)};${scale(b)}m`;
 }
 
 export const contextPctSegment = {
@@ -67,8 +69,10 @@ export const contextPctSegment = {
         bar += i < filled
           ? applyColor(ctx.theme, band.color, filledChar)
           : applyColor(ctx.theme, band.unfilledColor ?? unfilledColor, unfilledChar);
-      } else if (i < filled) {
-        bar += positionColor(i, barWidth, start, mid, end, midFrac) + filledChar;
+      } else if (i < filled || barOpts.unfilledBrightness !== undefined) {
+        const brightness = i < filled ? 1 : Math.max(0, Math.min(1, barOpts.unfilledBrightness ?? 0));
+        bar += positionColor(i, barWidth, start, mid, end, midFrac, brightness)
+          + (i < filled ? filledChar : unfilledChar);
       } else {
         bar += applyColor(ctx.theme, unfilledColor, unfilledChar);
       }
