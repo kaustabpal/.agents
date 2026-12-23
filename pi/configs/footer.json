@@ -4,7 +4,7 @@
   "row2RightSegments": ["token_speed"],
   "icons": { "folder": "", "separator": "│", "branch": "⑂", "git": "⑂" },
   "colors": {
-    "model": "accent",
+    "model": "text",
     "path": "muted",
     "gitClean": "dim",
     "gitDirty": "warning",
@@ -23,9 +23,9 @@
       "filledChar": "⬢",
       "unfilledChar": "⬡",
       "bands": [
-        { "from": 0, "color": "#86f592", "unfilledColor": "#214827" },
-        { "from": 33, "color": "#f6c76a", "unfilledColor": "#4d3e20" },
-        { "from": 66, "color": "#ff795e", "unfilledColor": "#512d22" }
+        { "from": 0, "color": "#a6d8b7", "unfilledColor": "#394640" },
+        { "from": 33, "color": "#eac48a", "unfilledColor": "#494236" },
+        { "from": 66, "color": "#ef8979", "unfilledColor": "#4a3534" }
       ]
     },
     "model": {
