@@ -50,62 +50,56 @@ const host = {
 
 function panel(width, extra = {}) {
   return renderBootPanel({
-    theme, host, clock: "23:04", termWidth: width,
-    progress: 1, frame: 0, ...extra,
+    theme, host, clock: "23:04", termWidth: width, ...extra,
   }).map(plain);
 }
 
-test("boot panel shows host, sys and git rows spaced apart", () => {
+test("panel shows HOST, SYS and GIT as sub-headings with their details beneath", () => {
   const lines = panel(120);
-  assert.equal(lines.length, 7, "banner + 3 rows + 2 spacers + bottom");
-  assert.equal(lines[2], "│");
-  assert.equal(lines[4], "│");
-  const body = lines.join("\n");
-  for (const needle of [
-    "┏━  PI  v1.11.0", "23:04 IST",
-    "HOST macOS 27.3 arm64 · 10 cores · load 1.62 1.41 1.24 · up 3d 4h",
-    "SYS  mem 6.1 GB free of 16.0 GB · disk 47 GB free of 228 GB",
-    "GIT  main ↑2 ↓1 · 1 staged · 3 modified · 2 untracked · 564945f Pin the shared Eko core revision 75m ago",
-    "┗━ ready  ▸ ~/Developer/eko · node·pnpm · 18 entries",
-  ]) assert.ok(body.includes(needle), needle);
-  assert.ok(!body.includes("AGENT") && !body.includes("WORK") && !body.includes("CWD  "));
+  assert.equal(lines.length, 16, "banner + 3 sections + 4 spacers + bottom");
+  for (const i of [1, 5, 9, 14]) assert.equal(lines[i], "│", "spacer at line " + i);
+  assert.ok(lines[0].includes("┏━  PI  v1.11.0"), lines[0]);
+  assert.ok(lines[0].includes("23:04 IST"), lines[0]);
+  assert.equal(lines[2], "│   HOST");
+  assert.equal(lines[3], "│       macOS 27.3 arm64");
+  assert.equal(lines[4], "│       10 cores · load 1.62 1.41 1.24 · up 3d 4h");
+  assert.equal(lines[6], "│   SYS");
+  assert.equal(lines[7], "│       mem 6.1 GB free of 16.0 GB");
+  assert.equal(lines[8], "│       disk 47 GB free of 228 GB");
+  assert.equal(lines[10], "│   GIT");
+  assert.equal(lines[11], "│       main ↑2 ↓1");
+  assert.equal(lines[12], "│       1 staged · 3 modified · 2 untracked");
+  assert.equal(lines[13], "│       564945f Pin the shared Eko core revision 75m ago");
+  assert.ok(lines[15].startsWith("┗━ ready  ▸ ~/Developer/eko · node·pnpm · 18 entries "), lines[15]);
+  assert.ok(lines[15].endsWith("━┛"), lines[15]);
+  assert.ok(!lines.join("\n").includes("AGENT"));
 });
 
-test("stat rows align under the heading", () => {
+test("section headings align under PI and details indent beneath them", () => {
   const lines = panel(120);
   const headingColumn = lines[0].indexOf("PI");
-  for (const line of [lines[1], lines[3], lines[5]]) {
-    assert.equal(line.indexOf("[ok]"), headingColumn, line);
+  for (const line of [lines[2], lines[6], lines[10]]) {
+    assert.equal(line.indexOf(line.slice(4)), headingColumn, line);
+  }
+  for (const line of [lines[3], lines[4], lines[7], lines[8], lines[11], lines[12], lines[13]]) {
+    assert.equal(line.indexOf(line.slice(8)), 8, line);
   }
 });
 
 test("clean and non-repo git states render plainly", () => {
-  const clean = panel(120, { host: { ...host, git: { ...host.git, staged: 0, unstaged: 0, untracked: 0 } } }).join("\n");
-  assert.ok(clean.includes("GIT  main ↑2 ↓1 · clean · 564945f"), clean);
-  const none = panel(120, { host: { ...host, git: { ...host.git, repo: false } } }).join("\n");
-  assert.ok(none.includes("GIT  not a git repository"), none);
-});
-
-test("type-on progress reveals rows progressively and ends at ready", () => {
-  const start = panel(100, { progress: 0.15, frame: 3 });
-  assert.ok(start.some(l => l.includes("loading")));
-  assert.ok(start.some(l => l.includes("█")), "active row carries cursor");
-  assert.ok(!start.some(l => l.includes("GIT")), "later rows not shown yet");
-  assert.equal(start.length, 3, "banner + one active row + bottom");
-
-  const end = panel(100, { progress: 1, frame: 99 });
-  assert.ok(end.some(l => l.includes("ready")));
-  assert.ok(!end.some(l => l.includes("loading")));
-  assert.ok(end[end.length - 1].includes("~/Developer/eko"));
+  const clean = panel(120, { host: { ...host, git: { ...host.git, staged: 0, unstaged: 0, untracked: 0 } } });
+  assert.equal(clean[12], "│       clean");
+  assert.ok(clean[13].includes("564945f"));
+  const none = panel(120, { host: { ...host, git: { ...host.git, repo: false } } });
+  assert.equal(none[11], "│       not a git repository");
+  assert.equal(none.length, 14, "banner + 3 sections(single-line GIT) + spacers + bottom");
 });
 
 test("boot panel hides below 24 columns and fits every width", () => {
   assert.deepEqual(panel(23), []);
   for (let w = 24; w <= 150; w++) {
-    for (const progress of [0.5, 1]) {
-      for (const line of panel(w, { progress })) {
-        assert.ok(plain(line).length <= w, `width ${w} progress ${progress}: ${plain(line)}`);
-      }
+    for (const line of panel(w)) {
+      assert.ok(plain(line).length <= w, `width ${w}: ${plain(line)}`);
     }
   }
 });
