@@ -1,6 +1,6 @@
 # Orbital Lattice header
 
-The Pi version and twelve-cell lattice sit above the loaded counts and active shortcuts. The six counts wrap into three or two columns on small terminals. The lattice hides below 50 columns and the header hides below 24. Chat and plan shortcuts appear only when their extensions are loaded.
+The Pi version and twelve-cell lattice sit above the loaded counts and active shortcuts. Counts and shortcuts share column starts. The six counts wrap into three, two or one column as space narrows. The lattice hides below 50 columns and the header hides below 24. Chat and plan shortcuts appear only when their extensions are loaded.
 
 ## Loaded counts discovery
 

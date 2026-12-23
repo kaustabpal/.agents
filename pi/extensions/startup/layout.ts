@@ -44,18 +44,47 @@ export function renderBox(
     [keyMap["app.thinking.cycle"], "thinking"]];
   if (modes.chat) tips.push([keyMap["chat-mode.toggle"], "chat"]);
   if (modes.plan) tips.push([keyMap["plan-mode.toggle"], "plan"]);
-  const n = w >= 84 ? 6 : w >= 42 ? 3 : 2;
-  const col = Math.floor(w / n);
+  const metrics = data.map(([count, label]) => hot(String(count).padStart(2, "0")) + dim(" " + label));
+  const shortcuts = tips.map(([shortcut, action]) =>
+    key(shortcut + " ".repeat(Math.max(0, 2 - visibleWidth(shortcut)))) + dim(" " + action));
+
+  // Keep a cell inside each corner. Both rows use the same tab stops, even
+  // when the terminal width is not divisible by the number of columns.
+  const inner = w - 2;
+  const stops: number[] = [];
+  for (const count of [6, 3, 2, 1]) {
+    const widths = Array.from({ length: count }, (_, col) =>
+      Math.max(...metrics.filter((_, i) => i % count === col).map(text => visibleWidth(text)))
+      + (col === count - 1 ? 0 : 2));
+    const minWidth = widths.reduce((sum, width) => sum + width, 0);
+    if (minWidth > inner) continue;
+    // Give spare cells to the narrowest column first.
+    for (let i = minWidth; i < inner; i++) widths[widths.indexOf(Math.min(...widths))]++;
+    let offset = 0;
+    for (const width of widths) {
+      stops.push(offset);
+      offset += width;
+    }
+    break;
+  }
   const lines = [head, rail("┏" + "━".repeat(w - 4)) + hot("╱") + key("╱") + theme.fg("error", "╱")];
-  for (let i = 0; i < data.length; i += n) {
-    lines.push(data.slice(i, i + n).map(([count, label]) =>
-      fitToWidth(hot(String(count).padStart(2, "0")) + dim(" " + label), col)).join(""));
+
+  // Longer bindings can span adjacent columns without shifting later items.
+  for (const items of [metrics, shortcuts]) {
+    let row = "";
+    let column = 0;
+    for (const item of items) {
+      const length = visibleWidth(item);
+      if (column >= stops.length || stops[column] + length > inner) {
+        lines.push(" " + row);
+        row = "";
+        column = 0;
+      }
+      const end = stops[column] + length;
+      row = fitToWidth(row, stops[column]) + (length > inner ? fitToWidth(item, inner) : item);
+      do { column++; } while (column < stops.length && stops[column] < end + 2);
+    }
+    lines.push(" " + row);
   }
-  let row = "";
-  for (const [shortcut, action] of tips) {
-    const item = key(shortcut) + " " + dim(action);
-    if (row && visibleWidth(row + item) + 3 > w) { lines.push(row); row = ""; }
-    row += (row ? "   " : "") + fitToWidth(item, Math.min(w, visibleWidth(item)));
-  }
-  return [...lines, row, rail("┗" + "─".repeat(w - 2) + "┛")];
+  return [...lines, rail("┗" + "─".repeat(w - 2) + "┛")];
 }
