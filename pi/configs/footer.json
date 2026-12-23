@@ -16,8 +16,8 @@
     "contextBar": {
       "bands": [
         { "from": 0, "color": "#20e4ed", "unfilledColor": "#15434b" },
-        { "from": 60, "color": "#ffda50", "unfilledColor": "#494022" },
-        { "from": 80, "color": "#ff604c", "unfilledColor": "#502726" }
+        { "from": 33, "color": "#ffda50", "unfilledColor": "#494022" },
+        { "from": 66, "color": "#ff604c", "unfilledColor": "#502726" }
       ]
     },
     "model": {
