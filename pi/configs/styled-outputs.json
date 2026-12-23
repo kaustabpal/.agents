@@ -1,0 +1,13 @@
+{
+  "assistantMessage": { "prefix": "⬢", "color": "accent" },
+  "thinkingMessage": { "prefix": "⬡", "prefixColor": "muted", "messageColor": "thinkingText" },
+  "tools": {
+    "toolSpinnerPrefix": { "prefixChars": ["·", "·", "⬡", "⬡", "⬢", "⬢"], "color": "accent" },
+    "toolBranch": { "color": "border" },
+    "general": {
+      "summaryColor": "muted",
+      "outputColor": "toolOutput",
+      "moreBgColor": "borderMuted"
+    }
+  }
+}

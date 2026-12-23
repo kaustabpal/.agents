@@ -41,7 +41,7 @@ export default function spinners(pi: ExtensionAPI) {
   pi.on("session_start", (_, ctx) => {
     if (!ctx.hasUI) return;
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
-    ctx.ui.setHiddenThinkingLabel(`→ ${key} to show thinking block`);
+    ctx.ui.setHiddenThinkingLabel(`⬡ ${key} to show thinking block`);
     const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
     const frames = makeFrames(ctx.ui.theme, getEffectiveConfig().segmentOptions.contextBar);
     ctx.ui.setWorkingIndicator({ frames, intervalMs: 65 });

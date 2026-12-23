@@ -2,7 +2,7 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { VERSION } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
 
-import { bold, centerText, fitToWidth, hasNerdFonts } from "./helpers.js";
+import { bold, centerText, fitToWidth } from "./helpers.js";
 import type { LoadedCounts } from "./discovery.js";
 
 const PI_ART = [
@@ -34,22 +34,22 @@ export interface ModeAvailability {
 }
 
 function buildTipsColumn(theme: Theme, keyMap: KeyMap, modes: ModeAvailability): string[] {
-  const dim = (s: string) => theme.fg("dim", s);
+  const key = (s: string) => theme.fg("warning", s);
   const modelKey = keyMap["app.model.cycleForward"];
   const thinkingKey = keyMap["app.thinking.cycle"];
   const tips = [
     "",
-    ` ${dim("/")} for commands`,
-    ` ${dim("!")} to run bash`,
+    ` ${key("/")} for commands`,
+    ` ${key("!")} to run bash`,
   ];
   // Only advertise toggles for modes that are actually installed — the mode
   // extensions set __chatMode / __planMode at load, so their absence means the
   // shortcut is unbound and the tip would be stale.
-  if (modes.chat) tips.push(` ${dim(keyMap["chat-mode.toggle"])} toggle chat mode`);
-  if (modes.plan) tips.push(` ${dim(keyMap["plan-mode.toggle"])} toggle plan mode`);
+  if (modes.chat) tips.push(` ${key(keyMap["chat-mode.toggle"])} toggle chat mode`);
+  if (modes.plan) tips.push(` ${key(keyMap["plan-mode.toggle"])} toggle plan mode`);
   tips.push(
-    ` ${dim(modelKey)} cycle model`,
-    ` ${dim(thinkingKey)} cycle thinking`,
+    ` ${key(modelKey)} cycle model`,
+    ` ${key(thinkingKey)} cycle thinking`,
   );
   return tips;
 }
@@ -57,7 +57,7 @@ function buildTipsColumn(theme: Theme, keyMap: KeyMap, modes: ModeAvailability):
 function buildRightColumn(theme: Theme, counts: LoadedCounts): string[] {
   const dim = (s: string) => theme.fg("dim", s);
   const { models, contextFiles, extensions, skills, promptTemplates, mcpServers } = counts;
-  const itemPrefix = dim("• ");
+  const itemPrefix = dim("· ");
   const countLines: string[] = [
     ` ${itemPrefix}${theme.fg(models > 0 ? "success" : "dim", `${models}`)} model${models !== 1 ? "s" : ""}`,
     ` ${itemPrefix}${theme.fg(extensions > 0 ? "success" : "dim", `${extensions}`)} extension${extensions !== 1 ? "s" : ""}`,
@@ -82,11 +82,10 @@ export function renderBox(
 
   const boxWidth = Math.min(termWidth, Math.max(76, Math.min(termWidth - 2, 82)));
   const leftCol = 20;
-  const configCol = 28;
-  const tipsCol = Math.max(1, boxWidth - leftCol - configCol - 2);
+  const tipsCol = boxWidth >= 70 ? boxWidth - leftCol - 30 : 0;
+  const configCol = boxWidth - leftCol - tipsCol - 2;
   const hChar = "─";
-  const nerd = hasNerdFonts();
-  const separator = (s: string) => { try { return theme.fg("separator" as any, s); } catch { return theme.fg("dim", s); } };
+  const separator = (s: string) => theme.fg("border", s);
   const dim = (s: string) => theme.fg("dim", s);
 
   const leftLines = buildLeftColumn(theme, leftCol);
@@ -96,26 +95,19 @@ export function renderBox(
   const lines: string[] = [];
   lines.push("");
 
-  const icon = nerd ? "\uE22C" : "";
-  const titleContent = icon !== "" ? `  pi.dev agent v${VERSION}` : ` pi.dev agent v${VERSION} `;
-  const titleVisLen = 2 + visibleWidth(icon) + visibleWidth(titleContent);
-  const afterTitle = (boxWidth - 2) - titleVisLen;
-  lines.push(
-    separator("╭") +
-    separator(hChar.repeat(2)) + theme.fg("accent", icon) + dim(titleContent) +
-    separator(hChar.repeat(Math.max(1, afterTitle))) +
-    separator("╮")
-  );
+  const mark = theme.fg("accent", "⬢") + theme.fg("warning", "⬢") + theme.fg("error", "⬢");
+  const title = separator("┌── ") + mark + dim(` pi.dev agent v${VERSION} `);
+  lines.push(title + separator(hChar.repeat(boxWidth - visibleWidth(title) - 1) + "┐"));
 
   const maxRows = Math.max(leftLines.length, configLines.length, tipsLines.length);
   for (let i = 0; i < maxRows; i++) {
     const left   = fitToWidth(leftLines[i]   ?? "", leftCol);
     const config = fitToWidth(configLines[i] ?? "", configCol);
-    const tips   = fitToWidth(tipsLines[i]   ?? "", tipsCol);
+    const tips   = tipsCol ? fitToWidth(tipsLines[i] ?? "", tipsCol) : "";
     lines.push(separator("│") + left + config + tips + separator("│"));
   }
 
-  lines.push(separator("╰") + separator(hChar.repeat(boxWidth - 2)) + separator("╯"));
+  lines.push(separator("└") + separator(hChar.repeat(boxWidth - 2)) + separator("┘"));
   lines.push("");
 
   return lines;

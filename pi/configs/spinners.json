@@ -1,7 +1,7 @@
 {
   "themeTokens": {
     "verb": "accent",
-    "separator": "separator",
+    "separator": "border",
     "status": "muted",
     "separatorIcon": "└─"
   }

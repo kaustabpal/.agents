@@ -110,7 +110,7 @@ export function doneLabel(theme: Theme, count?: { label: string; value: number }
 
 // --- Expanded output trimming ---
 
-export function formatExpandedLines(lines: string[], strategy: TrimStrategy, theme: Theme): string {
+export function formatExpandedLines(lines: readonly string[], strategy: TrimStrategy, theme: Theme): string {
   const max = CONFIG.tools.general.maxExpandedLines;
 
   if (max < 1 || lines.length <= max) {

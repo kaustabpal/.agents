@@ -10,8 +10,8 @@ A startup header for the pi coding agent. Displays a three-column welcome box at
 - **Loaded counts**: Reports how many extensions, skills, MCP configs, prompt templates, and context files are active
 - **Quick tips**: Inline keyboard shortcut reminders
 - **Version banner**: Agent version shown in the top border
-- **Responsive layout**: Box adapts to terminal width; hidden below 44 columns
-- **Nerd Font icons**: Uses Nerd Font glyphs where available, falls back to plain Unicode symbols automatically
+- **Responsive layout**: Shortcuts hide below 70 columns. The panel hides below 44 columns.
+- **Orbital mark**: Three hexagons in the theme’s accent, warning and error colors
 
 ## What it shows
 
@@ -35,26 +35,3 @@ The extension counts what is active via pi's command registry and standard pi pa
 | Skills | pi command registry — `pi.getCommands()` with `source: "skill"` (local + package-installed) |
 | Prompt templates | pi command registry — `pi.getCommands()` with `source: "prompt"` (local + package-installed) |
 | MCP servers | `~/.pi/agent/configs/mcp.json` |
-
-## Icons
-
-Nerd Font icons are auto-detected from your terminal. Ghostty, WezTerm, Kitty, iTerm2, and Alacritty are recognised automatically — everything else falls back to plain Unicode symbols. If detection gets it wrong (e.g. when running inside tmux), override it:
-
-```bash
-export FOOTER_NERD_FONTS=1  # force Nerd Fonts on
-export FOOTER_NERD_FONTS=0  # force plain icons
-```
-
-### Installing a Nerd Font (macOS)
-
-```bash
-brew install --cask font-jetbrains-mono-nerd-font
-```
-
-Other fonts available via `brew search nerd-font`.
-
-### Configuring iTerm2
-
-1. Open **Settings → Profiles → Text**
-2. Set **Font** to `JetBrainsMonoNL Nerd Font Propo`, size `10` (recommended)
-3. Enable **Use a different font for non-ASCII text** and set the same font there — required for icons to render correctly

@@ -11,7 +11,7 @@ to be installed.
   `artifacts`, `copy-block`, `chat-input`, `spinners`, `startup`, `llm-council`, `env-loader`,
   `auto-session-name`, `time-inject`, `image-gen`, `x-grok`.
 - **Prompts**: `handoff.md`, `pickup.md`.
-- **Configs**: `footer.json`, `spinners.json`, `image-gen.json` (symlinked into
+- **Configs**: `footer.json`, `spinners.json`, `styled-outputs.json`, `image-gen.json` (symlinked into
   `~/.pi/agent/configs/`).
 - **`setup.sh`**: bootstrap for a fresh machine.
 
@@ -19,6 +19,13 @@ Each Caliper extension reads its user config from `~/.pi/agent/configs/<name>.js
 its runtime dependencies from this package's `node_modules`, so it does not
 depend on pikit at runtime. The `footer` extension gracefully no-ops the
 segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
+
+## Phosphor
+
+Orbital Lattice and the context bar share cyan, yellow and coral with the Phosphor theme.
+Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
+Tool outcomes retain a check or cross so color is never the only cue.
+Use `/reload` after an update. For a matching terminal background, the preview uses `#070d11`.
 
 ## Dependencies
 

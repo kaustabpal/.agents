@@ -1,7 +1,7 @@
 import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, createGrepTool, createFindTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
-import { Markdown, Text } from "@earendil-works/pi-tui";
+import { Markdown, Text, visibleWidth, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { PATCH_FLAG, setCurrentTheme, currentTheme, applyColor, toolPrefix, errorPrefix } from "./utils.js";
 import { CONFIG } from "./config.js";
 import { createAssistantMessage } from "./components/assistant-message.js";
@@ -26,6 +26,36 @@ import { createSkillInvocationMessage } from "./components/skill-message.js";
 import { createCustomMessage } from "./components/custom-message.js";
 import { branchLine, doneLabel, errorLabel, expandHint, formatExpandedLines } from "./components/tool-shared.js";
 
+// Pi 1.11 renders user Markdown directly and wraps thinking in a clickable region.
+// Decorate the existing renderer so transforms, streaming caches and mouse events survive.
+const decorated = new WeakSet<Markdown>();
+function addMarker(md: Markdown, user: boolean) {
+  if (decorated.has(md)) return;
+  decorated.add(md);
+  const render = md.render.bind(md);
+  const { userMessage: input, thinkingMessage: thought } = CONFIG;
+  const glyph = user ? input.prefix : thought.prefix;
+  const label = !user && thought.isLabelVisible ? " " + thought.label : "";
+  const pad = 1 + visibleWidth(glyph + label);
+  let source: readonly string[] | undefined;
+  let lines: string[] = [];
+  md.render = (width: number) => {
+    if (!currentTheme || width <= pad + 2) return render(width);
+    const raw = render(width - pad);
+    if (raw === source) return lines;
+    source = raw;
+    const theme = currentTheme;
+    const mark = " " + applyColor(theme, user ? input.color : thought.prefixColor, glyph)
+      + (label ? applyColor(theme, thought.labelColor, label) : "");
+    const first = raw.findIndex(line => stripTerminalSequences(line).trim().length > 0);
+    lines = raw.map((line, i) => {
+      const prefix = i === first ? mark : " ".repeat(pad);
+      return (user && input.isThemeBackgroundVisible ? theme.bg("userMessageBg", prefix) : prefix) + line;
+    });
+    return lines;
+  };
+}
+
 const WEB_TOOLS = new Set(["web_search", "fetch_content", "get_search_content"]);
 
 export default function styledOutputs(pi: ExtensionAPI) {
@@ -47,6 +77,9 @@ export default function styledOutputs(pi: ExtensionAPI) {
       const container = this.contentContainer;
       if (!container?.children) return;
 
+      for (const slot of this.markdownSlots ?? []) {
+        if (slot.kind === "thinking" && slot.markdown instanceof Markdown) addMarker(slot.markdown, false);
+      }
       const mdTheme = this.markdownTheme;
       for (let i = container.children.length - 1; i >= 0; i--) {
         const child = container.children[i];
@@ -74,6 +107,9 @@ export default function styledOutputs(pi: ExtensionAPI) {
     const originalUserRender = userProto.render;
     userProto.render = function patchedUserRender(width: number) {
       const contentBox = this.contentBox;
+      if (!contentBox && this.children?.[0] instanceof Markdown) {
+        addMarker(this.children[0], true);
+      }
       if (contentBox?.children && !this._styledReplaced) {
         for (let i = 0; i < contentBox.children.length; i++) {
           const child = contentBox.children[i];
