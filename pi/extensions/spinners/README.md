@@ -2,7 +2,7 @@
 
 The optional `"animation": "harmonics"` setting draws a continuous, single-row waveform during thinking on terminals where Pi detects Kitty graphics. It uses Orbital Lattice for other phases and for text-only terminals.
 
-**Orbital Lattice** cycles three highlights through four hexagons each. The outer highlights move right and the middle one moves left. The first ring uses the theme accent. The second and third rings use the context meter’s yellow and red, including their dim shades. One orbit takes 45 frames, about 2.9 seconds.
+**Orbital Lattice** cycles three highlights through four hexagons each. The outer highlights move right and the middle one moves left. The three highlights use the theme’s accent, warning and error colors independently of the context meter. One orbit takes 45 frames, about 2.9 seconds.
 
 Pi plays frames at 65 ms per frame. The label follows stream events. **Working** appears before the first event, **Thinking** during reasoning, **Preparing tool** while the model generates arguments, **Running tools** during execution, and **Writing** during answer text.
 
