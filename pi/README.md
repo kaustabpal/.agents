@@ -22,7 +22,7 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 
 ## Phosphor
 
-Phase Harmonics occupies the existing thinking row on Kitty graphics terminals. Other phases retain the twelve-cell lattice.
+Orbital Lattice animates all working phases, including thinking.
 Conversation symbols occupy three columns, including spacing, and hide below 24 columns.
 The editor and footer show their content directly. Shell mode adds a small heading to the frame.
 Phosphor uses the Contact palette of warm white, orange and muted violet on charcoal.

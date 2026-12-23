@@ -1,6 +1,6 @@
 # Working indicator
 
-The installed `"animation": "harmonics"` setting draws a continuous, single-row waveform during thinking on terminals where Pi detects Kitty graphics. It uses Orbital Lattice for other phases and for text-only terminals.
+The optional `"animation": "harmonics"` setting draws a continuous, single-row waveform during thinking on terminals where Pi detects Kitty graphics. It uses Orbital Lattice for other phases and for text-only terminals.
 
 **Orbital Lattice** cycles three highlights through four hexagons each. The outer highlights move right and the middle one moves left. Each group takes its bright and dim colors from the footer context bar, falling back to the active theme. One orbit takes 45 frames, about 2.9 seconds.
 
