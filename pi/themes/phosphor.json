@@ -27,7 +27,7 @@
     "border": "rail",
     "borderAccent": "phosphor",
     "borderMuted": "rule",
-    "success": "ok",
+    "success": "gold",
     "error": "coral",
     "warning": "gold",
     "muted": "silver",
