@@ -1,16 +1,30 @@
-# Orbital Lattice header
+# Boot panel header
 
-The Pi version and twelve-cell lattice sit above the loaded counts and active shortcuts. Counts and shortcuts share column starts. The six counts wrap into three, two or one column as space narrows. The lattice hides below 50 columns and the header hides below 24. Chat and plan shortcuts appear only when their extensions are loaded.
+Replaces pi's startup header with a robot-terminal boot sequence. At session start the panel types on in about 700 ms with a spinner and block cursor on the active row, then settles:
 
-## Loaded counts discovery
+```
+┏━  PI  BOOT  v1.11.0 ━━━━━━━━━━━━━━━━━━━━━━━ 23:04 IST ━┓
+│ [ok] HOST  macOS 27.3 arm64 · 10 cores · load 1.62 1.41 1.24 · up 3d 4h
+│ [ok] SYS   mem 6.1 GB free of 16.0 GB · disk 47 GB free of 228 GB
+│ [ok] GIT   main ↑2 ↓1 · 1 staged · 3 modified · 2 untracked · 564945f Pin the shared… 75m ago
+│ [ok] WORK  ~/Developer/eko · node·pnpm · 18 entries
+│ [ok] AGENT spark-ds41f/deepseek-v4.1-flash · think low
+┗━ ready  ▸ / commands  ·  ! shell  ·  ctrl+p model  ·  shift+tab thinking ━┛
+```
 
-The extension counts what is active via pi's command registry and standard pi paths:
+## Rows
 
-| Type | Source |
-|------|--------|
-| Models | `~/.pi/agent/settings.json`, `<cwd>/.pi/settings.json` (`enabledModels`) |
-| Context files | `~/.pi/agent/AGENTS.md`, `~/.claude/AGENTS.md`, `<cwd>/AGENTS.md`, `<cwd>/CLAUDE.md`, `<cwd>/.pi/AGENTS.md` |
-| Extensions | `~/.pi/agent/settings.json`, `<cwd>/.pi/settings.json` (each package's `package.json` `pi.extensions` manifest — glob-expanded, with `!`/`+`/`-` overrides — under `npm/node_modules/<name>` and `git/<host>/<path>`, user + project scope; packages with no manifest fall back to a convention `extensions/` dir; object-form entries may additionally filter via an `extensions` array, where `[]` disables all), plus local dirs `~/.pi/agent/extensions/`, `<cwd>/.pi/extensions/`, `<cwd>/extensions/` (smart discovery: flat `.ts`/`.js` files and `index.ts` subdirs, mirroring pi's `collectAutoExtensionEntries`) |
-| Skills | pi command registry — `pi.getCommands()` with `source: "skill"` (local + package-installed) |
-| Prompt templates | pi command registry — `pi.getCommands()` with `source: "prompt"` (local + package-installed) |
-| MCP servers | `~/.pi/agent/configs/mcp.json` |
+| Row | Source |
+|-----|--------|
+| HOST | `sw_vers` / `uname`, `os.arch`, `os.cpus`, `os.loadavg`, `os.uptime` |
+| SYS | macOS `vm_stat` (free + inactive + speculative pages), `os.totalmem`, `fs.statfsSync(cwd)` |
+| GIT | `git status --porcelain=v1 -b`, `git log -1` — branch, ahead/behind, staged/modified/untracked, last commit |
+| WORK | cwd (home-relative), stack marker (`package.json`, `pnpm-lock.yaml`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Package.swift`, …), top-level entry count |
+| AGENT | active model + provider, thinking level, boot clock in IST |
+
+## Behaviour
+
+- The panel hides below 24 columns. At 46 columns the top clock drops; below 60 columns the type-on animation is skipped and the panel renders statically.
+- A row whose content was cut short is painted with a `…` ellipsis; the cursor block sits at the end of the partially typed active row.
+- Chat and plan shortcuts appear in the bottom line only when their extensions loaded (`globalThis.__chatMode`, `globalThis.__planMode`).
+- No counts of models/extensions/skills are shown any more; the old discovery logic was removed with this rewrite.
