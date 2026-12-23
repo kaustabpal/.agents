@@ -43,6 +43,7 @@ const host = {
   git: {
     repo: true, branch: "main", detached: false, ahead: 2, behind: 1,
     staged: 1, unstaged: 3, untracked: 2,
+    branches: ["main", "feature/x", "dev", "old", "wip"],
     lastCommit: "564945f", lastSubject: "Pin the shared Eko core revision", lastWhen: "75 minutes ago",
   },
   workspace: { path: "~/Developer/eko", name: "eko", stack: "node·pnpm", entries: 18 },
@@ -60,12 +61,20 @@ test("panel shows HOST, SYS and GIT as single lines with breathing room", () => 
   for (const i of [1, 3, 5, 7]) assert.equal(lines[i], "│", "spacer at line " + i);
   assert.ok(lines[0].includes("┏━  PI  v1.11.0"), lines[0]);
   assert.ok(lines[0].includes("23:04 IST"), lines[0]);
-  assert.equal(lines[2], "│   [ok] HOST macOS 27.3 arm64 · 10 cores · load 1.62 1.41 1.24 · up 3d 4h");
-  assert.equal(lines[4], "│   [ok] SYS  mem 6.1 GB free of 16.0 GB · disk 47 GB free of 228 GB");
-  assert.equal(lines[6], "│   [ok] GIT  main ↑2 ↓1 · 1 staged · 3 modified · 2 untracked · 564945f Pin the shared Eko core revision 75m ago");
-  assert.ok(lines[8].startsWith("┗━ ready  ▸ ~/Developer/eko · node·pnpm · 18 entries "), lines[8]);
+  assert.equal(lines[2], "│   [ok] HOST macOS 27.3 arm64 │ 10 cores │ load 1.62 1.41 1.24 │ up 3d 4h");
+  assert.equal(lines[4], "│   [ok] SYS  mem 6.1 GB free of 16.0 GB │ disk 47 GB free of 228 GB");
+  assert.equal(lines[6], "│   [ok] GIT  main ↑2 ↓1 │ 1 staged │ 3 modified │ 2 untracked │ branches main*  feature/x  dev  old  +1");
+  assert.ok(lines[8].startsWith("┗━ ready  ▸ ~/Developer/eko "), lines[8]);
   assert.ok(lines[8].endsWith("━┛"), lines[8]);
+  assert.ok(!lines[8].includes("entries") && !lines[8].includes("node·pnpm"), lines[8]);
   assert.ok(!lines.join("\n").includes("AGENT"));
+});
+
+test("git row shows only the branches that fit, most recent capped at four", () => {
+  const narrow = panel(80);
+  assert.ok(!narrow[6].includes("branches"), narrow[6]);
+  const many = panel(200, { host: { ...host, git: { ...host.git, branches: ["main", "b", "c", "d", "e", "f", "g"] } } });
+  assert.ok(many[6].includes("branches main*  b  c  d  +3"), many[6]);
 });
 
 test("stat rows align under the heading", () => {
@@ -78,7 +87,8 @@ test("stat rows align under the heading", () => {
 
 test("clean and non-repo git states render plainly", () => {
   const clean = panel(120, { host: { ...host, git: { ...host.git, staged: 0, unstaged: 0, untracked: 0 } } });
-  assert.ok(clean[6].includes("GIT  main ↑2 ↓1 · clean · 564945f"), clean[6]);
+  assert.ok(clean[6].startsWith("│   [ok] GIT  main ↑2 ↓1 │ clean"), clean[6]);
+  assert.ok(!clean[6].includes("564945f"), "last commit is not shown");
   const none = panel(120, { host: { ...host, git: { ...host.git, repo: false } } });
   assert.equal(none[6], "│   [ok] GIT  not a git repository");
 });
@@ -116,6 +126,7 @@ test("host stats detect a dirty git repo and stack", () => {
     assert.equal(stats.git.untracked, 1);
     assert.equal(stats.git.staged, 0);
     assert.equal(stats.git.lastSubject, "init");
+    assert.deepEqual(stats.git.branches, ["main"]);
     assert.equal(stats.workspace.stack, "node·pnpm");
     assert.equal(stats.workspace.entries, 5);
     assert.notEqual(stats.diskTotal, "?");

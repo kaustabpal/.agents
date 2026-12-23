@@ -18,43 +18,25 @@ type Run = readonly [text: string, paint: Paint];
 interface Row {
   tag: string;
   runs: Run[];
-  plain: string;
 }
 
 const TAG_WIDTH = 4;
-const SUBJECT_WIDTH = 42;
+/** `│   ` + `[ok]` + ` ` + tag + ` ` = columns used before a row's content. */
+const ROW_PREFIX = 4 + 4 + 1 + TAG_WIDTH + 1;
+const MAX_BRANCHES = 4;
 
-function makeRow(tag: string, runs: Run[]): Row {
-  return { tag, runs, plain: runs.map(([text]) => text).join("") };
+function runWidth(runs: Run[]): number {
+  return runs.reduce((sum, [text]) => sum + visibleWidth(text), 0);
 }
 
-/** "75 minutes ago" -> "75m ago" so the git row stays compact. */
-function shortWhen(when: string): string {
-  return when
-    .replace(/(\d+) seconds? ago/, "$1s ago")
-    .replace(/(\d+) minutes? ago/, "$1m ago")
-    .replace(/(\d+) hours? ago/, "$1h ago")
-    .replace(/(\d+) days? ago/, "$1d ago")
-    .replace(/(\d+) weeks? ago/, "$1w ago")
-    .replace(/(\d+) months? ago/, "$1mo ago")
-    .replace(/(\d+) years? ago/, "$1y ago");
-}
-
-/** Clip a plain string to `max` columns, adding an ellipsis when cut. */
-function clip(text: string, max: number): string {
-  if (visibleWidth(text) <= max) return text;
-  if (max <= 1) return truncateToWidth(text, Math.max(0, max), "");
-  return `${truncateToWidth(text, max - 1, "")}…`;
-}
-
-function buildRows(theme: Theme, host: HostStats): Row[] {
+function buildRows(theme: Theme, host: HostStats, width: number): Row[] {
   const text = (s: string) => theme.fg("text", s);
   const dim = (s: string) => theme.fg("dim", s);
   const hot = (s: string) => theme.fg("accent", s);
   const key = (s: string) => theme.fg("warning", s);
   const good = (s: string) => theme.fg("success", s);
   const bad = (s: string) => theme.fg("error", s);
-  const sep = (): Run => [" · ", dim];
+  const sep = (): Run => [" │ ", key];
 
   const hostRuns: Run[] = [
     [host.os, text], [` ${host.arch}`, text], sep(),
@@ -83,24 +65,35 @@ function buildRows(theme: Theme, host: HostStats): Row[] {
       if (git.unstaged > 0) gitRuns.push(sep(), [`${git.unstaged} modified`, key]);
       if (git.untracked > 0) gitRuns.push(sep(), [`${git.untracked} untracked`, key]);
     }
-    if (git.lastCommit) {
-      gitRuns.push(
-        sep(),
-        [git.lastCommit, key],
-        [` ${clip(git.lastSubject, SUBJECT_WIDTH)}`, text],
-        [` ${shortWhen(git.lastWhen)}`, dim],
-      );
-    } else {
-      gitRuns.push(sep(), ["no commits yet", dim]);
+    if (git.branches.length > 1) {
+      // Show the most recently committed branches, as many as fit, then "+N".
+      const budget = width - ROW_PREFIX - runWidth(gitRuns);
+      const candidates = git.branches.slice(0, MAX_BRANCHES);
+      const branchRuns: Run[] = [sep(), ["branches ", dim]];
+      let omitted = git.branches.length;
+      for (let i = 0; i < candidates.length; i++) {
+        const name = candidates[i];
+        const current = name === git.branch;
+        const gap: Run[] = i === 0 ? [] : [["  ", dim]];
+        const piece: Run[] = [...gap, [current ? `${name}*` : name, current ? hot : text]];
+        const reserved = omitted - 1 > 0 ? `  +${omitted - 1}`.length : 0;
+        if (runWidth(branchRuns) + runWidth(piece) + reserved > budget) break;
+        branchRuns.push(...piece);
+        omitted--;
+      }
+      if (branchRuns.length > 2) {
+        if (omitted > 0) branchRuns.push([`  +${omitted}`, dim]);
+        gitRuns.push(...branchRuns);
+      }
     }
   } else {
     gitRuns.push(["not a git repository", dim]);
   }
 
   return [
-    makeRow("HOST", hostRuns),
-    makeRow("SYS", sysRuns),
-    makeRow("GIT", gitRuns),
+    { tag: "HOST", runs: hostRuns },
+    { tag: "SYS", runs: sysRuns },
+    { tag: "GIT", runs: gitRuns },
   ];
 }
 
@@ -125,16 +118,13 @@ function banner(theme: Theme, clock: string, width: number): string {
   return left + rail("━".repeat(fill)) + right;
 }
 
-function bottomLine(theme: Theme, workspace: HostStats["workspace"], width: number): string {
+function bottomLine(theme: Theme, cwd: string, width: number): string {
   const rail = (s: string) => theme.fg("border", s);
   const hot = (s: string) => theme.fg("accent", s);
   const dim = (s: string) => theme.fg("dim", s);
   const text = (s: string) => theme.fg("text", s);
   const head = rail("┗━ ") + hot("ready") + rail(" ");
-  const parts: string[] = [text(workspace.path)];
-  if (workspace.stack) parts.push(text(workspace.stack));
-  parts.push(text(`${workspace.entries} entries`));
-  const tail = dim(" ▸ ") + parts.join(dim(" · ")) + rail(" ");
+  const tail = dim(" ▸ ") + text(cwd) + rail(" ");
   const end = rail("━┛");
   const fill = width - visibleWidth(head) - visibleWidth(tail) - visibleWidth(end);
   if (fill >= 0) return head + tail + rail("━".repeat(fill)) + end;
@@ -146,11 +136,11 @@ export function renderBootPanel(input: BootPanelInput): string[] {
   if (termWidth < 24) return [];
   const width = termWidth;
   const spacer = theme.fg("border", "│");
-  const rows = buildRows(theme, host);
+  const rows = buildRows(theme, host, width);
   const lines: string[] = [banner(theme, clock, width), spacer];
   for (const row of rows) {
     lines.push(renderRow(theme, row, width), spacer);
   }
-  lines.push(bottomLine(theme, host.workspace, width));
+  lines.push(bottomLine(theme, host.workspace.path, width));
   return lines;
 }

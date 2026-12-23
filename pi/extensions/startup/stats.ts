@@ -12,6 +12,8 @@ export interface GitStats {
   staged: number;
   unstaged: number;
   untracked: number;
+  /** Local branch names, most recently committed first. */
+  branches: string[];
   /** Short sha of the last commit, or "" when the repo has no commits. */
   lastCommit: string;
   lastSubject: string;
@@ -116,6 +118,7 @@ function emptyGit(): GitStats {
   return {
     repo: false, branch: "", detached: false, ahead: 0, behind: 0,
     staged: 0, unstaged: 0, untracked: 0,
+    branches: [],
     lastCommit: "", lastSubject: "", lastWhen: "",
   };
 }
@@ -148,6 +151,11 @@ function gitStats(cwd: string): GitStats {
     if (x === "?" && y === "?") { result.untracked++; continue; }
     if (x !== " " && x !== "?") result.staged++;
     if (y !== " " && y !== "?") result.unstaged++;
+  }
+
+  const branchList = run("git", ["-C", cwd, "branch", "--sort=-committerdate", "--format=%(refname:short)"], 250);
+  if (branchList) {
+    result.branches = branchList.split("\n").map((name) => name.trim()).filter(Boolean);
   }
 
   const commit = run("git", ["-C", cwd, "log", "-1", "--format=%h%x00%cr%x00%s"], 250);
