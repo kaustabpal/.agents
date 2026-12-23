@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { allocateImageId, getCapabilities, getCellDimensions, getKeybindings, renderImage } from "@earendil-works/pi-tui";
+import { getEffectiveConfig } from "../footer/config.js";
 import { loadConfig } from "./config.js";
 import { orbitalFrames, pulseFrames } from "./pulse.js";
 import { harmonicPng } from "./harmonics.js";
@@ -73,12 +74,13 @@ export default function spinners(pi: ExtensionAPI) {
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
     ctx.ui.setHiddenThinkingLabel(`⬡  ${key} to expand`);
     const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
-    // Activity follows the theme independently of context usage.
+    // Share the meter's yellow and red, but keep the first ring orange.
+    const bands = getEffectiveConfig().segmentOptions.contextBar?.bands;
     frames = makeFrames(ctx.ui.theme, {
       bands: [
         { from: 0, color: "accent", unfilledColor: "#503529" },
-        { from: 33, color: "warning", unfilledColor: "#494036" },
-        { from: 66, color: "error", unfilledColor: "#4c3331" },
+        { from: 33, color: bands?.[1]?.color ?? "warning", unfilledColor: bands?.[1]?.unfilledColor ?? "#494036" },
+        { from: 66, color: bands?.[2]?.color ?? "error", unfilledColor: bands?.[2]?.unfilledColor ?? "#4c3331" },
       ],
     });
     indicator(ctx, false);
