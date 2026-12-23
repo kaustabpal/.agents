@@ -1,5 +1,6 @@
 {
   "_comment": "Place this file at ~/.pi/agent/configs/spinners.json",
+  "animation": "orbital",
   "themeTokens": {
     "verb": "accent",
     "separator": "separator",

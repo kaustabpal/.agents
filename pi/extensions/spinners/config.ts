@@ -17,6 +17,7 @@ export interface ThemeTokens {
 }
 
 export interface SpinnersConfig {
+  animation: "orbital" | "pulse";
   themeTokens: ThemeTokens;
 }
 
@@ -47,8 +48,8 @@ export function loadConfig(): SpinnersConfig {
     const raw = readFileSync(CONFIG_PATH, "utf8");
     const parsed = JSON.parse(raw);
     const themeTokens = validateThemeTokens(parsed.themeTokens);
-    return { themeTokens };
+    return { animation: parsed.animation === "pulse" ? "pulse" : "orbital", themeTokens };
   } catch {
-    return { themeTokens: DEFAULT_THEME_TOKENS };
+    return { animation: "orbital", themeTokens: DEFAULT_THEME_TOKENS };
   }
 }

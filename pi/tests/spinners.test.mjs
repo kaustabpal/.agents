@@ -16,9 +16,29 @@ const hooks = registerHooks({
   },
 });
 const { default: init } = await import("../extensions/spinners/index.ts");
-const { pulseFrames } = await import("../extensions/spinners/pulse.ts");
+const { orbitalFrames, pulseFrames } = await import("../extensions/spinners/pulse.ts");
 hooks.deregister();
 const theme = { fg: (_, text) => text };
+
+test("orbital highlights wrap in opposite directions in three fixed color bands", () => {
+  const bands = [0, 33, 66].map((from, i) => ({
+    from, color: ["#ff0000", "#00ff00", "#0000ff"][i], unfilledColor: "#000000",
+  }));
+  const frames = orbitalFrames(theme, { bands });
+  assert.equal(frames.length, 45);
+  for (const frame of frames) {
+    assert.match(plain(frame), /^[⬡⬢]{12}$/);
+    assert.ok(frame.endsWith("\x1b[0m"));
+    for (const group of plain(frame).match(/.{4}/gu)) assert.ok(group.includes("⬢"));
+  }
+  assert.equal(plain(frames[0]), "⬢⬡⬡⬡⬡⬢⬡⬡⬡⬡⬡⬢");
+  assert.equal(plain(frames[11]), "⬡⬢⬡⬡⬢⬢⬡⬡⬢⬡⬡⬢");
+  assert.ok(frames[0].includes("38;2;255;0;0m⬢"));
+  assert.ok(frames[15].includes("38;2;0;255;0m⬢"));
+  assert.ok(frames[15].includes("38;2;0;0;255m⬢"));
+  assert.equal(new Set(frames).size, frames.length);
+  assert.equal(plain(orbitalFrames(theme, undefined)[0]), plain(frames[0]));
+});
 
 test("the light travels across three bands and returns without moving the text", () => {
   const bands = [0, 33, 66].map((from, i) => ({

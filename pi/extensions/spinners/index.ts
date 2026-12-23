@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext, ThemeColor } from "@earendil-works
 import { getKeybindings } from "@earendil-works/pi-tui";
 import { getEffectiveConfig } from "../footer/config.js";
 import { loadConfig } from "./config.js";
-import { pulseFrames } from "./pulse.js";
+import { orbitalFrames, pulseFrames } from "./pulse.js";
 
 function duration(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -12,7 +12,7 @@ function duration(ms: number): string {
 }
 
 export default function spinners(pi: ExtensionAPI) {
-  const { themeTokens } = loadConfig();
+  const { animation, themeTokens } = loadConfig();
   let started = 0;
   let characters = 0;
   let label = "";
@@ -42,7 +42,8 @@ export default function spinners(pi: ExtensionAPI) {
     if (!ctx.hasUI) return;
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
     ctx.ui.setHiddenThinkingLabel(`→ ${key} to show thinking block`);
-    const frames = pulseFrames(ctx.ui.theme, getEffectiveConfig().segmentOptions.contextBar);
+    const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
+    const frames = makeFrames(ctx.ui.theme, getEffectiveConfig().segmentOptions.contextBar);
     ctx.ui.setWorkingIndicator({ frames, intervalMs: 65 });
   });
 
