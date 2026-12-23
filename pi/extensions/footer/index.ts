@@ -1,4 +1,3 @@
-import { plate } from "../orbit.js";
 import type { ExtensionAPI, ReadonlyFooterDataProvider, Theme, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth, truncateToWidth } from "@earendil-works/pi-tui";
@@ -9,7 +8,7 @@ import { renderSegment } from "./segments/index.js";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch } from "./git-status.js";
 import { getEffectiveConfig } from "./config.js";
 import { getIcons } from "./icons.js";
-import { getDefaultColors, fg } from "./theme.js";
+import { getDefaultColors } from "./theme.js";
 
 const GIT_BRANCH_PATTERNS: RegExp[] = [
   /\bgit\s+(checkout|switch|branch\s+-[dDmM]|merge|rebase|pull|reset|worktree)/,
@@ -245,8 +244,7 @@ export default function footer(pi: ExtensionAPI) {
             return [];
           }
 
-          const wide = width >= 68;
-          const inner = Math.max(2, width - (wide ? 9 : 0));
+          const inner = Math.max(2, width);
           const row1 = buildFooterContent(
             segmentCtx,
             effectiveConfig.row1LeftSegments,
@@ -260,10 +258,7 @@ export default function footer(pi: ExtensionAPI) {
             inner,
           );
 
-          const separator = (text: string) => fg(theme, "separator", text, segmentCtx.colors);
-          if (!wide) return [row1, row2].map(row => truncateToWidth(row, width));
-          const stamp = (name: string) => plate(s => theme.fg("border", s), name) + separator(" │");
-          return [stamp("MODEL") + row1, stamp("USAGE") + row2];
+          return width < 2 ? [] : [row1, row2];
         },
       };
     });

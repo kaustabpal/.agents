@@ -24,10 +24,11 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 
 The startup strip, animated working indicator and context meter share a twelve-cell lattice.
 Conversation symbols occupy three columns, including spacing, and hide below 24 columns.
-The editor shares its frame with model and usage readouts. Shell mode changes the input label and color.
+The editor and footer show their content directly. Shell mode adds a small heading to the frame.
+The green phosphor palette uses amber for emphasis and coral for errors.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Tool outcomes retain a check or cross so color is never the only cue.
-Use `/reload` after an update. For a matching terminal background, the preview uses `#070d11`.
+Use `/reload` after an update. For a matching terminal background, the preview uses `#080d08`.
 
 ## Dependencies
 
