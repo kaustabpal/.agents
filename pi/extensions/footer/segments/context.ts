@@ -62,7 +62,12 @@ export const contextPctSegment = {
 
     let bar = "";
     for (let i = 0; i < barWidth; i++) {
-      if (i < filled) {
+      const band = barOpts.bands?.findLast(({ from }) => from <= (100 * i) / barWidth);
+      if (band) {
+        bar += i < filled
+          ? applyColor(ctx.theme, band.color, filledChar)
+          : applyColor(ctx.theme, band.unfilledColor ?? unfilledColor, unfilledChar);
+      } else if (i < filled) {
         bar += positionColor(i, barWidth, start, mid, end, midFrac) + filledChar;
       } else {
         bar += applyColor(ctx.theme, unfilledColor, unfilledChar);

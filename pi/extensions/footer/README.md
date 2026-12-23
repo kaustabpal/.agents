@@ -18,7 +18,7 @@ Row 2 right: T: <total> (<cached> cached) ↑ <in> ↓ <out> | $<cost>
 ## Features
 
 - **Two-row layout**: Info grouped by purpose across two lines
-- **Context bar**: 20-character gradient block bar with configurable colours and % indicator
+- **Context bar**: 18-character block bar with configurable colours and % indicator
 - **Git integration**: Shows current branch and working tree status (staged, unstaged, untracked)
 - **Token tracking**: Composite `T:` line with total, cached, input, and output counts
 - **Thinking level**: Faint label + CAPS level name with per-level colour
@@ -66,7 +66,7 @@ See `footer.example.json` in this directory for a full annotated example.
 | `model` | Model name in pink + `(provider)` in dim | No icon; provider omitted if unavailable |
 | `path` | Current working directory | `segmentOptions.path.mode`: `"full"` (default) · `"abbreviated"` · `"basename"` |
 | `git` | Git branch and dirty indicators | `showBranch`, `showStaged`, `showUnstaged`, `showUntracked` (all bool) |
-| `context_pct` | Gradient bar + `X.X%` + max tokens | Bar fully configurable via `segmentOptions.contextBar` (see below). % and max tokens use `contextLabel` colour. Max tokens formatted with K/M suffix (e.g. `128k`, `2M`). Set `DEBUG_PCT` in `context.ts` to a number (0–100) to pin the bar at a fixed value for visual testing. |
+| `context_pct` | Banded or gradient bar + `X.X%` + max tokens | Bar fully configurable via `segmentOptions.contextBar` (see below). % and max tokens use `contextLabel` colour. Max tokens formatted with K/M suffix (e.g. `128k`, `2M`). Set `DEBUG_PCT` in `context.ts` to a number (0–100) to pin the bar at a fixed value for visual testing. |
 | `cost` | `$<amount>` | `$` dim, amount in `cost` colour (`muted` by default) |
 | `thinking` | `Thinking: <LEVEL>` | Dim label, CAPS level with per-level colour; always visible |
 | `caveman` | `Caveman mode: <MODE>` | Hidden when caveman extension not loaded |
@@ -91,6 +91,7 @@ The `context_pct` segment's bar is fully configurable via `segmentOptions.contex
 | `filledChar` | string | `"▋"` | Character used for the filled portion |
 | `unfilledChar` | string | `"▋"` | Character used for the unfilled portion |
 | `unfilledColor` | color | `"#4e4c49"` | Color of the unfilled portion — hex or pi theme token |
+| `bands` | array | unset | Optional ascending list of `{ from, color, unfilledColor? }` objects. Each block uses the last band starting at or before its left edge in percent. Unmatched blocks keep the gradient. |
 | `gradientStart` | color | `"#f29373"` | Gradient color at the left/empty end — hex or pi theme token |
 | `gradientMid` | color | `"#d67858"` | Gradient midpoint color — hex or pi theme token |
 | `gradientEnd` | color | `"#ae4f2f"` | Gradient color at the right/full end — hex or pi theme token |

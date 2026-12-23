@@ -19,6 +19,7 @@
       "./extensions/image-gen.ts",
       "./extensions/x-grok.ts"
     ],
+    "themes": ["./themes/phosphor.json"],
     "prompts": [
       "./prompts/handoff.md",
       "./prompts/pickup.md"

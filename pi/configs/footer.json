@@ -2,7 +2,24 @@
   "row1LeftSegments": ["model", "separator", "path", "git"],
   "row2LeftSegments": ["thinking", "token_total"],
   "row2RightSegments": ["token_speed"],
+  "colors": {
+    "model": "mdHeading",
+    "separator": "borderMuted",
+    "contextLabel": "mdLink",
+    "thinkingLow": "thinkingLow",
+    "thinkingMedium": "thinkingMedium",
+    "thinkingHigh": "thinkingHigh",
+    "thinkingXhigh": "thinkingXhigh",
+    "thinkingMax": "thinkingMax"
+  },
   "segmentOptions": {
+    "contextBar": {
+      "bands": [
+        { "from": 0, "color": "#20e4ed", "unfilledColor": "#15434b" },
+        { "from": 60, "color": "#ffda50", "unfilledColor": "#494022" },
+        { "from": 80, "color": "#ff604c", "unfilledColor": "#502726" }
+      ]
+    },
     "model": {
       "nameOverrides": {
         "deepseek-v4-flash-vision-exp": "0731",
