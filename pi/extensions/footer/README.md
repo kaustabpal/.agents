@@ -183,36 +183,3 @@ To swap out any icon, add an `icons` key to your `~/.pi/agent/configs/footer.jso
   }
 }
 ```
-
-## Local topic drift
-
-In interactive sessions, the footer divider can show **Drift detected** for up
-to 45 seconds. A new user message clears it. After a warning, four substantive
-messages pass before another check. The detector never changes the session.
-
-The six most recent qualifying user excerpts (at least five English words,
-up to 512 characters each) go over stdin to a short-lived local CPU process.
-It compares the last two messages to the previous four using normalized
-MiniLM sentence embeddings. It ignores tools, replies and fenced code.
-The detector neither writes prompts nor stores embeddings. It makes no network
-or Pi provider calls. Without local dependencies it silently stays inactive.
-
-This Mac uses a Python 3.13 interpreter linked as `~/.pi/agent/drift/python`
-with NumPy and tokenizers, plus ONNX Runtime 1.32.0 installed in that directory.
-Model files stay outside Git. For another Apple Silicon Mac, use a Python
-virtual environment with those dependencies, link its interpreter there, and
-copy the tokenizer.json and onnx/model_qint8_arm64.onnx (as mini.onnx) from
-[all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41).
-
-The initial local comparison used 899 overlapping six-message windows.
-The conservative settings flagged 5 of 298 intact comparison windows and
-84 of 298 simulated switches (last two messages from a different session).
-These are proxy labels. Real conversations can change tasks within a session,
-and two different sessions can concern the same task.
-
-Use `/drift-test` to show **Drift preview** for 45 seconds without running inference
-or changing the alert cooldown. Automatic detection also checks for a coherent
-new pair far from the previous three prompts when the old topic was mixed.
-In a later replay this triggered on 8 of 299 intact comparison windows and
-104 of 299 simulated topic changes. This is a tuning result, not an independent
-estimate of accuracy.
