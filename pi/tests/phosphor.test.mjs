@@ -8,12 +8,13 @@ const footer = json("configs/footer.json");
 const output = json("configs/styled-outputs.json");
 const spinner = json("configs/spinners.json");
 
-test("Phosphor and Orbital Lattice share the same three accents", () => {
+test("Phosphor resolves all colors and the context meter uses three crayon bands", () => {
   for (const key of Object.values(colors)) assert.ok(vars[key] || /^#[\da-f]{6}$/i.test(key), key);
-  assert.deepEqual(
-    footer.segmentOptions.contextBar.bands.map(b => b.color),
-    ["accent", "warning", "error"].map(role => vars[colors[role]]),
-  );
+  const { bands, barWidth } = footer.segmentOptions.contextBar;
+  const cells = Array.from({ length: barWidth }, (_, i) =>
+    bands.findLast(b => b.from <= i * 100 / barWidth).color);
+  assert.deepEqual(cells, ["#659BFF", "#FFDA58", "#FF6268"].flatMap(color => Array(4).fill(color)));
+  for (const band of bands) assert.notEqual(band.color, band.unfilledColor);
 });
 
 test("the status line and tool markers reference valid theme tokens", () => {
