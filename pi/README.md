@@ -22,13 +22,13 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 
 ## Phosphor
 
-The startup strip, animated working indicator and context meter share a twelve-cell lattice.
+Phase Harmonics occupies the existing thinking row on Kitty graphics terminals. Other phases retain the twelve-cell lattice.
 Conversation symbols occupy three columns, including spacing, and hide below 24 columns.
 The editor and footer show their content directly. Shell mode adds a small heading to the frame.
-Phosphor pairs graphite panels and neutral text with soft green activity indicators, amber highlights and coral errors.
+Phosphor uses the Contact palette of warm white, orange and muted violet on charcoal.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Tool outcomes retain a check or cross so color is never the only cue.
-Use `/reload` after an update. For a matching terminal background, the preview uses `#101012`.
+Use `/reload` after an update. For a matching terminal background, the preview uses `#101011`.
 
 ## Dependencies
 

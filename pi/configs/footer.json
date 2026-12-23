@@ -23,9 +23,9 @@
       "filledChar": "⬢",
       "unfilledChar": "⬡",
       "bands": [
-        { "from": 0, "color": "#a6d8b7", "unfilledColor": "#394640" },
-        { "from": 33, "color": "#eac48a", "unfilledColor": "#494236" },
-        { "from": 66, "color": "#ef8979", "unfilledColor": "#4a3534" }
+        { "from": 0, "color": "#ff8250", "unfilledColor": "#503529" },
+        { "from": 33, "color": "#e8bb85", "unfilledColor": "#494036" },
+        { "from": 66, "color": "#f17b6d", "unfilledColor": "#4c3331" }
       ]
     },
     "model": {

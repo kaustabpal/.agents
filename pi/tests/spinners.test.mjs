@@ -7,7 +7,7 @@ import { stripVTControlCharacters as plain } from "node:util";
 const hooks = registerHooks({
   resolve(name, ctx, next) {
     if (name === "@earendil-works/pi-tui") {
-      return { shortCircuit: true, url: "data:text/javascript,export function getKeybindings(){return {getKeys:()=>['ctrl+t']}}" };
+      return { shortCircuit: true, url: "data:text/javascript,export function allocateImageId(){return 42} export function getCapabilities(){return {images:null}} export function getCellDimensions(){} export function renderImage(){} export function getKeybindings(){return {getKeys:()=>['ctrl+t']}}" };
     }
     if (name.startsWith(".") && name.endsWith(".js") && ctx.parentURL?.endsWith(".ts")) {
       return next(name.replace(/\.js$/, ".ts"), ctx);
@@ -17,6 +17,7 @@ const hooks = registerHooks({
 });
 const { default: init } = await import("../extensions/spinners/index.ts");
 const { orbitalFrames, pulseFrames } = await import("../extensions/spinners/pulse.ts");
+const { harmonicPng } = await import("../extensions/spinners/harmonics.ts");
 hooks.deregister();
 const theme = { fg: (_, text) => text };
 
@@ -95,4 +96,24 @@ test("stream phases, elapsed time, cancellation, shutdown and headless use", t =
   handlers.turn_start({}, {hasUI:false});
   t.mock.timers.tick(2000);
   assert.equal(messages.at(-1), undefined);
+});
+
+
+test("phase harmonics animate in a single transparent strip with anchored ends", async () => {
+  const { inflateSync } = await import("node:zlib");
+  for (const width of [72, 774]) {
+    const height = 18;
+    const frame = harmonicPng(width, height, 0);
+    assert.notDeepEqual(frame, harmonicPng(width, height, 0.065));
+    assert.equal(frame.readUInt32BE(16), width);
+    assert.equal(frame.readUInt32BE(20), height);
+    const pixels = inflateSync(frame.subarray(41, 41 + frame.readUInt32BE(33)));
+    const stride = width * 4 + 1;
+    assert.equal(pixels.length, stride * height);
+    for (let y = 0; y < height; y++) {
+      for (const x of [0, width - 1]) {
+        assert.equal(pixels[y * stride + 4 + x * 4], y === height / 2 ? 255 : 0);
+      }
+    }
+  }
 });

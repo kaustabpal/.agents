@@ -1,8 +1,9 @@
 import type { ExtensionAPI, ExtensionContext, ThemeColor } from "@earendil-works/pi-coding-agent";
-import { getKeybindings } from "@earendil-works/pi-tui";
+import { allocateImageId, getCapabilities, getCellDimensions, getKeybindings, renderImage } from "@earendil-works/pi-tui";
 import { getEffectiveConfig } from "../footer/config.js";
 import { loadConfig } from "./config.js";
 import { orbitalFrames, pulseFrames } from "./pulse.js";
+import { harmonicPng } from "./harmonics.js";
 
 function duration(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -18,6 +19,15 @@ export default function spinners(pi: ExtensionAPI) {
   let label = "";
   let timer: ReturnType<typeof setInterval> | undefined;
 
+  let frames: string[] = [];
+  let imageId: number | undefined;
+  let wave = false;
+
+  function indicator(ctx: ExtensionContext, active: boolean) {
+    wave = active;
+    ctx.ui.setWorkingIndicator({ frames: wave ? [""] : frames, intervalMs: 65 });
+  }
+
   function refresh(ctx: ExtensionContext) {
     const paint = (token: string, text: string) => {
       try { return ctx.ui.theme.fg(token as ThemeColor, text); }
@@ -25,8 +35,23 @@ export default function spinners(pi: ExtensionAPI) {
     };
     const elapsed = duration(Date.now() - started);
     const tokens = characters ? ` · ↓ ~${Math.ceil(characters / 4).toLocaleString("en-US")} tokens` : "";
+    let signal = "";
+    if (wave) {
+      // Reserve the loader margins, phase label, separator, elapsed time and any output estimate.
+      const columns = Math.min(240, (process.stdout.columns ?? 80) - 16 - elapsed.length - tokens.length);
+      if (columns >= 8) {
+        const cell = getCellDimensions();
+        const heightPx = Math.max(12, Math.min(22, cell.heightPx));
+        const widthPx = Math.max(2, Math.min(2400, Math.round(columns * cell.widthPx * heightPx / cell.heightPx)));
+        const png = harmonicPng(widthPx, heightPx, (Date.now() - started) / 1000);
+        const image = renderImage(png.toString("base64"), { widthPx, heightPx }, {
+          maxWidthCells: columns, maxHeightCells: 1, moveCursor: false, imageId: imageId ??= allocateImageId(),
+        });
+        if (image) signal = image.sequence + " ".repeat(image.columns + 1);
+      }
+    }
     ctx.ui.setWorkingMessage(
-      paint(themeTokens.verb, label.toUpperCase()) + "  " +
+      paint(themeTokens.verb, label.toUpperCase()) + "  " + signal +
       paint(themeTokens.separator, themeTokens.separatorIcon + " ") +
       paint(themeTokens.status, elapsed + tokens),
     );
@@ -35,6 +60,12 @@ export default function spinners(pi: ExtensionAPI) {
   function phase(ctx: ExtensionContext, next: string) {
     if (!timer || label === next) return;
     label = next;
+    const active = label === "Thinking" && animation === "harmonics" && getCapabilities().images === "kitty";
+    if (wave !== active) {
+      indicator(ctx, active);
+      clearInterval(timer);
+      timer = setInterval(() => refresh(ctx), active ? 65 : 1000);
+    }
     refresh(ctx);
   }
 
@@ -43,15 +74,16 @@ export default function spinners(pi: ExtensionAPI) {
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
     ctx.ui.setHiddenThinkingLabel(`⬡  ${key} to expand`);
     const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
-    const frames = makeFrames(ctx.ui.theme, getEffectiveConfig().segmentOptions.contextBar);
-    ctx.ui.setWorkingIndicator({ frames, intervalMs: 65 });
+    frames = makeFrames(ctx.ui.theme, getEffectiveConfig().segmentOptions.contextBar);
+    indicator(ctx, false);
   });
 
-  // Pi animates the frames. Only refresh the text on phase changes and clock ticks.
+  // Only the thinking phase needs live graphics. Pi animates the other phases.
   pi.on("turn_start", (_, ctx) => {
     if (!ctx.hasUI) return;
     started ||= Date.now();
     characters = 0;
+    if (wave) indicator(ctx, false);
     label = "Working";
     clearInterval(timer);
     timer = setInterval(() => refresh(ctx), 1000);
@@ -82,6 +114,7 @@ export default function spinners(pi: ExtensionAPI) {
     clearInterval(timer);
     timer = undefined;
     started = 0;
+    if (ctx.hasUI && wave) indicator(ctx, false);
     if (ctx.hasUI) ctx.ui.setWorkingMessage();
   }
 
