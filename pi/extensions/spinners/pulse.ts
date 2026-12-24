@@ -15,19 +15,18 @@ function cellPainter(theme: Theme, bar: StatusLineSegmentOptions["contextBar"], 
 
 // One row of three four-cell rings. The middle ring runs backwards.
 // Phase offsets keep the three highlights from changing cells in unison.
-export function orbitalFrames(theme: Theme, bar: StatusLineSegmentOptions["contextBar"], terminal = "") {
-  // Rex bundles the Material Design pair with matching, edge-to-edge glyph bounds.
-  const [solid, outline] = terminal === "rex" ? ["\u{F02D8}", "\u{F02D9}"] : ["⬢", "⬡"];
+export function orbitalFrames(theme: Theme, bar: StatusLineSegmentOptions["contextBar"]) {
   const rings = [0, 50, 100].map(position => cellPainter(theme, bar, position));
-  const starts = [0, 1, 3];
-  return Array.from({ length: 12 }, (_, frame) => {
+  const steps = 45;
+  return Array.from({ length: steps }, (_, frame) => {
     let text = "";
     for (const [ring, paint] of rings.entries()) {
-      // Advance one ring per tick, including the transition back to frame zero.
-      const ticks = Math.floor((frame + ring) / 3);
-      const active = (starts[ring] + (ring === 1 ? -ticks : ticks) + 4) % 4;
+      const phase = ring / 3 + (ring === 1 ? -1 : 1) * frame / steps;
       for (let cell = 0; cell < 4; cell++) {
-        text += cell === active ? paint(1, solid) : paint(0, outline);
+        const delta = cell - 4 * phase;
+        const distance = delta - 4 * Math.round(delta / 4);
+        const light = Math.exp(-1.3 * distance ** 2);
+        text += paint(light, light > 0.58 ? "⬢" : "⬡");
       }
     }
     return text + "\x1b[0m";

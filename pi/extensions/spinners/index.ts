@@ -24,7 +24,7 @@ export default function spinners(pi: ExtensionAPI) {
 
   function indicator(ctx: ExtensionContext, active: boolean) {
     wave = active;
-    ctx.ui.setWorkingIndicator({ frames: wave ? [""] : frames, intervalMs: animation === "pulse" ? 65 : 240 });
+    ctx.ui.setWorkingIndicator({ frames: wave ? [""] : frames, intervalMs: 65 });
   }
 
   function refresh(ctx: ExtensionContext) {
@@ -81,7 +81,7 @@ export default function spinners(pi: ExtensionAPI) {
         { from: 33, color: "warning", unfilledColor: "#494036" },
         { from: 66, color: "error", unfilledColor: "#4c3331" },
       ],
-    }, process.env.TERM_PROGRAM?.toLowerCase());
+    });
     indicator(ctx, false);
   });
 
