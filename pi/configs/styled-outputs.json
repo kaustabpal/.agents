@@ -3,8 +3,9 @@
   "thinkingMessage": { "prefix": "⬡", "prefixColor": "muted", "messageColor": "thinkingText" },
   "tools": {
     "toolSpinnerPrefix": { "prefixChars": ["·", "·", "⬡", "⬡", "⬢", "⬢"], "color": "accent" },
-    "toolBranch": { "color": "border" },
+    "toolBranch": { "prefix": "  ", "color": "border" },
     "general": {
+      "horizontalPadding": 1,
       "summaryColor": "muted",
       "outputColor": "toolOutput",
       "moreBgColor": "borderMuted"

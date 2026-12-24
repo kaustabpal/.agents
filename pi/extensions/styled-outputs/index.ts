@@ -138,14 +138,6 @@ export default function styledOutputs(pi: ExtensionAPI) {
   // --- Patch ToolExecutionComponent (conditionally apply bg) ---
   const toolProto = ToolExecutionComponent.prototype as any;
   if (!toolProto[PATCH_FLAG]) {
-    const renderTool = toolProto.render;
-    toolProto.render = function(width: number) {
-      if (!currentTheme || !inset(width) || this.imageComponents?.length) return renderTool.call(this, width);
-      const failed = !this.isPartial && this.result?.isError;
-      const raw = renderTool.call(this, width - inset(width));
-      return transcript(currentTheme, failed ? "ERROR" : "TOOL", failed ? "×" : "├", width, raw);
-    };
-
     const originalUpdateDisplay = toolProto.updateDisplay;
     toolProto.updateDisplay = function patchedUpdateDisplay() {
       const savedResult = this.result;
@@ -361,11 +353,11 @@ export default function styledOutputs(pi: ExtensionAPI) {
       if (this.status === "running") {
         const frame = (this._spinnerFrame as number) ?? 0;
         const spinnerChar = applyColor(t, tc.toolSpinnerPrefix.color, SPINNER_FRAMES[frame % SPINNER_FRAMES.length]);
-        headerLine = `${spinnerChar} ${labelText}${cmdText}`;
+        headerLine = `${spinnerChar}  ${labelText}${cmdText}`;
       } else if (this.status === "complete") {
-        headerLine = `${toolPrefix(t)}${labelText}${cmdText}`;
+        headerLine = `${toolPrefix(t)} ${labelText}${cmdText}`;
       } else {
-        headerLine = `${errorPrefix(t)}${labelText}${cmdText}`;
+        headerLine = `${errorPrefix(t)} ${labelText}${cmdText}`;
       }
 
       // --- Status footer ---

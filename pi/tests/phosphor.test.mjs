@@ -20,11 +20,14 @@ test("Phosphor resolves all colors and the context meter uses hexagons with LED 
 });
 
 test("the status line and tool markers reference valid theme tokens", () => {
+  const { horizontalPadding, ...toolColors } = output.tools.general;
+  assert.equal(horizontalPadding, 1);
+  assert.equal(output.tools.toolBranch.prefix, "  ");
   const { separatorIcon, ...tokens } = spinner.themeTokens;
   const { prefix, ...thinking } = output.thinkingMessage;
   for (const key of [...Object.values(tokens), ...Object.values(footer.colors),
     output.assistantMessage.color, ...Object.values(thinking), output.tools.toolSpinnerPrefix.color,
-    output.tools.toolBranch.color, ...Object.values(output.tools.general)]) {
+    output.tools.toolBranch.color, ...Object.values(toolColors)]) {
     assert.ok(Object.hasOwn(colors, key), key);
   }
   assert.notEqual(output.assistantMessage.prefix, prefix);

@@ -60,7 +60,7 @@ export function createSkillInvocationMessage(
     const dot = applyColor(t, CONFIG.skills.prefixColor, CONFIG.skills.prefix);
     const label = applyColor(t, CONFIG.skills.titleColor, t.bold("Skill"));
     const name = applyColor(t, CONFIG.skills.nameColor, skillName);
-    const header = `${dot} ${label} ${name}`;
+    const header = `${dot}  ${label} ${name}`;
 
     // Line 2: branch + status
     const loaded = applyColor(t, CONFIG.skills.labelColor, "Loaded");

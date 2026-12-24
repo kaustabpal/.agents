@@ -61,7 +61,7 @@ export function toolHeader(label: string, summary: string, theme: Theme, dot?: s
   const d = dot ?? (isError ? errorPrefix(theme) : toolPrefix(theme));
   const color = titleColor ?? CONFIG.tools.general.titleColor;
   const title = applyColor(theme, color, theme.bold(label));
-  return `${d}${title} ${summary}`;
+  return `${d} ${title} ${summary}`;
 }
 
 export function branchLine(text: string, theme: Theme): string {

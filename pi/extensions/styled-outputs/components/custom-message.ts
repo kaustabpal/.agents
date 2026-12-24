@@ -64,7 +64,7 @@ export function createCustomMessage(
       ? (details as any).title
       : customType;
     const name = applyColor(t, CONFIG.customMessages.nameColor, displayName);
-    const header = `${dot} ${label} ${name}`;
+    const header = `${dot}  ${label} ${name}`;
 
     // Line 2: branch + status
     const loaded = applyColor(t, CONFIG.customMessages.labelColor, "Done");
