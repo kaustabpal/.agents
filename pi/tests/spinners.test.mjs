@@ -27,20 +27,13 @@ test("orbital highlights wrap in opposite directions in three fixed color bands"
   }));
   const frames = orbitalFrames(theme, { bands });
   assert.equal(frames.length, 45);
-  for (const [columns, count] of [[40, 6], [48, 9], [56, 12]]) {
-    for (const frame of orbitalFrames(theme, { bands }, columns)) {
-      const glyphs = plain(frame).split(" ");
-      assert.equal(glyphs.length, count);
-      assert.ok(glyphs.every(g => g === "⬡" || g === "⬢"));
-    }
-  }
   for (const frame of frames) {
-    assert.match(plain(frame), /^[⬡⬢]( [⬡⬢]){11}$/);
+    assert.match(plain(frame), /^[⬡⬢]{12}$/);
     assert.ok(frame.endsWith("\x1b[0m"));
-    for (const group of plain(frame).replaceAll(" ", "").match(/.{4}/gu)) assert.ok(group.includes("⬢"));
+    for (const group of plain(frame).match(/.{4}/gu)) assert.ok(group.includes("⬢"));
   }
-  assert.equal(plain(frames[0]), "⬢ ⬡ ⬡ ⬡ ⬡ ⬢ ⬡ ⬡ ⬡ ⬡ ⬡ ⬢");
-  assert.equal(plain(frames[11]), "⬡ ⬢ ⬡ ⬡ ⬢ ⬢ ⬡ ⬡ ⬢ ⬡ ⬡ ⬢");
+  assert.equal(plain(frames[0]), "⬢⬡⬡⬡⬡⬢⬡⬡⬡⬡⬡⬢");
+  assert.equal(plain(frames[11]), "⬡⬢⬡⬡⬢⬢⬡⬡⬢⬡⬡⬢");
   assert.ok(frames[0].includes("38;2;255;0;0m⬢"));
   assert.ok(frames[15].includes("38;2;0;255;0m⬢"));
   assert.ok(frames[15].includes("38;2;0;0;255m⬢"));

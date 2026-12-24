@@ -13,22 +13,19 @@ function cellPainter(theme: Theme, bar: StatusLineSegmentOptions["contextBar"], 
   };
 }
 
-// One row of three rings. The middle ring runs backwards.
+// One row of three four-cell rings. The middle ring runs backwards.
 // Phase offsets keep the three highlights from changing cells in unison.
-export function orbitalFrames(theme: Theme, bar: StatusLineSegmentOptions["contextBar"], columns = 80) {
-  // Some terminal fonts draw these glyphs wider than their single-cell advance.
-  const cells = columns < 48 ? 2 : columns < 56 ? 3 : 4;
+export function orbitalFrames(theme: Theme, bar: StatusLineSegmentOptions["contextBar"]) {
   const rings = [0, 50, 100].map(position => cellPainter(theme, bar, position));
   const steps = 45;
   return Array.from({ length: steps }, (_, frame) => {
     let text = "";
     for (const [ring, paint] of rings.entries()) {
       const phase = ring / 3 + (ring === 1 ? -1 : 1) * frame / steps;
-      for (let cell = 0; cell < cells; cell++) {
-        const delta = cell - cells * phase;
-        const distance = delta - cells * Math.round(delta / cells);
+      for (let cell = 0; cell < 4; cell++) {
+        const delta = cell - 4 * phase;
+        const distance = delta - 4 * Math.round(delta / 4);
         const light = Math.exp(-1.3 * distance ** 2);
-        if (text) text += " ";
         text += paint(light, light > 0.58 ? "⬢" : "⬡");
       }
     }

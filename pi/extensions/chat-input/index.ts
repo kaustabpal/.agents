@@ -1,4 +1,4 @@
-import { CustomEditor, type Theme, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { CustomEditor, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TUI, EditorTheme } from "@earendil-works/pi-tui";
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
@@ -49,7 +49,6 @@ class ChatInput extends CustomEditor {
 		chatModeColorFn: (s: string) => string,
 		chatModeAccentFn: (s: string) => string,
 		companionColor: (s: string) => string,
-		private readonly getTheme: () => Theme,
 	) {
 		super(tui, theme, keybindings, { paddingX: 0 });
 		this.border = colorFn;
@@ -165,27 +164,20 @@ class ChatInput extends CustomEditor {
 			}
 		}
 
-		const theme = this.getTheme();
-		const window = theme.name === "phosphor";
-		const frame = window ? (text: string) => theme.fg("border", text) : border;
 		const edge = (left: string, right: string, line?: string) => {
 			const scroll = line && getScrollText(line);
 			const hint = scroll ? ("── " + scroll + " ").slice(0, innerWidth) : "";
-			return frame(left + hint.padEnd(innerWidth, "─") + right);
+			return border(left + hint.padEnd(innerWidth, "─") + right);
 		};
 		const mode = this.isBashMode() ? "SHELL" : isPlanModeActive() ? "PLAN" : isChatModeActive() ? "CHAT" : "";
-		const header = [edge("┌", "┐", stock[firstIdx])];
-		const side = frame("│");
-		if (window) {
-			const title = (" " + (mode || "PI")).slice(0, innerWidth).padEnd(innerWidth);
-			header.push(side + theme.bg("userMessageBg", theme.fg("accent", title)) + side);
-		} else if (width >= 20 && !getScrollText(stock[firstIdx] ?? "")) {
-			const title = border("┏") + (mode ? accent(" " + mode + " ") : "");
-			const tail = accent("╱╱╱");
-			header[0] = title + border("━".repeat(width - visibleWidth(title + tail))) + tail;
-		}
-		const bottom = !window && width >= 20 && !getScrollText(stock[lastIdx] ?? "")
-			? border("┗" + "─".repeat(innerWidth) + "┛") : edge("└", "┘", stock[lastIdx]);
+		const title = border("┏") + (mode ? accent(" " + mode + " ") : "");
+		const tail = accent("╱╱╱");
+		const top = width < 20 || getScrollText(stock[firstIdx] ?? "")
+			? edge("┌", "┐", stock[firstIdx])
+			: title + border("━".repeat(width - visibleWidth(title + tail))) + tail;
+		const bottom = width < 20 || getScrollText(stock[lastIdx] ?? "")
+			? edge("└", "┘", stock[lastIdx])
+			: border("┗" + "─".repeat(innerWidth) + "┛");
 
 		// ── companion art ──
 		const companionLines = this.buildCompanionLines(width);
@@ -202,11 +194,8 @@ class ChatInput extends CustomEditor {
 
 			const vw = visibleWidth(stock[i]!);
 			const pad = vw < contentWidth ? " ".repeat(contentWidth - vw) : "";
-			const marker = isFirstBodyLine ? accent(prefix) : " ";
-			const line = leftPad + stock[i]! + pad + rightPad;
-			body.push(window
-				? side + theme.bg("customMessageBg", leftPad + marker + theme.fg("text", line)) + side
-				: accent("┃") + leftPad + marker + line + border("┃"));
+			const prefixStr = isFirstBodyLine ? accent(prefix) : " ";
+			body.push(accent("┃") + leftPad + prefixStr + leftPad + stock[i]! + pad + rightPad + border("┃"));
 			isFirstBodyLine = false;
 		}
 
@@ -222,10 +211,9 @@ class ChatInput extends CustomEditor {
 		}
 
 		const gap = Array.from({ length: CONFIG.MENU_GAP }, () => "");
-		// Native editor coordinates include one top rule and no companion or title.
-		const offset = companionLines.length + header.length - 1;
+		const offset = companionLines.length;
 		this.boxLayout = { offset, contentWidth, menuRow: offset + body.length + 2 + gap.length };
-		return [...companionLines, ...header, ...body, bottom, ...gap, ...menu];
+		return [...companionLines, top, ...body, bottom, ...gap, ...menu];
 	}
 
 	private renderUnboxed(
@@ -327,7 +315,7 @@ export default function (pi: ExtensionAPI) {
 			const chatModeColorFn = (s: string) => applyColor(ctx.ui.theme, CONFIG.CHAT_MODE_BORDER_COLOR, s);
 			const chatModeAccentFn = (s: string) => applyColor(ctx.ui.theme, CONFIG.CHAT_MODE_PREFIX_COLOR, s);
 			const companionColorFn = (s: string) => applyColor(ctx.ui.theme, CONFIG.COMPANION_COLOR, s);
-			return new ChatInput(tui, theme, kb, colorFn, accentFn, bashColorFn, bashAccentFn, planModeColorFn, planModeAccentFn, chatModeColorFn, chatModeAccentFn, companionColorFn, () => ctx.ui.theme);
+			return new ChatInput(tui, theme, kb, colorFn, accentFn, bashColorFn, bashAccentFn, planModeColorFn, planModeAccentFn, chatModeColorFn, chatModeAccentFn, companionColorFn);
 		});
 	});
 }

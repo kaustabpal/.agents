@@ -24,7 +24,7 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 
 Orbital Lattice animates all working phases, including thinking.
 Conversation symbols occupy three columns, including spacing, and hide below 24 columns.
-The dark editor window shows the current mode in its title bar.
+The compact editor uses an orange left edge and three diagonal strokes. Shell, plan and chat modes appear in the top rule.
 Phosphor uses the Contact palette of warm white, orange and muted violet on charcoal.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Successful tool calls use an amber `⬢` and failed calls use `✗`.
