@@ -15,7 +15,7 @@ test("Phosphor resolves all colors and the context meter uses hexagons with LED 
   assert.equal(unfilledChar, "⬡");
   const cells = Array.from({ length: barWidth }, (_, i) =>
     bands.findLast(b => b.from <= i * 100 / barWidth).color);
-  assert.deepEqual(cells, [...Array(5).fill("#20DDE0"), ...Array(4).fill("#F5DA43"), ...Array(3).fill("#FF5038")]);
+  assert.deepEqual(cells, [...Array(4).fill("#20DDE0"), ...Array(4).fill("#F5DA43"), ...Array(4).fill("#FF5038")]);
   for (const band of bands) assert.notEqual(band.color, band.unfilledColor);
 });
 

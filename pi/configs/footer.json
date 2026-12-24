@@ -24,8 +24,8 @@
       "unfilledChar": "⬡",
       "bands": [
         { "from": 0, "color": "#20DDE0", "unfilledColor": "#163D40" },
-        { "from": 40, "color": "#F5DA43", "unfilledColor": "#443D1B" },
-        { "from": 75, "color": "#FF5038", "unfilledColor": "#47251E" }
+        { "from": 33.33, "color": "#F5DA43", "unfilledColor": "#443D1B" },
+        { "from": 66.66, "color": "#FF5038", "unfilledColor": "#47251E" }
       ]
     },
     "model": {
