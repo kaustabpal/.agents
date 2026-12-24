@@ -1,8 +1,8 @@
-import type { Component } from "@earendil-works/pi-tui";
+import { Text, visibleWidth, type Component } from "@earendil-works/pi-tui";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { renderDiff, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { CONFIG } from "../config.js";
-import { applyColor, shortenPath } from "../utils.js";
+import { applyColor, shortenPath, toolPrefix, errorPrefix } from "../utils.js";
 import {
   makeText, toolHeader, branchLine, expandHint,
   outputLines, getFirstTextContent, errorLabel, renderPartial, doneLabel,
@@ -146,12 +146,42 @@ export function renderBashCall(args: any, theme: Theme, ctx: any): Component {
   const maxPreview = 60;
   const preview = cmd.length > maxPreview ? cmd.slice(0, maxPreview) + "…" : cmd;
   const summary = applyColor(theme, CONFIG.tools.general.summaryColor, preview);
-  if (ctx.isPartial) {
-    const frame = ensureSpinner(ctx);
-    return makeText(ctx.lastComponent, toolHeader("Bash", summary, theme, spinnerDot(theme, frame), undefined, BASE_TITLE_COLOR) + "\n" + renderPartial(theme));
-  }
-  clearSpinner(ctx);
-  return makeText(ctx.lastComponent, toolHeader("Bash", summary, theme, undefined, ctx.isError, BASE_TITLE_COLOR));
+  const marker = ctx.isPartial ? spinnerDot(theme, ensureSpinner(ctx))
+    : ctx.isError ? errorPrefix(theme) : toolPrefix(theme);
+  if (!ctx.isPartial) clearSpinner(ctx);
+
+  // Wrap only the body so every continuation starts under the B in Bash.
+  const prefix = marker + " ";
+  const title = applyColor(theme, BASE_TITLE_COLOR, theme.bold("Bash"));
+  const status = ctx.isPartial ? new Text(renderPartial(theme), 0, 0) : undefined;
+  return hangingText(prefix, title + " " + summary, status);
+}
+
+function hangingText(prefix: string, text: string, status?: Text): Component {
+  const indent = visibleWidth(prefix);
+  const body = new Text(text, 0, 0);
+  return {
+    invalidate() {
+      body.invalidate();
+      status?.invalidate();
+    },
+    render(width: number) {
+      const pad = width > indent ? " ".repeat(indent) : "";
+      const lines = body.render(width - pad.length).map((line, i) =>
+        (i === 0 && pad ? prefix : pad) + line);
+      if (status) lines.push(...status.render(width));
+      return lines;
+    },
+  };
+}
+
+// Remove only the formatter's indent, preserving whitespace in command output.
+function bashOutput(text: string, theme: Theme): Component {
+  const prefix = branchLine("", theme);
+  const pad = " ".repeat(visibleWidth(prefix));
+  const body = text.slice(prefix.length).split("\n").map((line, i) =>
+    i && line.startsWith(pad) ? line.slice(pad.length) : line).join("\n");
+  return hangingText(prefix, body);
 }
 
 export function renderBashResult(result: any, options: { expanded: boolean; isPartial: boolean }, theme: Theme, ctx: any): Component {
@@ -167,20 +197,20 @@ export function renderBashResult(result: any, options: { expanded: boolean; isPa
       : isAborted ? "Aborted" : "Failed";
     const display = branchLine(applyColor(theme, CONFIG.tools.toolError.labelColor, statusText), theme);
     if (!options.expanded) {
-      return makeText(ctx.lastComponent, display + expandHint(theme));
+      return bashOutput(display + expandHint(theme), theme);
     }
     const styled = nonEmptyLines.map((l: string) => applyColor(theme, CONFIG.tools.general.outputColor, l));
-    return makeText(ctx.lastComponent, display + formatExpandedLines(styled, "tail", theme));
+    return bashOutput(display + formatExpandedLines(styled, "tail", theme), theme);
   }
 
   const count = nonEmptyLines.length > 0 ? { label: "lines", value: nonEmptyLines.length } : undefined;
 
   if (!options.expanded) {
-    return makeText(ctx.lastComponent, doneLabel(theme, count) + (nonEmptyLines.length > 0 ? expandHint(theme) : ""));
+    return bashOutput(doneLabel(theme, count) + (nonEmptyLines.length > 0 ? expandHint(theme) : ""), theme);
   }
 
   const styled = nonEmptyLines.map((l: string) => applyColor(theme, CONFIG.tools.general.outputColor, l));
-  return makeText(ctx.lastComponent, doneLabel(theme, count) + formatExpandedLines(styled, "tail", theme));
+  return bashOutput(doneLabel(theme, count) + formatExpandedLines(styled, "tail", theme), theme);
 }
 
 // --- Edit tool ---
