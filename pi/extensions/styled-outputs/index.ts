@@ -1,4 +1,5 @@
-import { inset, transcript } from "../orbit.js";
+import { compactRenderer } from "./components/compact.js";
+import { guideTool, inset, transcript } from "../orbit.js";
 import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
@@ -138,10 +139,28 @@ export default function styledOutputs(pi: ExtensionAPI) {
   // --- Patch ToolExecutionComponent (conditionally apply bg) ---
   const toolProto = ToolExecutionComponent.prototype as any;
   if (!toolProto[PATCH_FLAG]) {
+    const renderTool = toolProto.render;
+    const cache = new WeakMap<object, { source: readonly string[]; marker?: string; lines: string[] }>();
+    const styled = new Set(["read", "edit", "write", "bash", "ls"]);
+    const compact = new Set(["codemode", "fetch", "fetch_content"]);
+    toolProto.render = function(width: number) {
+      const t = currentTheme;
+      if (!t || !inset(width) || this.imageComponents?.length) return renderTool.call(this, width);
+      const native = !styled.has(this.toolName) && !!originalGetCallRenderer.call(this);
+      const lines = renderTool.call(this, native ? width - 3 : width);
+      const marker = !native ? undefined : this.isPartial ? t.fg("accent", "⬡")
+        : this.result?.isError ? t.fg("error", "✗") : t.fg("success", "⬢");
+      const cached = cache.get(this);
+      if (cached && cached.source === lines && cached.marker === marker) return cached.lines;
+      const guided = guideTool(t, lines, marker);
+      cache.set(this, { source: lines, marker, lines: guided });
+      return guided;
+    };
+
     const originalUpdateDisplay = toolProto.updateDisplay;
     toolProto.updateDisplay = function patchedUpdateDisplay() {
       const savedResult = this.result;
-      if (this.isPartial) this.result = undefined;
+      if (this.isPartial && this.toolName !== "codemode") this.result = undefined;
       originalUpdateDisplay.call(this);
       this.result = savedResult;
       if (this.contentBox) {
@@ -165,6 +184,7 @@ export default function styledOutputs(pi: ExtensionAPI) {
     const originalGetCallRenderer = toolProto.getCallRenderer;
     toolProto.getCallRenderer = function patchedGetCallRenderer() {
       const renderer = originalGetCallRenderer.call(this);
+      if (renderer && compact.has(this.toolName)) return compactRenderer(this.toolName, renderer, false);
       if (renderer !== undefined) return renderer;
       const name = this.toolName;
       if (WEB_TOOLS.has(name)) {
@@ -179,6 +199,7 @@ export default function styledOutputs(pi: ExtensionAPI) {
     const originalGetResultRenderer = toolProto.getResultRenderer;
     toolProto.getResultRenderer = function patchedGetResultRenderer() {
       const renderer = originalGetResultRenderer.call(this);
+      if (renderer && compact.has(this.toolName)) return compactRenderer(this.toolName, renderer, true);
       if (renderer !== undefined) return renderer;
       const name = this.toolName;
       if (WEB_TOOLS.has(name)) {
@@ -294,7 +315,8 @@ export default function styledOutputs(pi: ExtensionAPI) {
     const origRender = bashExecProto.render;
     bashExecProto.render = function patchedRender(width: number) {
       this.updateDisplay();
-      return origRender.call(this, width);
+      const lines = origRender.call(this, width);
+      return currentTheme && inset(width) ? guideTool(currentTheme, lines) : lines;
     };
 
     // Replace updateDisplay with styled version matching tool call pattern

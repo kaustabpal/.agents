@@ -28,6 +28,8 @@ The editor and footer show their content directly. Shell mode adds a small headi
 Phosphor uses the Contact palette of warm white, orange and muted violet on charcoal.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Successful tool calls use an amber `⬢` and failed calls use `✗`.
+Muted guides group tool output and fenced reply code. Ordinary prose stays unruled.
+Use Ctrl+O to expand codemode scripts, nested calls and fetch details. Errors remain visible.
 Use `/reload` after an update. For a matching terminal background, the preview uses `#101011`.
 
 ## Dependencies

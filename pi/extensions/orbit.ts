@@ -24,5 +24,25 @@ export function transcript(theme: Theme, role: Lane, glyph: string, width: numbe
   const paint = (s: string) => theme.fg(colors[role], s);
   const lead = " " + paint(glyph) + " ";
   const rest = " ".repeat(pad);
-  return raw.map((line, i) => (i === first ? lead : rest) + line);
+  const guide = " " + theme.fg("borderMuted", "│") + " ";
+  let code = false;
+  return raw.map((line, i) => {
+    const fence = role === "PI" && stripTerminalSequences(line).trimStart().startsWith("```");
+    const prefix = i === first ? lead : code || fence ? guide : rest;
+    if (fence) code = !code;
+    return prefix + line;
+  });
+}
+
+// Native tools supply their own body. Styled tools already reserve a marker
+// column, so replace one blank cell there instead of adding a second gutter.
+export function guideTool(theme: Theme, raw: readonly string[], marker?: string) {
+  const first = raw.findIndex(line => stripTerminalSequences(line).trim());
+  const bar = theme.fg("borderMuted", "│");
+  return raw.map((line, i) => {
+    if (first < 0 || i < first) return line;
+    if (marker) return " " + (i === first ? marker : bar) + " " + line;
+    if (i === first) return line;
+    return line.replace(/^( (?:\x1b\[[0-9;]*m)*) /, (_, start) => start + bar);
+  });
 }
