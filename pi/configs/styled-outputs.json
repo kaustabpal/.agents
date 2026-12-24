@@ -2,6 +2,7 @@
   "assistantMessage": { "prefix": "⬢", "color": "accent" },
   "thinkingMessage": { "prefix": "⬡", "prefixColor": "muted", "messageColor": "thinkingText" },
   "tools": {
+    "toolSuccess": { "prefix": ">" },
     "toolSpinnerPrefix": { "prefixChars": ["·", "·", "⬡", "⬡", "⬢", "⬢"], "color": "accent" },
     "toolBranch": { "prefix": "  ", "color": "border" },
     "general": {

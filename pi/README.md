@@ -27,7 +27,7 @@ Conversation symbols occupy three columns, including spacing, and hide below 24 
 The editor and footer show their content directly. Shell mode adds a small heading to the frame.
 Phosphor uses the Contact palette of warm white, orange and muted violet on charcoal.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
-Tool outcomes retain a check or cross so color is never the only cue.
+Successful tool calls use `>` and failed calls use `✗`.
 Use `/reload` after an update. For a matching terminal background, the preview uses `#101011`.
 
 ## Dependencies
