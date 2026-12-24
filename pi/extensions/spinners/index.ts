@@ -19,6 +19,7 @@ export default function spinners(pi: ExtensionAPI) {
   let timer: ReturnType<typeof setInterval> | undefined;
 
   let frames: string[] = [];
+  let columns = 0;
   let imageId: number | undefined;
   let wave = false;
 
@@ -33,7 +34,8 @@ export default function spinners(pi: ExtensionAPI) {
       catch { return text; }
     };
     const elapsed = duration(Date.now() - started);
-    const tokens = characters ? ` · ↓ ~${Math.ceil(characters / 4).toLocaleString("en-US")} tokens` : "";
+    const estimate = Math.ceil(characters / 4).toLocaleString("en-US");
+    const tokens = !characters ? "" : columns < 56 ? ` ↓~${estimate}` : ` · ↓ ~${estimate} tokens`;
     let signal = "";
     if (wave) {
       // Reserve the loader margins, phase label, separator, elapsed time and any output estimate.
@@ -72,25 +74,30 @@ export default function spinners(pi: ExtensionAPI) {
     if (!ctx.hasUI) return;
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
     ctx.ui.setHiddenThinkingLabel(`⬡  ${key} to expand`);
-    const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
-    // Keep Phosphor activity colors independent of the monochrome tool and alert colors.
-    const phosphor = ctx.ui.theme.name === "phosphor";
-    frames = makeFrames(ctx.ui.theme, {
-      bands: [
-        { from: 0, color: phosphor ? "thinkingMedium" : "accent", unfilledColor: "#503529" },
-        { from: 33, color: phosphor ? "thinkingXhigh" : "warning", unfilledColor: "#494036" },
-        { from: 66, color: phosphor ? "thinkingMax" : "error", unfilledColor: "#4c3331" },
-      ],
-    });
+    updateFrames(ctx);
     indicator(ctx, false);
   });
+
+  function updateFrames(ctx: ExtensionContext) {
+    columns = process.stdout.columns ?? 80;
+    const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
+    frames = makeFrames(ctx.ui.theme, {
+      bands: [
+        { from: 0, color: "accent", unfilledColor: "#503529" },
+        { from: 33, color: "warning", unfilledColor: "#494036" },
+        { from: 66, color: "error", unfilledColor: "#4c3331" },
+      ],
+    }, columns);
+  }
 
   // Only the thinking phase needs live graphics. Pi animates the other phases.
   pi.on("turn_start", (_, ctx) => {
     if (!ctx.hasUI) return;
     started ||= Date.now();
     characters = 0;
-    if (wave) indicator(ctx, false);
+    const resized = columns !== (process.stdout.columns ?? 80);
+    if (resized) updateFrames(ctx);
+    if (wave || resized) indicator(ctx, false);
     label = "Working";
     clearInterval(timer);
     timer = setInterval(() => refresh(ctx), 1000);

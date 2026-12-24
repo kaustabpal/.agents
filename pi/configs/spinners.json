@@ -1,7 +1,7 @@
 {
   "animation": "orbital",
   "themeTokens": {
-    "verb": "thinkingMedium",
+    "verb": "accent",
     "separator": "border",
     "status": "muted",
     "separatorIcon": "│"
