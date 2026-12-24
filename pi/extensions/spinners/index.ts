@@ -73,12 +73,13 @@ export default function spinners(pi: ExtensionAPI) {
     const key = getKeybindings().getKeys("app.thinking.toggle")[0] ?? "ctrl+t";
     ctx.ui.setHiddenThinkingLabel(`⬡  ${key} to expand`);
     const makeFrames = animation === "pulse" ? pulseFrames : orbitalFrames;
-    // Activity follows the theme independently of context usage.
+    // Keep Phosphor activity colors independent of the monochrome tool and alert colors.
+    const phosphor = ctx.ui.theme.name === "phosphor";
     frames = makeFrames(ctx.ui.theme, {
       bands: [
-        { from: 0, color: "accent", unfilledColor: "#503529" },
-        { from: 33, color: "warning", unfilledColor: "#494036" },
-        { from: 66, color: "error", unfilledColor: "#4c3331" },
+        { from: 0, color: phosphor ? "thinkingMedium" : "accent", unfilledColor: "#503529" },
+        { from: 33, color: phosphor ? "thinkingXhigh" : "warning", unfilledColor: "#494036" },
+        { from: 66, color: phosphor ? "thinkingMax" : "error", unfilledColor: "#4c3331" },
       ],
     });
     indicator(ctx, false);

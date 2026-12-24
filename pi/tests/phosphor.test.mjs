@@ -32,3 +32,19 @@ test("the status line and tool markers reference valid theme tokens", () => {
   }
   assert.notEqual(output.assistantMessage.prefix, prefix);
 });
+
+test("Caliper keeps color confined to selection, search and reasoning", () => {
+  const rgb = key => vars[colors[key]];
+  for (const key of Object.keys(colors)) {
+    if (key.startsWith("thinking")) continue;
+    if (key === "selectedBg" || key === "searchMatchBg") {
+      assert.equal(rgb(key), "#f36f16");
+    } else {
+      assert.match(rgb(key), /^#([0-9a-f]{2})\1\1$/i, key);
+    }
+  }
+  assert.deepEqual(["thinkingText", "thinkingOff", "thinkingMinimal", "thinkingLow",
+    "thinkingMedium", "thinkingHigh", "thinkingXhigh", "thinkingMax"].map(rgb),
+    ["#a69dbb", "#8a8a8a", "#9d9d9d", "#b5b5b5", "#e58158", "#a69dbb", "#d1aa7d", "#f17b6d"]);
+  assert.equal(rgb(spinner.themeTokens.verb), "#e58158");
+});
