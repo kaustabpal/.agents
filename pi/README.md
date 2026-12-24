@@ -25,12 +25,12 @@ segments for extensions that are not loaded (chat-mode, plan-mode, caveman).
 Orbital Lattice animates all working phases, including thinking.
 Conversation symbols occupy three columns, including spacing, and hide below 24 columns.
 The editor and footer show their content directly. Shell mode adds a small heading to the frame.
-Phosphor uses the Contact palette of warm white, orange and muted violet on charcoal.
+Phosphor uses neutral grays and orange from the self-attention walkthrough, with separate activity and status colors.
 Hollow hexagons mark reasoning, filled hexagons mark replies, and chevrons mark input.
 Successful tool calls use an amber `⬢` and failed calls use `✗`.
 Muted guides group tool output and fenced reply code. Ordinary prose stays unruled.
 Use Ctrl+O to expand codemode scripts, nested calls and fetch details. Errors remain visible.
-Use `/reload` after an update. For a matching terminal background, the preview uses `#101011`.
+Use `/reload` after an update. The reference background is `#000000`. Pi leaves the terminal background unchanged.
 
 ## Dependencies
 
