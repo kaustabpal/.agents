@@ -81,7 +81,7 @@ export default function spinners(pi: ExtensionAPI) {
         { from: 33, color: "warning", unfilledColor: "#494036" },
         { from: 66, color: "error", unfilledColor: "#4c3331" },
       ],
-    });
+    }, process.env.TERM_PROGRAM?.toLowerCase());
     indicator(ctx, false);
   });
 

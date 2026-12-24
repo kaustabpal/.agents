@@ -27,6 +27,9 @@ test("orbital highlights wrap in opposite directions in three fixed color bands"
   }));
   const frames = orbitalFrames(theme, { bands });
   assert.equal(frames.length, 45);
+  const rex = orbitalFrames(theme, { bands }, "rex");
+  assert.deepEqual(rex, frames.map(frame => frame.replaceAll("⬢", "\u{F02D8}").replaceAll("⬡", "\u{F02D9}")));
+  assert.deepEqual(orbitalFrames(theme, { bands }, "unknown"), frames);
   for (const frame of frames) {
     assert.match(plain(frame), /^[⬡⬢]{12}$/);
     assert.ok(frame.endsWith("\x1b[0m"));
