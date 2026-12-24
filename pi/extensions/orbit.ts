@@ -23,7 +23,6 @@ export function transcript(theme: Theme, role: Lane, glyph: string, width: numbe
   const first = raw.findIndex(line => stripTerminalSequences(line).trim());
   const paint = (s: string) => theme.fg(colors[role], s);
   const lead = " " + paint(glyph) + " ";
-  const rest = " ".repeat(pad - 2) + theme.fg("borderMuted", "│ ");
-  return raw.map((line, i) => (i < first || first < 0 || (role === "YOU" && !stripTerminalSequences(line).trim()) ? " ".repeat(pad)
-    : i === first ? lead : rest) + line);
+  const rest = " ".repeat(pad);
+  return raw.map((line, i) => (i === first ? lead : rest) + line);
 }
