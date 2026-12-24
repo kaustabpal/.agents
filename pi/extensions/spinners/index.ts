@@ -24,7 +24,7 @@ export default function spinners(pi: ExtensionAPI) {
 
   function indicator(ctx: ExtensionContext, active: boolean) {
     wave = active;
-    ctx.ui.setWorkingIndicator({ frames: wave ? [""] : frames, intervalMs: 65 });
+    ctx.ui.setWorkingIndicator({ frames: wave ? [""] : frames, intervalMs: animation === "pulse" ? 65 : 240 });
   }
 
   function refresh(ctx: ExtensionContext) {

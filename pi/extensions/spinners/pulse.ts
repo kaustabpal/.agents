@@ -19,16 +19,15 @@ export function orbitalFrames(theme: Theme, bar: StatusLineSegmentOptions["conte
   // Rex bundles the Material Design pair with matching, edge-to-edge glyph bounds.
   const [solid, outline] = terminal === "rex" ? ["\u{F02D8}", "\u{F02D9}"] : ["⬢", "⬡"];
   const rings = [0, 50, 100].map(position => cellPainter(theme, bar, position));
-  const steps = 45;
-  return Array.from({ length: steps }, (_, frame) => {
+  const starts = [0, 1, 3];
+  return Array.from({ length: 12 }, (_, frame) => {
     let text = "";
     for (const [ring, paint] of rings.entries()) {
-      const phase = ring / 3 + (ring === 1 ? -1 : 1) * frame / steps;
+      // Advance one ring per tick, including the transition back to frame zero.
+      const ticks = Math.floor((frame + ring) / 3);
+      const active = (starts[ring] + (ring === 1 ? -ticks : ticks) + 4) % 4;
       for (let cell = 0; cell < 4; cell++) {
-        const delta = cell - 4 * phase;
-        const distance = delta - 4 * Math.round(delta / 4);
-        const light = Math.exp(-1.3 * distance ** 2);
-        text += paint(light, light > 0.58 ? solid : outline);
+        text += cell === active ? paint(1, solid) : paint(0, outline);
       }
     }
     return text + "\x1b[0m";
