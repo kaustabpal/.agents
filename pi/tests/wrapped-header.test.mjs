@@ -178,7 +178,7 @@ test("card shows inference health, projects between divider, and condensed total
   assert.match(text, /100\.0% success · 0 compactions/);
   const metaRow = lines.find((l) => l.includes("total tokens"));
   assert.ok(metaRow, "meta row rendered");
-  assert.match(metaRow, /2m active/);
+  assert.match(metaRow, /5s generation time/);
   assert.match(metaRow, /10\.0k total tokens/);
   const throughputRow = lines.find((l) => l.includes("throughput"));
   assert.ok(throughputRow, "throughput row rendered");
@@ -276,6 +276,7 @@ test("model health can be scoped to the active model with display name", async (
     assert.doesNotMatch(text, /deepseek-v4-flash-vision-exp/);
     assert.match(text, /92\.7%/);
     assert.match(text, /166\.7 tok\/s/);
+    assert.match(text, /9s generation time/);
     assert.match(text, /29\.0k total tokens/);
   } finally {
     rmSync(root, { recursive: true, force: true });
