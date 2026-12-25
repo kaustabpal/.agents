@@ -11,6 +11,7 @@
       "./extensions/artifacts/index.ts",
       "./extensions/chat-input/index.ts",
       "./extensions/copy-block/index.ts",
+      "./extensions/wrapped/index.ts",
       "./extensions/spinners/index.ts",
       "./extensions/startup/index.ts",
       "./extensions/env-loader/index.ts",
