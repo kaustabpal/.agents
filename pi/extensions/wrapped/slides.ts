@@ -116,21 +116,35 @@ function cardCover(stats: WrappedStats, state: StoryLoadState, theme: Theme, wid
   return lines;
 }
 
-// ─── Card 2: Holographic Archetype ────────────────────────────────────────
+// ─── Card 2: Coding Archetype ─────────────────────────────────────────────
 
 function cardArchetype(state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
   const s = state.story;
   const lines: string[] = [];
   lines.push(centerLine(theme.fg("dim", "YOUR CODING ARCHETYPE"), width));
-  lines.push("");
   lines.push(centerLine(shimmerText(s.archetypeTitle.toUpperCase(), t), width));
-  lines.push(centerLine(theme.fg("thinkingText", `✦  ${s.archetypeRarity}  ✦`), width));
+  lines.push(centerLine(theme.fg("thinkingText", `✦  ${s.archetypeRarity.toUpperCase()}  ✦`), width));
   lines.push("");
-  for (const l of wrapTextWithAnsi(theme.fg("text", `"${s.archetypeTagline}"`), Math.max(16, Math.min(width - 4, 68)))) {
+
+  const readWidth = Math.max(20, Math.min(width - 6, 68));
+  for (const l of wrapTextWithAnsi(theme.fg("text", s.archetypeTagline), readWidth)) {
     lines.push(centerLine(l, width));
   }
+
   lines.push("");
-  lines.push(...chipRow(theme, s.archetypeTraits, width, ["accent", "warning", "thinkingText"]));
+  const tones: ThemeColor[] = ["accent", "warning", "thinkingText"];
+  const blockW = Math.max(24, Math.min(width - 6, 72));
+  const leftPad = " ".repeat(Math.max(2, Math.floor((width - blockW) / 2)));
+  const textW = Math.max(16, blockW - 3);
+
+  lines.push(leftPad + theme.fg("dim", "THE TYPE WHO…"));
+  for (let i = 0; i < s.archetypeTraits.length; i++) {
+    const bullet = theme.fg(tones[i % tones.length], "◆  ");
+    const wrapped = wrapTextWithAnsi(theme.fg("muted", s.archetypeTraits[i]), textW);
+    for (let j = 0; j < wrapped.length; j++) {
+      lines.push(leftPad + (j === 0 ? bullet : "   ") + wrapped[j]);
+    }
+  }
   return lines;
 }
 

@@ -5,7 +5,7 @@ import { type Message, uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import type { WrappedStats, WrappedStory } from "./types.js";
 
-const STORY_CACHE_VERSION = 1;
+const STORY_CACHE_VERSION = 2;
 
 interface StoryCacheFile {
   version: number;
@@ -18,10 +18,14 @@ Return ONLY valid JSON matching this exact shape (no markdown code fences, no co
 {
   "headline": "Short punchy 3-6 word title for their year (no emojis)",
   "subhead": "One vivid sentence capturing their year in motion",
-  "archetypeTitle": "Memorable 2-4 word mythic coding archetype (e.g. 'Midnight Systems Alchemist', 'Nocturnal Craft Commander')",
-  "archetypeRarity": "Playful collector rarity tag (e.g. 'Top 3% Night-Shift Architect' or 'Ultra Rare · Foil Edition')",
-  "archetypeTagline": "One sharp sentence defining how they build",
-  "archetypeTraits": ["Trait 1", "Trait 2", "Trait 3"],
+  "archetypeTitle": "Original 2-4 word developer archetype invented strictly from this user's real work and habits. NEVER use cliché words: Alchemist, Wizard, Ninja, Guru, Architect, Commander, Maestro, Maverick, Virtuoso",
+  "archetypeRarity": "Three uppercase behavioral tags separated by ' · ' capturing their real coding DNA (<RHYTHM> · <STYLE> · <SCOPE>). NEVER use fake game rarity words like Rare, Epic, Legendary, or Foil",
+  "archetypeTagline": "Two sharp, perceptive sentences explaining HOW this specific person thinks, steers the agent, and decides when work is good enough (max 165 chars). Grounded and observant — no generic poetry or clichés",
+  "archetypeTraits": [
+    "Sharp behavioral observation #1 grounded in a real habit from their logs (start with a present-tense verb, max 68 chars, completes 'The type who...')",
+    "Sharp behavioral observation #2 grounded in a real habit or workflow pattern (start with a present-tense verb, max 68 chars)",
+    "Sharp behavioral observation #3 grounded in their real projects, clock, or steering style (start with a present-tense verb, max 68 chars)"
+  ],
   "eras": [
     { "name": "Era title (2-4 words)", "vibe": "2-3 word mood tag", "blurb": "One punchy sentence about what they actually built in this era, naming real projects/themes." },
     { "name": "...", "vibe": "...", "blurb": "..." },
@@ -110,15 +114,53 @@ export function buildFallbackStory(stats: WrappedStats): WrappedStory {
     ? `An unbroken ${stats.longestStreak}-day streak across ${stats.topProjects.length} workspaces — pure momentum.`
     : `${stats.sessions} sessions across ${stats.topProjects.length} workspaces, with ${h.multiProjectDays} multi-repo juggling days.`;
 
+  const rhythmTag = h.lateNightRatio >= 25
+    ? "NOCTURNAL"
+    : h.earliestMorningTime && h.lateNightRatio < 10
+      ? "EARLY-RISER"
+      : "DAY-SHIFT";
+  const styleTag = h.revertMentions >= 5
+    ? "TASTE-FIRST"
+    : h.avgPromptWords >= 45
+      ? "SPEC-DRIVEN"
+      : h.questionRatio >= 30
+        ? "INQUISITIVE"
+        : "RAPID-LOOP";
+  const scopeTag = stats.topProjects.length >= 6
+    ? "MULTI-REPO"
+    : stats.topProjects.length <= 2
+      ? "DEEP-FOCUS"
+      : "CROSS-STACK";
+
+  const trait1 = h.revertMentions >= 4
+    ? `Reverts a whole direction without hesitation when it feels slightly off (${h.revertMentions}x).`
+    : h.refactorMentions >= 5
+      ? `Keeps auditing and polishing code long after the first working draft (${h.refactorMentions}x).`
+      : `Pushes ${topTool} and ${secondTool} in tight verification loops until it lands clean.`;
+
+  const trait2 = h.lateNightRatio >= 25 && h.latestNightTime
+    ? `Hits peak flow around ${formatHour(stats.peakHour)} and still ships dispatches at ${h.latestNightTime}.`
+    : h.earliestMorningTime && h.lateNightRatio < 10
+      ? `Gets real building done early — earliest session kicked off at ${h.earliestMorningTime}.`
+      : `Locks into steady ${formatHour(stats.peakHour)} sessions across ${stats.activeDays} active days.`;
+
+  const trait3 = h.multiProjectDays >= 3
+    ? `Juggles ${stats.topProjects.length} workspaces — hopped across 3+ repos on ${h.multiProjectDays} days.`
+    : h.longestPromptWords >= 300
+      ? `Steers with concise nudges, then drops a ${h.longestPromptWords.toLocaleString("en-US")}-word deep spec when it counts.`
+      : `Stays locked in on ${topProj} across ${stats.topProjects[0]?.sessions ?? stats.sessions} focused sessions.`;
+
+  const archetypeRead = h.revertMentions >= 4
+    ? `You treat Pi like a high-speed studio partner — moving fast across ${topProj}, judging output with a sharp eye, and never settling for "good enough."`
+    : `You run tight, intentional sessions anchored around ${topProj}, letting ${topTool} do the heavy lifting while you steer the direction.`;
+
   return {
     headline: `${stats.scopeLabel}: Built in the Glow`,
-    subhead: `${stats.sessions} sessions of late-night shipping, sharp pivots, and relentless craft.`,
+    subhead: `${stats.sessions} sessions of shipping, sharp pivots, and relentless craft.`,
     archetypeTitle: stats.archetype.title,
-    archetypeRarity: h.lateNightRatio >= 25 ? "Rare · Midnight Foil Edition" : "Collector · Phosphor Edition",
-    archetypeTagline: stats.archetype.tagline,
-    archetypeTraits: stats.archetype.reasons.length > 0
-      ? stats.archetype.reasons
-      : [`Peak at ${formatHour(stats.peakHour)}`, `${stats.longestStreak}-day streak`, `${topTool}-first builder`],
+    archetypeRarity: `${rhythmTag} · ${styleTag} · ${scopeTag}`,
+    archetypeTagline: archetypeRead,
+    archetypeTraits: [trait1, trait2, trait3],
     eras: [
       {
         name: `The ${topProj} Arc`,
