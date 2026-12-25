@@ -1,29 +1,52 @@
 # Pi automatic session names
 
-The first substantive request gets a short local title. Greetings and brief
-acknowledgements are skipped. Pi and Rex continue to use the same session name.
+Port of oh-my-pi's session title generator (`can1357/oh-my-pi`:
+`packages/coding-agent/src/utils/title-generator.ts`, `title-card.ts`,
+`tiny/text.ts`, `tiny/message-preproc.ts`, and its title prompts).
 
-After Pi finishes and stays idle for 2.5 seconds, the extension can refine the
-title on Spark. A second automatic request is reserved for a likely change of
-task. Starting more work cancels a pending request. Existing named sessions
-without an ownership record and manual renames are left alone.
+## Behavior
 
-Use `/retitle` while idle to request a new title for this session, including
-an old or manually named session. This explicitly permits renaming and costs
-one additional request. Use Pi's manual naming command to pin a title again.
+- **First substantive request**: greetings, acknowledgements, filler, and
+  attachment-only messages defer titling. The first real operator message arms
+  the title request.
+- **Fork (default)**: once the assistant reply starts, a side request over the
+  conversation (system prompt, history, and oh-my-pi's `title-fork.md` prompt),
+  using the session model and its thinking level, asks for a card title:
+  `<emoji> <CODE>: <3-6 word imperative title>` (for example
+  `🧪 RETRY: Fix retry queue dropping jobs`).
+- **Fallback**: if the fork declines or fails, oh-my-pi's `title-system.md`
+  title model runs on the user's message (prompt-example copies, sentinels,
+  and overlong replies are rejected). Plain titles get a card from
+  `title-card.md`.
+- **Deferred titles**: when the first message is low-signal or attachment-only,
+  the title is generated from a `<chat>` transcript once the assistant reply
+  reaches 40 words, anchored by the opening and latest user requests.
+- **Casing reconciliation** keeps the user's own casing for names and acronyms
+  (`CNPG`, `TinyVMM`, `iOS`) and fixes model casing artifacts.
+- **Manual names win**: a `/name` rename cancels any in-flight title request and
+  is never overwritten. The generated title is stored in session metadata so it
+  can be refreshed on request.
+- **`/retitle`**: regenerate the title from recent conversation, including for a
+  manually named session; an existing card (emoji + code) is kept.
+
+Oh-my-pi's `title.icons` style is fixed to `emoji` here: its default
+`nf+emoji` needs a 248 KB Nerd Fonts glyph catalog that is not bundled. The
+judge-based drift refresh (`title.refreshAfterPrompts`, off by default in
+oh-my-pi) and todo-replan refresh are not replicated.
 
 ## Budget and privacy
 
-- At most two automatic attempts per session, including failed requests.
-  The count and automatic title are stored as Pi custom metadata.
-- Only the active `spark-ds41f` provider receives naming requests. Other models
-  use the local fallback. No additional service or embedding model is required.
-- Each request includes a fixed instruction and up to 720 bytes of JSON with
-  the project basename, current title, excerpts from up to two user requests
-  and the latest relevant final answer. Tool results and thinking blocks are
-  excluded. Prose excerpts can still contain sensitive text.
-- Reasoning is disabled, output is capped at 24 tokens, retries are disabled,
-  and the client cancels after 10 seconds. Failures leave the title in place.
+- The fork runs on the active session model (one extra request per title, with
+  `disableContinuation` and the session's cache identity). Fallback and card
+  requests use the same model with reasoning off, temperature 0, a 1024-token
+  cap, and a 10-second abort timeout; the fork aborts after 15 seconds.
+- Conversation text, including tool calls/results in the fork context, is sent
+  to the configured model provider.
+- Automatic titling runs in interactive and RPC modes only, and can be disabled
+  with `PI_NO_TITLE=1`.
 
-Run `node --test tests/auto-session-name.test.mjs` from the Pi package root
-with Node 24. The tests use a mock model and clock.
+## Tests
+
+```sh
+node --test tests/auto-session-name.test.mjs
+```
