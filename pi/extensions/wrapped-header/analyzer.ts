@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, type Dirent } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -14,7 +14,7 @@ import type {
   WrappedStats,
 } from "./types.js";
 
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const ACTIVE_GAP_CAP_MS = 15 * 60_000;
 
 interface CachePayload {
@@ -66,7 +66,7 @@ function collectJsonlFiles(rootDir: string): Array<{ filePath: string; mtimeMs: 
   const stack = [rootDir];
   while (stack.length > 0) {
     const dir = stack.pop()!;
-    let entries;
+    let entries: Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
@@ -137,6 +137,7 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
   let cost = 0;
   let generationMs = 0;
   let durationSamples = 0;
+  const turnDurations: number[] = [];
   let thinkingBlocks = 0;
   let toolCallsTotal = 0;
   let toolErrorsTotal = 0;
@@ -269,7 +270,11 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
           totalTokens += tot;
           cost += msgCost;
 
-          const m = (models[modelName] ??= { turns: 0, tokens: 0, outputTokens: 0, cost: 0 });
+          let m = models[modelName];
+          if (m === undefined) {
+            m = { turns: 0, tokens: 0, outputTokens: 0, cost: 0 };
+            models[modelName] = m;
+          }
           m.turns++;
           m.tokens += tot;
           m.outputTokens += out;
@@ -282,6 +287,7 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
           if (typeof msg.durationMs === "number" && Number.isFinite(msg.durationMs) && msg.durationMs > 0 && msg.durationMs < 3_600_000) {
             generationMs += msg.durationMs;
             durationSamples++;
+            turnDurations.push(msg.durationMs);
           }
 
           if (Array.isArray(msg.content)) {
@@ -344,6 +350,7 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
     cost,
     generationMs,
     durationSamples,
+    turnDurations,
     thinkingBlocks,
     toolCallsTotal,
     toolErrorsTotal,
@@ -529,23 +536,27 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   saveCache(cachePath, nextCache);
 
   const availableYears = [...new Set(allDigests.map((d) => d.year))].sort((a, b) => b - a);
-  const windowCutoff = options.windowDays !== undefined
-    ? Date.now() - options.windowDays * 86_400_000
-    : undefined;
+  let windowCutoff: number | undefined;
+  if (typeof options.windowDays === "number") {
+    windowCutoff = Date.now() - options.windowDays * 86_400_000;
+  }
   let targetYear: number | null;
   let scopeLabel: string;
-  if (windowCutoff !== undefined) {
+  if (typeof windowCutoff === "number") {
     targetYear = null;
     scopeLabel = `Last ${options.windowDays} Days`;
   } else {
     targetYear = options.year === undefined ? new Date().getFullYear() : options.year;
     scopeLabel = targetYear === null ? "All Time" : String(targetYear);
   }
-  const scoped = windowCutoff !== undefined
-    ? allDigests.filter((d) => d.lastTs >= windowCutoff)
-    : targetYear === null
-      ? allDigests
-      : allDigests.filter((d) => d.year === targetYear);
+  let scoped: SessionDigest[];
+  if (typeof windowCutoff === "number") {
+    scoped = allDigests.filter((d) => d.lastTs >= windowCutoff);
+  } else if (targetYear === null) {
+    scoped = allDigests;
+  } else {
+    scoped = allDigests.filter((d) => d.year === targetYear);
+  }
 
   let firstTs = Number.POSITIVE_INFINITY;
   let lastTs = 0;
@@ -586,6 +597,7 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   const monthlyTokens = new Array<number>(12).fill(0);
   const monthlySessions = new Array<number>(12).fill(0);
 
+  const allTurnDurations: number[] = [];
   let marathonSession: MarathonSession | null = null;
 
   for (const s of scoped) {
@@ -604,6 +616,7 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     activeMs += s.activeMs;
     generationMs += s.generationMs;
     durationSamples += s.durationSamples;
+    for (const d of s.turnDurations ?? []) allTurnDurations.push(d);
     thinkingBlocks += s.thinkingBlocks;
     toolCallsTotal += s.toolCallsTotal;
     toolErrorsTotal += s.toolErrorsTotal;
@@ -666,7 +679,11 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
       thinkingLevelMap.set(level, (thinkingLevelMap.get(level) ?? 0) + count);
     }
 
-    const day = (dailyActivity[s.date] ??= { date: s.date, sessions: 0, turns: 0, tokens: 0, projects: [] });
+    let day = dailyActivity[s.date];
+    if (day === undefined) {
+      day = { date: s.date, sessions: 0, turns: 0, tokens: 0, projects: [] };
+      dailyActivity[s.date] = day;
+    }
     day.sessions++;
     day.turns += s.assistantTurns;
     day.tokens += s.totalTokens;
@@ -723,6 +740,13 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   const cacheHitRate = promptTokens > 0 ? (cacheReadTokens / promptTokens) * 100 : 0;
   const toolSuccessRate = toolCallsTotal > 0 ? Math.max(0, ((toolCallsTotal - toolErrorsTotal) / toolCallsTotal) * 100) : 100;
   const avgTurnMs = durationSamples > 0 ? generationMs / durationSamples : 0;
+  allTurnDurations.sort((a, b) => a - b);
+  const pickTurn = (p: number) => allTurnDurations.length > 0
+    ? allTurnDurations[Math.min(allTurnDurations.length - 1, Math.floor(p * (allTurnDurations.length - 1)))]
+    : 0;
+  const medianTurnMs = pickTurn(0.5);
+  const p95TurnMs = pickTurn(0.95);
+  const maxTurnMs = allTurnDurations.length > 0 ? allTurnDurations[allTurnDurations.length - 1] : 0;
 
   const totalWeekTurns = weekdayActivity.reduce((a, b) => a + b, 0) || 1;
   const weekendRatio = ((weekdayActivity[0] + weekdayActivity[6]) / totalWeekTurns) * 100;
@@ -740,8 +764,8 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     weekendRatio: Math.round(weekendRatio),
     lateNightRatio: Math.round(lateNightRatio),
     multiProjectDays: dayList.filter((d) => d.projects.length >= 3).length,
-    latestNightTime: latestNightMin !== null ? formatMinuteOfDay(latestNightMin) : null,
-    earliestMorningTime: earliestMorningMin !== null ? formatMinuteOfDay(earliestMorningMin) : null,
+    latestNightTime: latestNightMin === null ? null : formatMinuteOfDay(latestNightMin),
+    earliestMorningTime: earliestMorningMin === null ? null : formatMinuteOfDay(earliestMorningMin),
   };
 
   // Sample up to 45 diverse, high-signal session titles across the year.
@@ -782,6 +806,9 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     activeMs,
     generationMs,
     avgTurnMs,
+    medianTurnMs,
+    p95TurnMs,
+    maxTurnMs,
     thinkingBlocks,
     toolCallsTotal,
     toolErrorsTotal,

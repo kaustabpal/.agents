@@ -2,15 +2,15 @@
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
  * One card covering the rolling 30 days: local model health (cache hit,
- * throughput, input/output tokens, thinking/tool reliability), bulleted
- * color-coded top projects, and the token / active-coding stats below.
+ * throughput, latency percentiles, tool errors), active coding + total
+ * tokens, and bulleted color-coded top projects.
  */
 import { VERSION, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { lattice, plate } from "../orbit.js";
 import type { WrappedStats } from "./types.js";
 
-export const HEADER_CONTENT_ROWS = 11;
+export const HEADER_CONTENT_ROWS = 8;
 
 export function formatTokens(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`;
@@ -130,7 +130,11 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
   const tpsValue = avgTps > 0 ? `${avgTps.toFixed(1)} tok/s` : "n/a";
   const turnsLabel = `${formatCount(stats.assistantTurns)} ${stats.assistantTurns === 1 ? "turn" : "turns"}`;
   const avgTurn = stats.avgTurnMs > 0 ? `${(stats.avgTurnMs / 1000).toFixed(1)}s avg turn` : "no turn timing";
-  const outPerTurn = stats.assistantTurns > 0 ? Math.round(stats.outputTokens / stats.assistantTurns) : 0;
+  const hasLatency = stats.p95TurnMs > 0;
+  const p95Value = hasLatency ? `${(stats.p95TurnMs / 1000).toFixed(1)}s` : "n/a";
+  const latencySub = hasLatency
+    ? `median ${(stats.medianTurnMs / 1000).toFixed(1)}s · max ${(stats.maxTurnMs / 1000).toFixed(1)}s`
+    : "no turn timing";
 
   lines.push(
     ...statGrid(
@@ -149,55 +153,29 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
           tone: "accent",
         },
         {
-          label: "input tokens",
-          value: formatTokens(promptTokens),
-          sub: `${formatTokens(stats.inputTokens)} uncached · ${formatTokens(stats.cacheReadTokens)} cached`,
-          tone: "warning",
+          label: "p95 turn",
+          value: p95Value,
+          sub: latencySub,
+          tone: "thinkingText",
         },
         {
-          label: "output tokens",
-          value: formatTokens(stats.outputTokens),
-          sub: `${formatCount(outPerTurn)} per turn · ${formatTokens(stats.reasoningTokens)} reasoning`,
-          tone: "text",
+          label: "tool errors",
+          value: formatCount(stats.toolErrorsTotal),
+          sub: `${stats.toolSuccessRate.toFixed(1)}% success · ${stats.compactions} compactions`,
+          tone: stats.toolErrorsTotal > 0 ? "warning" : "success",
         },
       ],
       width,
     ),
   );
 
-  const thinkSummary = stats.thinkingLevels
-    .slice(0, 3)
-    .map((t) => `${t.level} ${formatCount(t.count)}`)
-    .join(" · ");
   lines.push(
-    `${theme.fg("muted", "Thinking  ")}${theme.fg("thinkingText", formatCount(stats.thinkingBlocks))}` +
-      (thinkSummary ? `${theme.fg("dim", ` (${thinkSummary})`)}` : "") +
-      `  ${theme.fg("dim", "·")}  ${theme.fg("muted", "Tools  ")}${theme.fg("text", `${stats.toolSuccessRate.toFixed(1)}%`)}` +
-      `${theme.fg("dim", ` (${formatCount(stats.toolErrorsTotal)} errors) · ${stats.compactions} compactions`)}`,
+    `${theme.fg("muted", "Active coding  ")}${theme.fg("accent", theme.bold(formatDuration(stats.activeMs)))}` +
+      `${theme.fg("dim", "   ·   ")}${theme.fg("muted", "Total tokens  ")}${theme.fg("warning", theme.bold(formatTokens(stats.totalTokens)))}`,
   );
 
   lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
   lines.push(projectsLine(stats, theme, width));
-  lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
-  lines.push(
-    ...statGrid(
-      theme,
-      [
-        {
-          label: "total tokens",
-          value: formatTokens(stats.totalTokens),
-          sub: `${formatTokens(stats.outputTokens)} output · ${stats.cacheHitRate.toFixed(1)}% cached`,
-          tone: "warning",
-        },
-        {
-          label: "active coding",
-          value: formatDuration(stats.activeMs),
-          tone: "accent",
-        },
-      ],
-      width,
-    ),
-  );
   return lines;
 }
 

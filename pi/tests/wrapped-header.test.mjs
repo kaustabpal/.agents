@@ -64,6 +64,7 @@ function makeSessionJsonl(opts) {
       message: {
         role: "assistant",
         model: "deepseek-v4.1-flash",
+        provider: "spark-ds41f",
         thinkingLevel: "high",
         durationMs: 4500,
         timestamp: Date.parse(opts.turnIso),
@@ -116,7 +117,7 @@ async function makeWindowStats() {
   }
 }
 
-test("rolling 30-day window scopes sessions and keeps token totals", async () => {
+test("rolling 30-day window scopes sessions and keeps latency samples", async () => {
   const stats = await makeWindowStats();
   assert.equal(stats.sessions, 1);
   assert.equal(stats.scopeLabel, "Last 30 Days");
@@ -129,6 +130,9 @@ test("rolling 30-day window scopes sessions and keeps token totals", async () =>
   assert.equal(stats.cacheReadTokens, 8500);
   assert.equal(stats.totalTokens, 10000);
   assert.equal(stats.generationMs, 4500);
+  assert.equal(stats.medianTurnMs, 4500);
+  assert.equal(stats.p95TurnMs, 4500);
+  assert.equal(stats.maxTurnMs, 4500);
 });
 
 test("single card stays framed, exact height and within width", async () => {
@@ -154,12 +158,11 @@ test("top border shows Pi version badge, lattice motif, and no tab labels", asyn
   assert.match(top, /[⬢⬡]+/);
 });
 
-test("card shows local model health, projects between dividers, and stats below", async () => {
+test("card shows inference health, projects between divider, and condensed totals", async () => {
   const stats = await makeWindowStats();
   const lines = renderHeaderCard({ theme, stats, width: 120 }).map(plain);
   const text = lines.join("\n");
 
-  // Model health over the rolling window.
   assert.match(text, /Model Health/);
   assert.match(text, /deepseek-v4\.1-flash · Last 30 Days/);
   assert.match(text, /cache hit/);
@@ -168,37 +171,30 @@ test("card shows local model health, projects between dividers, and stats below"
   assert.match(text, /throughput/);
   assert.match(text, /111\.1 tok\/s/);
   assert.match(text, /4\.5s avg turn · 1 turn/);
-  assert.match(text, /input tokens/);
-  assert.match(text, /9\.5k/);
-  assert.match(text, /1\.0k uncached · 8\.5k cached/);
-  assert.match(text, /output tokens/);
-  assert.match(text, /500 per turn · 0 reasoning/);
-  assert.match(text, /Thinking\s+1 \(high 1\)/);
-  assert.match(text, /Tools\s+100\.0% \(0 errors\) · 0 compactions/);
+  assert.match(text, /p95 turn/);
+  assert.match(text, /4\.5s p95 turn/);
+  assert.match(text, /median 4\.5s · max 4\.5s/);
+  assert.match(text, /0 tool errors/);
+  assert.match(text, /100\.0% success · 0 compactions/);
+  assert.match(text, /Active coding\s+2m\s+·\s+Total tokens\s+10\.0k/);
 
-  // Projects row sits between two dividers, above the bottom stats.
-  const projectsRow = lines.findIndex((l) => l.includes("Top Projects"));
-  assert.ok(projectsRow > 0, "projects row rendered");
-  assert.match(lines[projectsRow], /◆ caliper_web/);
-  const stripEdges = (l) => l.replace(/[│\s]/g, "");
-  assert.match(stripEdges(lines[projectsRow - 1]), /^─+$/, "divider above Top Projects");
-  assert.match(stripEdges(lines[projectsRow + 1]), /^─+$/, "divider below Top Projects");
-
-  const tokensRow = lines.findIndex((l) => l.includes("total tokens"));
-  assert.ok(tokensRow > projectsRow, "overview stats sit below projects");
-  assert.match(text, /10\.0k/);
-  assert.match(text, /500 output · 89\.5% cached/);
-  assert.match(text, /active coding/);
-  assert.match(text, /2m/);
-
-  // Removed sections stay gone.
+  // Input/output token boxes and thinking line are gone, along with the old bottom section.
+  assert.doesNotMatch(text, /input tokens|output tokens|Thinking/);
+  assert.doesNotMatch(text, /500 output · 89\.5% cached/);
   assert.doesNotMatch(text, /Coding Rhythm|Weekdays|Longest streak|Busiest day/);
   assert.doesNotMatch(text, /Calendar|Activity months/);
   assert.doesNotMatch(text, /\/wrapped|full animated deck/);
   assert.doesNotMatch(text, /MARATHON SESSION/);
-  assert.doesNotMatch(text, /tool calls|prompts/);
   assert.ok(!text.includes(stats.archetype.title));
   assert.ok(!text.includes(stats.archetype.tagline));
+
+  // Projects row is the final content line, separated above by a divider.
+  const projectsRow = lines.findIndex((l) => l.includes("Top Projects"));
+  assert.equal(projectsRow, lines.length - 2, "projects row is last before the bottom border");
+  assert.match(lines[projectsRow], /◆ caliper_web/);
+  const stripEdges = (l) => l.replace(/[│\s]/g, "");
+  assert.match(stripEdges(lines[projectsRow - 1]), /^─+$/, "divider above Top Projects");
+  assert.match(plain(lines[projectsRow + 1]), /^┗━+┛$/, "bottom border directly below projects");
 
   // Project color follows usage (top project is accent).
   const colors = [];
@@ -224,7 +220,6 @@ test("model ids resolve to configured display names in the header", async () => 
   const text = renderHeaderCard({ theme, stats: mapped, width: 120 }).map(plain).join("\n");
   assert.match(text, /Model Health\s+1214 · Last 30 Days/);
   assert.doesNotMatch(text, /deepseek-v4\.1-flash/);
-  // Unknown ids keep the raw name.
   const untouched = withModelDisplayNames(stats, [{ id: "other-model", name: "Other" }]);
   assert.equal(untouched.topModels[0]?.name, "deepseek-v4.1-flash");
 });

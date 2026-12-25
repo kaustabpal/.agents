@@ -86,6 +86,7 @@ export interface SessionDigest {
   cost: number;
   generationMs: number;
   durationSamples: number;
+  turnDurations: number[];
   thinkingBlocks: number;
   toolCallsTotal: number;
   toolErrorsTotal: number;
@@ -132,6 +133,9 @@ export interface WrappedStats {
   activeMs: number;
   generationMs: number;
   avgTurnMs: number;
+  medianTurnMs: number;
+  p95TurnMs: number;
+  maxTurnMs: number;
   thinkingBlocks: number;
   toolCallsTotal: number;
   toolErrorsTotal: number;
