@@ -1,9 +1,9 @@
 /**
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
- * One card: 24h histogram, weekday sparkline, streak/busiest day, bulleted
- * top-project names color-coded by usage, and the token/active-coding stats.
- * Framed with the plate() badge + orbital lattice motif.
+ * One card covering the rolling 30 days: local model health (cache hit,
+ * throughput, input/output tokens, thinking/tool reliability), bulleted
+ * color-coded top projects, and the token / active-coding stats below.
  */
 import { VERSION, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
@@ -11,9 +11,6 @@ import { lattice, plate } from "../orbit.js";
 import type { WrappedStats } from "./types.js";
 
 export const HEADER_CONTENT_ROWS = 11;
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const BLOCKS = [" ", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
 
 export function formatTokens(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`;
@@ -39,14 +36,6 @@ export function formatDuration(ms: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export function formatHour(h: number): string {
-  const mod = ((h % 24) + 24) % 24;
-  if (mod === 0) return "12 AM";
-  if (mod < 12) return `${mod} AM`;
-  if (mod === 12) return "12 PM";
-  return `${mod - 12} PM`;
-}
-
 function padRight(text: string, width: number): string {
   const clipped = truncateToWidth(text, width, "…");
   const pad = Math.max(0, width - visibleWidth(clipped));
@@ -65,12 +54,11 @@ interface StatItem {
 }
 
 function statGrid(theme: Theme, items: StatItem[], width: number): string[] {
-  const cols = 2;
   const colW = Math.max(8, Math.floor((width - 4) / 2));
   const lines: string[] = [];
 
-  for (let i = 0; i < items.length; i += cols) {
-    const rowItems = items.slice(i, i + cols);
+  for (let i = 0; i < items.length; i += 2) {
+    const rowItems = items.slice(i, i + 2);
     const valLine = rowItems
       .map((it) => {
         const value = theme.fg(it.tone ?? "text", theme.bold(it.value));
@@ -82,7 +70,6 @@ function statGrid(theme: Theme, items: StatItem[], width: number): string[] {
       .map((it) => padRight(theme.fg("dim", it.sub ?? ""), colW))
       .join("    ");
     lines.push(valLine, subLine);
-    if (i + cols < items.length) lines.push("");
   }
   return lines;
 }
@@ -111,72 +98,62 @@ function projectsLine(stats: WrappedStats, theme: Theme, width: number): string 
   return line;
 }
 
-function rhythmLines(stats: WrappedStats, theme: Theme, width: number): string[] {
+function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): string[] {
+  const topModel = stats.topModels[0]?.name ?? "local model";
   const lines: string[] = [
-    sectionTitle(theme, "Coding Rhythm", `Local time · peak ${formatHour(stats.peakHour)}`),
+    sectionTitle(theme, "Model Health", `${topModel} · ${stats.scopeLabel}`),
   ];
 
-  // Full-width 24h histogram (3 rows).
-  const maxH = Math.max(...stats.hourlyActivity, 1);
-  const chartHeight = 3;
-  const chartPrefix = width >= 27 ? "  " : "";
-  const avail = Math.max(24, width - chartPrefix.length);
-  const baseCell = Math.max(1, Math.floor(avail / 24));
-  const extraCells = Math.max(0, avail - baseCell * 24);
-  for (let row = chartHeight - 1; row >= 0; row--) {
-    let line = chartPrefix;
-    for (let h = 0; h < 24; h++) {
-      const v = stats.hourlyActivity[h] ?? 0;
-      const scaled = (v / maxH) * chartHeight;
-      const cellFill = scaled - row;
-      let glyph = " ";
-      if (cellFill >= 1) glyph = "█";
-      else if (cellFill > 0) glyph = BLOCKS[Math.min(7, Math.max(1, Math.round(cellFill * 7)))];
+  const promptTokens = stats.inputTokens + stats.cacheReadTokens + stats.cacheWriteTokens;
+  const avgTps = stats.generationMs > 0 ? stats.outputTokens / (stats.generationMs / 1000) : 0;
+  const tpsValue = avgTps > 0 ? `${avgTps.toFixed(1)} tok/s` : "n/a";
+  const turnsLabel = `${formatCount(stats.assistantTurns)} ${stats.assistantTurns === 1 ? "turn" : "turns"}`;
+  const avgTurn = stats.avgTurnMs > 0 ? `${(stats.avgTurnMs / 1000).toFixed(1)}s avg turn` : "no turn timing";
+  const outPerTurn = stats.assistantTurns > 0 ? Math.round(stats.outputTokens / stats.assistantTurns) : 0;
 
-      const isPeak = h === stats.peakHour;
-      const isNight = h >= 22 || h <= 4;
-      let color: ThemeColor = "warning";
-      if (isPeak) color = "accent";
-      else if (isNight) color = "thinkingText";
-      const cellW = baseCell + (h < extraCells ? 1 : 0);
-      const ch = glyph.repeat(cellW);
-      line += glyph === " " ? ch : theme.fg(color, ch);
-    }
-    lines.push(line);
-  }
+  lines.push(
+    ...statGrid(
+      theme,
+      [
+        {
+          label: "cache hit",
+          value: `${stats.cacheHitRate.toFixed(1)}%`,
+          sub: `${formatTokens(stats.cacheReadTokens)} cached · ${formatTokens(promptTokens)} prompt`,
+          tone: "success",
+        },
+        {
+          label: "throughput",
+          value: tpsValue,
+          sub: `${avgTurn} · ${turnsLabel}`,
+          tone: "accent",
+        },
+        {
+          label: "input tokens",
+          value: formatTokens(promptTokens),
+          sub: `${formatTokens(stats.inputTokens)} uncached · ${formatTokens(stats.cacheReadTokens)} cached`,
+          tone: "warning",
+        },
+        {
+          label: "output tokens",
+          value: formatTokens(stats.outputTokens),
+          sub: `${formatCount(outPerTurn)} per turn · ${formatTokens(stats.reasoningTokens)} reasoning`,
+          tone: "text",
+        },
+      ],
+      width,
+    ),
+  );
 
-  // Full-width Mon..Sun sparkline.
-  const maxW = Math.max(...stats.weekdayActivity, 1);
-  const weekOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
-  const weekItems = weekOrder.map((d) => {
-    const v = stats.weekdayActivity[d] ?? 0;
-    const lvl = v === 0 ? 0 : Math.min(7, Math.max(1, Math.round((v / maxW) * 7)));
-    let barChar = theme.fg("borderMuted", "·");
-    if (lvl > 0) {
-      barChar = theme.fg(v === maxW ? "accent" : "warning", BLOCKS[lvl]);
-    }
-    return `${theme.fg("dim", DAYS[d])} ${barChar}`;
-  });
-  const weekPrefix = "Weekdays   ";
-  const weekTotalW = weekItems.reduce((sum, item) => sum + visibleWidth(item), 0);
-  const gaps = weekItems.length - 1;
-  const gapBase = Math.max(1, Math.floor((width - weekPrefix.length - weekTotalW) / gaps));
-  const gapExtra = Math.max(0, width - weekPrefix.length - weekTotalW - gapBase * gaps);
-  let weekStr = weekItems[0];
-  for (let i = 1; i < weekItems.length; i++) {
-    const gap = gapBase + (i <= gapExtra ? 1 : 0);
-    weekStr += `${" ".repeat(gap)}${weekItems[i]}`;
-  }
-  lines.push(`${theme.fg("muted", weekPrefix)}${weekStr}`);
-
-  const streakRange = stats.longestStreakRange ? `${stats.longestStreakRange[0]} → ${stats.longestStreakRange[1]}` : "";
-  const streakPart =
-    `${theme.fg("muted", "Longest streak  ")}${theme.fg("accent", theme.bold(`${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`))}` +
-    (streakRange ? `${theme.fg("dim", `  (${streakRange})`)}` : "");
-  const busiestPart = stats.peakDay
-    ? `${theme.fg("muted", "Busiest day  ")}${theme.fg("text", theme.bold(stats.peakDay.date))}${theme.fg("dim", `  ·  ${stats.peakDay.sessions} sessions · ${formatTokens(stats.peakDay.tokens)} tokens`)}`
-    : `${theme.fg("muted", "Busiest day  ")}${theme.fg("dim", "n/a")}`;
-  lines.push(`${streakPart}  ${theme.fg("dim", "·")}  ${busiestPart}`);
+  const thinkSummary = stats.thinkingLevels
+    .slice(0, 3)
+    .map((t) => `${t.level} ${formatCount(t.count)}`)
+    .join(" · ");
+  lines.push(
+    `${theme.fg("muted", "Thinking  ")}${theme.fg("thinkingText", formatCount(stats.thinkingBlocks))}` +
+      (thinkSummary ? `${theme.fg("dim", ` (${thinkSummary})`)}` : "") +
+      `  ${theme.fg("dim", "·")}  ${theme.fg("muted", "Tools  ")}${theme.fg("text", `${stats.toolSuccessRate.toFixed(1)}%`)}` +
+      `${theme.fg("dim", ` (${formatCount(stats.toolErrorsTotal)} errors) · ${stats.compactions} compactions`)}`,
+  );
 
   lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
   lines.push(projectsLine(stats, theme, width));
@@ -214,7 +191,7 @@ function cardContent(stats: WrappedStats, theme: Theme, width: number): string[]
         : theme.fg("dim", "Start coding with Pi and come back later."),
     ];
   }
-  return rhythmLines(stats, theme, width);
+  return modelHealthCard(stats, theme, width);
 }
 
 export interface HeaderRenderInput {

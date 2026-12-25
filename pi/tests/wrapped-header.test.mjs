@@ -116,7 +116,7 @@ async function makeWindowStats() {
   }
 }
 
-test("rolling 30-day window scopes sessions and labels the card", async () => {
+test("rolling 30-day window scopes sessions and keeps token totals", async () => {
   const stats = await makeWindowStats();
   assert.equal(stats.sessions, 1);
   assert.equal(stats.scopeLabel, "Last 30 Days");
@@ -124,6 +124,11 @@ test("rolling 30-day window scopes sessions and labels the card", async () => {
   assert.equal(stats.activeDays, 1);
   assert.equal(stats.longestStreak, 1);
   assert.equal(stats.topProjects[0]?.name, "caliper_web");
+  assert.equal(stats.inputTokens, 1000);
+  assert.equal(stats.outputTokens, 500);
+  assert.equal(stats.cacheReadTokens, 8500);
+  assert.equal(stats.totalTokens, 10000);
+  assert.equal(stats.generationMs, 4500);
 });
 
 test("single card stays framed, exact height and within width", async () => {
@@ -149,23 +154,29 @@ test("top border shows Pi version badge, lattice motif, and no tab labels", asyn
   assert.match(top, /[⬢⬡]+/);
 });
 
-test("compact card has rhythm, projects between dividers, and stats below", async () => {
+test("card shows local model health, projects between dividers, and stats below", async () => {
   const stats = await makeWindowStats();
   const lines = renderHeaderCard({ theme, stats, width: 120 }).map(plain);
   const text = lines.join("\n");
 
-  // Rhythm block.
-  assert.match(text, /Coding Rhythm/);
-  assert.match(text, /Weekdays/);
-  assert.match(text, /Mon/);
-  assert.match(text, /Sun/);
-  assert.match(text, /[▂▃▄▅▆▇█]/);
-  assert.match(text, /Longest streak/);
-  assert.match(text, /1 day/);
-  assert.match(text, /Busiest day/);
-  if (stats.peakDay) assert.ok(text.includes(stats.peakDay.date));
+  // Model health over the rolling window.
+  assert.match(text, /Model Health/);
+  assert.match(text, /deepseek-v4\.1-flash · Last 30 Days/);
+  assert.match(text, /cache hit/);
+  assert.match(text, /89\.5%/);
+  assert.match(text, /8\.5k cached · 9\.5k prompt/);
+  assert.match(text, /throughput/);
+  assert.match(text, /111\.1 tok\/s/);
+  assert.match(text, /4\.5s avg turn · 1 turn/);
+  assert.match(text, /input tokens/);
+  assert.match(text, /9\.5k/);
+  assert.match(text, /1\.0k uncached · 8\.5k cached/);
+  assert.match(text, /output tokens/);
+  assert.match(text, /500 per turn · 0 reasoning/);
+  assert.match(text, /Thinking\s+1 \(high 1\)/);
+  assert.match(text, /Tools\s+100\.0% \(0 errors\) · 0 compactions/);
 
-  // Projects row sits between two dividers, below rhythm and above the stats.
+  // Projects row sits between two dividers, above the bottom stats.
   const projectsRow = lines.findIndex((l) => l.includes("Top Projects"));
   assert.ok(projectsRow > 0, "projects row rendered");
   assert.match(lines[projectsRow], /◆ caliper_web/);
@@ -175,32 +186,19 @@ test("compact card has rhythm, projects between dividers, and stats below", asyn
 
   const tokensRow = lines.findIndex((l) => l.includes("total tokens"));
   assert.ok(tokensRow > projectsRow, "overview stats sit below projects");
-  assert.match(text, /total tokens/);
   assert.match(text, /10\.0k/);
   assert.match(text, /500 output · 89\.5% cached/);
   assert.match(text, /active coding/);
   assert.match(text, /2m/);
 
-  // Projects tab, calendar, marathon and archetype copy are gone.
+  // Removed sections stay gone.
+  assert.doesNotMatch(text, /Coding Rhythm|Weekdays|Longest streak|Busiest day/);
   assert.doesNotMatch(text, /Calendar|Activity months/);
   assert.doesNotMatch(text, /\/wrapped|full animated deck/);
   assert.doesNotMatch(text, /MARATHON SESSION/);
   assert.doesNotMatch(text, /tool calls|prompts/);
   assert.ok(!text.includes(stats.archetype.title));
   assert.ok(!text.includes(stats.archetype.tagline));
-
-  // Full-width rhythm charts.
-  const fullWidthStats = {
-    ...stats,
-    hourlyActivity: Array.from({ length: 24 }, (_, h) => (h === 23 ? 1 : 0)),
-    weekdayActivity: [1, 0, 0, 0, 0, 0, 1],
-    peakHour: 23,
-  };
-  const fullLines = renderHeaderCard({ theme, stats: fullWidthStats, width: 120 }).map(plain);
-  const histLine = fullLines.find((l) => l.includes("█"));
-  assert.ok(histLine && histLine.lastIndexOf("█") > 110, "histogram reaches the right edge");
-  const weekLine = fullLines.find((l) => l.includes("Weekdays"));
-  assert.ok(weekLine && weekLine.indexOf("Sun") > 105, "weekday sparkline spans the width");
 
   // Project color follows usage (top project is accent).
   const colors = [];
@@ -224,7 +222,7 @@ test("createWrappedHeader renders the card component", async () => {
   const component = createWrappedHeader(theme, stats);
   const lines = component.render(120).map(plain);
   assert.equal(lines.length, 2 + HEADER_CONTENT_ROWS);
-  assert.match(lines.join("\n"), /Coding Rhythm/);
+  assert.match(lines.join("\n"), /Model Health/);
   component.invalidate();
   component.dispose();
 });
