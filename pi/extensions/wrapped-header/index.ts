@@ -7,7 +7,7 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { analyzePiSessions } from "./analyzer.js";
-import { createWrappedHeader } from "./header.js";
+import { createWrappedHeader, withModelDisplayNames } from "./header.js";
 
 export const HEADER_WINDOW_DAYS = 30;
 
@@ -16,7 +16,9 @@ export default function wrappedHeader(pi: ExtensionAPI) {
     if (!ctx.hasUI) return;
     try {
       const stats = await analyzePiSessions({ windowDays: HEADER_WINDOW_DAYS });
-      ctx.ui.setHeader((_tui, theme) => createWrappedHeader(theme, stats));
+      const models = typeof ctx.modelRegistry?.getAll === "function" ? ctx.modelRegistry.getAll() : [];
+      const displayStats = withModelDisplayNames(stats, models);
+      ctx.ui.setHeader((_tui, theme) => createWrappedHeader(theme, displayStats));
     } catch {
       // Keep the built-in header when sessions cannot be analyzed.
     }

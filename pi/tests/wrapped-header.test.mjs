@@ -34,7 +34,7 @@ const hooks = registerHooks({
 });
 
 const { analyzePiSessions } = await import("../extensions/wrapped-header/analyzer.ts");
-const { createWrappedHeader, renderHeaderCard, HEADER_CONTENT_ROWS } = await import(
+const { createWrappedHeader, renderHeaderCard, withModelDisplayNames, HEADER_CONTENT_ROWS } = await import(
   "../extensions/wrapped-header/header.ts"
 );
 hooks.deregister();
@@ -215,6 +215,18 @@ test("card shows local model health, projects between dividers, and stats below"
   const empty = renderHeaderCard({ theme, stats: { ...stats, sessions: 0 }, width: 120 });
   assert.equal(empty.length, 2 + HEADER_CONTENT_ROWS);
   assert.match(empty.map(plain).join("\n"), /No Pi sessions found for Last 30 Days\./);
+});
+
+test("model ids resolve to configured display names in the header", async () => {
+  const stats = await makeWindowStats();
+  const mapped = withModelDisplayNames(stats, [{ id: "deepseek-v4.1-flash", name: "1214", provider: "spark-ds41f" }]);
+  assert.equal(mapped.topModels[0]?.name, "1214");
+  const text = renderHeaderCard({ theme, stats: mapped, width: 120 }).map(plain).join("\n");
+  assert.match(text, /Model Health\s+1214 · Last 30 Days/);
+  assert.doesNotMatch(text, /deepseek-v4\.1-flash/);
+  // Unknown ids keep the raw name.
+  const untouched = withModelDisplayNames(stats, [{ id: "other-model", name: "Other" }]);
+  assert.equal(untouched.topModels[0]?.name, "deepseek-v4.1-flash");
 });
 
 test("createWrappedHeader renders the card component", async () => {

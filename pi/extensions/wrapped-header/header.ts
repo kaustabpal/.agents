@@ -98,6 +98,27 @@ function projectsLine(stats: WrappedStats, theme: Theme, width: number): string 
   return line;
 }
 
+export interface ModelInfoLike {
+  id?: string;
+  name?: string;
+  provider?: string;
+}
+
+/** Replace raw model ids with the display names configured in Pi's model registry. */
+export function withModelDisplayNames(stats: WrappedStats, models: readonly ModelInfoLike[]): WrappedStats {
+  const byId = new Map<string, string>();
+  for (const model of models) {
+    if (!model?.id || !model.name) continue;
+    byId.set(model.id, model.name);
+    if (model.provider) byId.set(`${model.provider}/${model.id}`, model.name);
+  }
+  if (!stats.topModels.some((m) => byId.has(m.name))) return stats;
+  return {
+    ...stats,
+    topModels: stats.topModels.map((m) => ({ ...m, name: byId.get(m.name) ?? m.name })),
+  };
+}
+
 function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): string[] {
   const topModel = stats.topModels[0]?.name ?? "local model";
   const lines: string[] = [
