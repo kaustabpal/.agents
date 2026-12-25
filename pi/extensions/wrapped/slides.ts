@@ -116,9 +116,30 @@ function cardCover(stats: WrappedStats, state: StoryLoadState, theme: Theme, wid
   return lines;
 }
 
-// ─── Card 2: Coding Archetype (Direction 2 — Archetype + 2 Punchy Tells) ──
+function spectrumRow(
+  leftLabel: string,
+  rightLabel: string,
+  pos: number, // 0..1
+  tone: ThemeColor,
+  trackW: number,
+  theme: Theme,
+): string {
+  const clamped = Math.max(0, Math.min(1, pos));
+  const idx = Math.round(clamped * Math.max(1, trackW - 1));
+  const before = theme.fg("borderMuted", "─".repeat(idx));
+  const marker = theme.fg(tone, "⬢");
+  const after = theme.fg("borderMuted", "─".repeat(Math.max(0, trackW - 1 - idx)));
 
-function cardArchetype(state: StoryLoadState, theme: Theme, width: number, bodyHeight: number, t: number): string[] {
+  const leftText = leftLabel.padStart(11);
+  const rightText = rightLabel.padEnd(11);
+  const leftStyled = clamped < 0.42 ? theme.fg("text", theme.bold(leftText)) : theme.fg("dim", leftText);
+  const rightStyled = clamped > 0.58 ? theme.fg("text", theme.bold(rightText)) : theme.fg("dim", rightText);
+  return `${leftStyled}   ${before}${marker}${after}   ${rightStyled}`;
+}
+
+// ─── Card 2: Coding Archetype (Direction 3 — Personality Spectrums) ───────
+
+function cardArchetype(stats: WrappedStats, state: StoryLoadState, theme: Theme, width: number, bodyHeight: number, t: number): string[] {
   const s = state.story;
   const lines: string[] = [];
   lines.push(centerLine(theme.fg("dim", "YOUR CODING ARCHETYPE"), width));
@@ -132,21 +153,24 @@ function cardArchetype(state: StoryLoadState, theme: Theme, width: number, bodyH
   }
 
   lines.push("");
-  lines.push(centerLine(theme.fg("borderMuted", "─".repeat(Math.min(34, Math.max(14, width - 12)))), width));
-  lines.push("");
 
-  const known = s.archetypeTraits[0] ?? "tight shipping loops";
-  const tell = s.archetypeTraits[1] ?? "never settling for rough drafts";
-  const leftTell = theme.fg("accent", theme.bold("KNOWN FOR")) + "  " + theme.fg("text", known);
-  const rightTell = theme.fg("thinkingText", theme.bold("DEAD GIVEAWAY")) + "  " + theme.fg("text", tell);
-  const combined = leftTell + theme.fg("borderMuted", "   ·   ") + rightTell;
+  // Compute 3 universal 0..1 personality axes from any user's logs
+  const totalH = stats.hourlyActivity.reduce((a, b) => a + b, 0) || 1;
+  const dawnTurns = [5, 6, 7, 8, 9, 10, 11].reduce((sum, h) => sum + stats.hourlyActivity[h], 0);
+  const nightTurns = [20, 21, 22, 23, 0, 1, 2, 3].reduce((sum, h) => sum + stats.hourlyActivity[h], 0);
+  const clockPos = Math.max(0.06, Math.min(0.94, 0.5 + ((nightTurns - dawnTurns) / totalH) * 0.85));
 
-  if (visibleWidth(combined) <= width - 2) {
-    lines.push(centerLine(combined, width));
-  } else {
-    lines.push(centerLine(leftTell, width));
-    lines.push(centerLine(rightTell, width));
-  }
+  const breadthPos = Math.max(0.06, Math.min(0.94, (stats.topProjects.length - 1) / 9 + stats.habits.multiProjectDays * 0.02));
+
+  const prompts = Math.max(1, stats.userMessages);
+  const polishRate = (stats.habits.revertMentions + stats.habits.refactorMentions) / prompts;
+  const thinkRate = stats.assistantTurns > 0 ? stats.thinkingBlocks / stats.assistantTurns : 0.4;
+  const craftPos = Math.max(0.06, Math.min(0.94, 0.25 + Math.min(0.45, polishRate * 4.5) + thinkRate * 0.28));
+
+  const trackW = Math.max(10, Math.min(22, width - 32));
+  lines.push(centerLine(spectrumRow("DAWN", "NIGHT", clockPos, "thinkingText", trackW, theme), width));
+  lines.push(centerLine(spectrumRow("SINGLE-APP", "POLYGLOT", breadthPos, "warning", trackW, theme), width));
+  lines.push(centerLine(spectrumRow("SHIP-FAST", "CRAFT-FIRST", craftPos, "accent", trackW, theme), width));
 
   const avail = Math.max(lines.length, bodyHeight - 8);
   const topPad = Math.max(0, Math.floor((avail - lines.length) / 2));
@@ -274,7 +298,7 @@ export function renderSlide(opts: RenderSlideOptions): string[] {
   let content: string[];
   switch (safeIdx) {
     case 0: content = cardCover(stats, state, theme, width, timeSec); break;
-    case 1: content = cardArchetype(state, theme, width, bodyHeight, timeSec); break;
+    case 1: content = cardArchetype(stats, state, theme, width, bodyHeight, timeSec); break;
     case 2: content = cardEras(state, theme, width, timeSec); break;
     case 3: content = cardFunFacts(state, theme, width, timeSec); break;
     case 4: content = cardAlterEgo(state, theme, width, timeSec); break;
