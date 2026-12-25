@@ -63,12 +63,12 @@ function makeSessionJsonl(opts) {
       timestamp: opts.turnIso,
       message: {
         role: "assistant",
-        model: "deepseek-v4.1-flash",
-        provider: "spark-ds41f",
+        model: opts.model ?? "deepseek-v4.1-flash",
+        provider: opts.provider ?? "spark-ds41f",
         thinkingLevel: "high",
-        durationMs: 4500,
+        durationMs: opts.durationMs ?? 4500,
         timestamp: Date.parse(opts.turnIso),
-        usage: { input: 1000, output: 500, cacheRead: 8500, cacheWrite: 0, totalTokens: 10000, cost: { total: 0.05 } },
+        usage: opts.usage ?? { input: 1000, output: 500, cacheRead: 8500, cacheWrite: 0, totalTokens: 10000, cost: { total: 0.05 } },
         content: [
           { type: "thinking", thinking: "analyzing" },
           { type: "toolCall", name: "bash", arguments: { command: "ls" } },
@@ -222,6 +222,54 @@ test("model ids resolve to configured display names in the header", async () => 
   assert.doesNotMatch(text, /deepseek-v4\.1-flash/);
   const untouched = withModelDisplayNames(stats, [{ id: "other-model", name: "Other" }]);
   assert.equal(untouched.topModels[0]?.name, "deepseek-v4.1-flash");
+});
+
+test("model health can be scoped to the active model with display name", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-model-"));
+  const now = Date.now();
+  const start = new Date(now - 2 * 86_400_000).toISOString();
+  const turn = new Date(now - 2 * 86_400_000 + 120_000).toISOString();
+  try {
+    writeFileSync(join(root, "vision.jsonl"), makeSessionJsonl({
+      id: "vision", cwd: "/Users/dev/Developer/caliper_web", title: "Vision", startIso: start, turnIso: turn,
+      model: "deepseek-v4-flash-vision-exp", provider: "caliper", durationMs: 20000,
+      usage: { input: 1000, output: 2000, cacheRead: 4997000, cacheWrite: 0, totalTokens: 5000000, cost: { total: 0 } },
+    }));
+    writeFileSync(join(root, "deepseek.jsonl"), makeSessionJsonl({
+      id: "deepseek", cwd: "/Users/dev/Developer/caliper_web", title: "Deepseek", startIso: start, turnIso: turn,
+    }));
+    writeFileSync(join(root, "alias.jsonl"), makeSessionJsonl({
+      id: "alias", cwd: "/Users/dev/Developer/eko", title: "Alias", startIso: start, turnIso: turn,
+      model: "DeepSeek-V4.1-Flash-1214", provider: "caliper",
+      usage: { input: 1000, output: 1000, cacheRead: 17000, cacheWrite: 0, totalTokens: 19000, cost: { total: 0 } },
+    }));
+    const stats = await analyzePiSessions({
+      sessionsDir: root, cachePath: join(root, "cache.json"), windowDays: 30,
+      modelFilter: "deepseek-v4.1-flash",
+    });
+    assert.equal(stats.topModels[0]?.name, "deepseek-v4-flash-vision-exp", "global ranking unchanged");
+    assert.ok(stats.modelHealth, "model health scoped to active model");
+    assert.equal(stats.modelHealth.modelName, "deepseek-v4.1-flash");
+    assert.equal(stats.modelHealth.turns, 2, "alias model included");
+    assert.equal(stats.modelHealth.totalTokens, 29000);
+    assert.equal(stats.modelHealth.outputTokens, 1500);
+    assert.equal(stats.modelHealth.cacheReadTokens, 25500);
+    assert.ok(Math.abs(stats.modelHealth.cacheHitRate - 92.7) < 0.1);
+    assert.equal(stats.modelHealth.generationMs, 9000);
+    assert.ok(Math.abs(stats.modelHealth.avgTps - 166.7) < 0.1);
+    assert.equal(stats.modelHealth.p95TurnMs, 4500);
+
+    const mapped = withModelDisplayNames(stats, [{ id: "deepseek-v4.1-flash", name: "1214", provider: "spark-ds41f" }]);
+    assert.equal(mapped.modelHealth?.modelName, "1214");
+    const text = renderHeaderCard({ theme, stats: mapped, width: 120 }).map(plain).join("\n");
+    assert.match(text, /Model Health\s+1214 · Last 30 Days/);
+    assert.doesNotMatch(text, /deepseek-v4-flash-vision-exp/);
+    assert.match(text, /92\.7%/);
+    assert.match(text, /166\.7 tok\/s/);
+    assert.match(text, /Total tokens\s+29\.0k/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("createWrappedHeader renders the card component", async () => {

@@ -7,6 +7,7 @@ import type {
   DayActivity,
   HabitSignals,
   MarathonSession,
+  ModelHealth,
   ProjectEntry,
   RankedEntry,
   SessionDigest,
@@ -14,7 +15,7 @@ import type {
   WrappedStats,
 } from "./types.js";
 
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 const ACTIVE_GAP_CAP_MS = 15 * 60_000;
 
 interface CachePayload {
@@ -272,13 +273,22 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
 
           let m = models[modelName];
           if (m === undefined) {
-            m = { turns: 0, tokens: 0, outputTokens: 0, cost: 0 };
+            m = {
+              turns: 0, tokens: 0, outputTokens: 0, cost: 0,
+              inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0,
+              generationMs: 0, durationSamples: 0, thinkingBlocks: 0, toolCallsTotal: 0,
+              turnDurations: [],
+            };
             models[modelName] = m;
           }
           m.turns++;
           m.tokens += tot;
           m.outputTokens += out;
           m.cost += msgCost;
+          m.inputTokens += inp;
+          m.cacheReadTokens += cr;
+          m.cacheWriteTokens += cw;
+          m.reasoningTokens += reas;
 
           if (typeof msg.thinkingLevel === "string" && msg.thinkingLevel) {
             thinkingLevels[msg.thinkingLevel] = (thinkingLevels[msg.thinkingLevel] ?? 0) + 1;
@@ -288,6 +298,9 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
             generationMs += msg.durationMs;
             durationSamples++;
             turnDurations.push(msg.durationMs);
+            m.generationMs += msg.durationMs;
+            m.durationSamples++;
+            m.turnDurations.push(msg.durationMs);
           }
 
           if (Array.isArray(msg.content)) {
@@ -295,8 +308,10 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
               if (!block || typeof block !== "object") continue;
               if (block.type === "thinking" && typeof block.thinking === "string" && block.thinking.trim()) {
                 thinkingBlocks++;
+                m.thinkingBlocks++;
               } else if (block.type === "toolCall" && typeof block.name === "string" && block.name) {
                 toolCallsTotal++;
+                m.toolCallsTotal++;
                 tools[block.name] = (tools[block.name] ?? 0) + 1;
               }
             }
@@ -425,7 +440,19 @@ export function computeLongestStreak(dates: string[]): { length: number; range: 
   return { length: bestLen, range: [bestStart, bestEnd] };
 }
 
-export function classifyArchetype(stats: Omit<WrappedStats, "archetype">): Archetype {
+export function normalizeModelKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function modelMatches(modelName: string, filter: string): boolean {
+  const f = normalizeModelKey(filter);
+  const m = normalizeModelKey(modelName);
+  if (!f || !m) return false;
+  if (m === f) return true;
+  return m.startsWith(f) && /^\d+$/.test(m.slice(f.length));
+}
+
+function classifyArchetype(stats: Omit<WrappedStats, "archetype">): Archetype {
   const totalHourTurns = stats.hourlyActivity.reduce((a, b) => a + b, 0) || 1;
   const lateNightTurns = [22, 23, 0, 1, 2, 3].reduce((sum, h) => sum + stats.hourlyActivity[h], 0);
   const earlyBirdTurns = [5, 6, 7, 8, 9].reduce((sum, h) => sum + stats.hourlyActivity[h], 0);
@@ -499,6 +526,8 @@ export interface AnalyzeOptions {
   year?: number | null;
   /** Rolling window of the last N days. Takes precedence over `year`. */
   windowDays?: number;
+  /** Restrict model health stats to this model id (case/alias tolerant). */
+  modelFilter?: string;
   fresh?: boolean;
 }
 
@@ -600,6 +629,20 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   const allTurnDurations: number[] = [];
   let marathonSession: MarathonSession | null = null;
 
+  let mhTurns = 0;
+  let mhInput = 0;
+  let mhOutput = 0;
+  let mhCacheRead = 0;
+  let mhCacheWrite = 0;
+  let mhReasoning = 0;
+  let mhTotal = 0;
+  let mhGenMs = 0;
+  let mhDurationSamples = 0;
+  let mhThinking = 0;
+  let mhTools = 0;
+  const mhDurations: number[] = [];
+  let mhMatched = false;
+
   for (const s of scoped) {
     if (s.firstTs < firstTs) firstTs = s.firstTs;
     if (s.lastTs > lastTs) lastTs = s.lastTs;
@@ -647,6 +690,22 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
       entry.outputTokens += m.outputTokens;
       entry.cost += m.cost;
       modelMap.set(name, entry);
+
+      if (options.modelFilter && modelMatches(name, options.modelFilter)) {
+        mhMatched = true;
+        mhTurns += m.turns;
+        mhInput += m.inputTokens ?? 0;
+        mhOutput += m.outputTokens ?? 0;
+        mhCacheRead += m.cacheReadTokens ?? 0;
+        mhCacheWrite += m.cacheWriteTokens ?? 0;
+        mhReasoning += m.reasoningTokens ?? 0;
+        mhTotal += m.tokens;
+        mhGenMs += m.generationMs ?? 0;
+        mhDurationSamples += m.durationSamples ?? 0;
+        mhThinking += m.thinkingBlocks ?? 0;
+        mhTools += m.toolCallsTotal ?? 0;
+        for (const duration of m.turnDurations ?? []) mhDurations.push(duration);
+      }
     }
 
     const proj = projectMap.get(s.project) ?? {
@@ -748,6 +807,34 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   const p95TurnMs = pickTurn(0.95);
   const maxTurnMs = allTurnDurations.length > 0 ? allTurnDurations[allTurnDurations.length - 1] : 0;
 
+  let modelHealth: ModelHealth | null = null;
+  if (options.modelFilter && mhMatched) {
+    mhDurations.sort((a, b) => a - b);
+    const pickMh = (p: number) => mhDurations.length > 0
+      ? mhDurations[Math.min(mhDurations.length - 1, Math.floor(p * (mhDurations.length - 1)))]
+      : 0;
+    const mhPrompt = mhInput + mhCacheRead + mhCacheWrite;
+    modelHealth = {
+      modelName: options.modelFilter,
+      turns: mhTurns,
+      inputTokens: mhInput,
+      outputTokens: mhOutput,
+      cacheReadTokens: mhCacheRead,
+      cacheWriteTokens: mhCacheWrite,
+      reasoningTokens: mhReasoning,
+      totalTokens: mhTotal,
+      cacheHitRate: mhPrompt > 0 ? (mhCacheRead / mhPrompt) * 100 : 0,
+      generationMs: mhGenMs,
+      avgTurnMs: mhDurationSamples > 0 ? mhGenMs / mhDurationSamples : 0,
+      medianTurnMs: pickMh(0.5),
+      p95TurnMs: pickMh(0.95),
+      maxTurnMs: mhDurations.length > 0 ? mhDurations[mhDurations.length - 1] : 0,
+      avgTps: mhGenMs > 0 ? mhOutput / (mhGenMs / 1000) : 0,
+      thinkingBlocks: mhThinking,
+      toolCallsTotal: mhTools,
+    };
+  }
+
   const totalWeekTurns = weekdayActivity.reduce((a, b) => a + b, 0) || 1;
   const weekendRatio = ((weekdayActivity[0] + weekdayActivity[6]) / totalWeekTurns) * 100;
   const totalHourTurns = hourlyActivity.reduce((a, b) => a + b, 0) || 1;
@@ -829,6 +916,7 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     marathonSession,
     recentTitles,
     habits,
+    modelHealth,
   };
 
   return { ...base, archetype: classifyArchetype(base) };

@@ -112,28 +112,44 @@ export function withModelDisplayNames(stats: WrappedStats, models: readonly Mode
     byId.set(model.id, model.name);
     if (model.provider) byId.set(`${model.provider}/${model.id}`, model.name);
   }
-  if (!stats.topModels.some((m) => byId.has(m.name))) return stats;
+  const mapName = (name: string) => byId.get(name) ?? name;
+  const hasTop = stats.topModels.some((m) => byId.has(m.name));
+  const hasHealth = stats.modelHealth ? byId.has(stats.modelHealth.modelName) : false;
+  if (!hasTop && !hasHealth) return stats;
   return {
     ...stats,
-    topModels: stats.topModels.map((m) => ({ ...m, name: byId.get(m.name) ?? m.name })),
+    topModels: hasTop ? stats.topModels.map((m) => ({ ...m, name: mapName(m.name) })) : stats.topModels,
+    modelHealth: stats.modelHealth ? { ...stats.modelHealth, modelName: mapName(stats.modelHealth.modelName) } : null,
   };
 }
 
 function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const topModel = stats.topModels[0]?.name ?? "local model";
+  const mh = stats.modelHealth;
+  const topModel = mh?.modelName ?? stats.topModels[0]?.name ?? "local model";
   const lines: string[] = [
     sectionTitle(theme, "Model Health", `${topModel} · ${stats.scopeLabel}`),
   ];
 
-  const promptTokens = stats.inputTokens + stats.cacheReadTokens + stats.cacheWriteTokens;
-  const avgTps = stats.generationMs > 0 ? stats.outputTokens / (stats.generationMs / 1000) : 0;
+  const promptTokens = mh
+    ? mh.inputTokens + mh.cacheReadTokens + mh.cacheWriteTokens
+    : stats.inputTokens + stats.cacheReadTokens + stats.cacheWriteTokens;
+  const cacheReadTokens = mh?.cacheReadTokens ?? stats.cacheReadTokens;
+  const cacheHitRate = mh?.cacheHitRate ?? stats.cacheHitRate;
+  const outputTokens = mh?.outputTokens ?? stats.outputTokens;
+  const generationMs = mh?.generationMs ?? stats.generationMs;
+  const turns = mh?.turns ?? stats.assistantTurns;
+  const avgTurnMs = mh?.avgTurnMs ?? stats.avgTurnMs;
+  const medianTurnMs = mh?.medianTurnMs ?? stats.medianTurnMs;
+  const p95TurnMs = mh?.p95TurnMs ?? stats.p95TurnMs;
+  const maxTurnMs = mh?.maxTurnMs ?? stats.maxTurnMs;
+  const avgTps = generationMs > 0 ? outputTokens / (generationMs / 1000) : 0;
   const tpsValue = avgTps > 0 ? `${avgTps.toFixed(1)} tok/s` : "n/a";
-  const turnsLabel = `${formatCount(stats.assistantTurns)} ${stats.assistantTurns === 1 ? "turn" : "turns"}`;
-  const avgTurn = stats.avgTurnMs > 0 ? `${(stats.avgTurnMs / 1000).toFixed(1)}s avg turn` : "no turn timing";
-  const hasLatency = stats.p95TurnMs > 0;
-  const p95Value = hasLatency ? `${(stats.p95TurnMs / 1000).toFixed(1)}s` : "n/a";
+  const turnsLabel = `${formatCount(turns)} ${turns === 1 ? "turn" : "turns"}`;
+  const avgTurn = avgTurnMs > 0 ? `${(avgTurnMs / 1000).toFixed(1)}s avg turn` : "no turn timing";
+  const hasLatency = p95TurnMs > 0;
+  const p95Value = hasLatency ? `${(p95TurnMs / 1000).toFixed(1)}s` : "n/a";
   const latencySub = hasLatency
-    ? `median ${(stats.medianTurnMs / 1000).toFixed(1)}s · max ${(stats.maxTurnMs / 1000).toFixed(1)}s`
+    ? `median ${(medianTurnMs / 1000).toFixed(1)}s · max ${(maxTurnMs / 1000).toFixed(1)}s`
     : "no turn timing";
 
   lines.push(
@@ -142,8 +158,8 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
       [
         {
           label: "cache hit",
-          value: `${stats.cacheHitRate.toFixed(1)}%`,
-          sub: `${formatTokens(stats.cacheReadTokens)} cached · ${formatTokens(promptTokens)} prompt`,
+          value: `${cacheHitRate.toFixed(1)}%`,
+          sub: `${formatTokens(cacheReadTokens)} cached · ${formatTokens(promptTokens)} prompt`,
           tone: "success",
         },
         {
@@ -171,7 +187,7 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
 
   lines.push(
     `${theme.fg("muted", "Active coding  ")}${theme.fg("accent", theme.bold(formatDuration(stats.activeMs)))}` +
-      `${theme.fg("dim", "   ·   ")}${theme.fg("muted", "Total tokens  ")}${theme.fg("warning", theme.bold(formatTokens(stats.totalTokens)))}`,
+      `${theme.fg("dim", "   ·   ")}${theme.fg("muted", "Total tokens  ")}${theme.fg("warning", theme.bold(formatTokens(mh?.totalTokens ?? stats.totalTokens)))}`,
   );
 
   lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));

@@ -99,7 +99,21 @@ export interface SessionDigest {
   refactorMentions: number;
   lateNightMinute: number | null; // minutes past midnight (0..239 for 00:00..03:59, or 1320..1439 for 22:00..23:59)
   earlyMorningMinute: number | null; // 240..599 (04:00..09:59)
-  models: Record<string, { turns: number; tokens: number; outputTokens: number; cost: number }>;
+  models: Record<string, {
+    turns: number;
+    tokens: number;
+    outputTokens: number;
+    cost: number;
+    inputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    reasoningTokens: number;
+    generationMs: number;
+    durationSamples: number;
+    thinkingBlocks: number;
+    toolCallsTotal: number;
+    turnDurations: number[];
+  }>;
   thinkingLevels: Record<string, number>;
   tools: Record<string, number>;
   toolErrorsByName: Record<string, number>;
@@ -107,6 +121,26 @@ export interface SessionDigest {
   weekdays: number[];
   months: number[];
   monthSessions: number[];
+}
+
+export interface ModelHealth {
+  modelName: string;
+  turns: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  cacheHitRate: number;
+  generationMs: number;
+  avgTurnMs: number;
+  medianTurnMs: number;
+  p95TurnMs: number;
+  maxTurnMs: number;
+  avgTps: number;
+  thinkingBlocks: number;
+  toolCallsTotal: number;
 }
 
 export interface WrappedStats {
@@ -156,6 +190,7 @@ export interface WrappedStats {
   marathonSession: MarathonSession | null;
   recentTitles: string[];
   habits: HabitSignals;
+  modelHealth: ModelHealth | null;
   archetype: Archetype;
 }
 

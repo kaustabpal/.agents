@@ -15,7 +15,11 @@ export default function wrappedHeader(pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx) => {
     if (!ctx.hasUI) return;
     try {
-      const stats = await analyzePiSessions({ windowDays: HEADER_WINDOW_DAYS });
+      const activeModel = ctx.model;
+      const stats = await analyzePiSessions({
+        windowDays: HEADER_WINDOW_DAYS,
+        modelFilter: activeModel?.id,
+      });
       const models = typeof ctx.modelRegistry?.getAll === "function" ? ctx.modelRegistry.getAll() : [];
       const displayStats = withModelDisplayNames(stats, models);
       ctx.ui.setHeader((_tui, theme) => createWrappedHeader(theme, displayStats));
