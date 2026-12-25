@@ -82,6 +82,7 @@ function projectsLine(stats: WrappedStats, theme: Theme, width: number): string 
   let count = 0;
 
   for (const p of stats.topProjects) {
+    if (count >= 5) break;
     const value = p.tokens || p.sessions;
     const ratio = value / maxProject;
     let tone: ThemeColor = "muted";

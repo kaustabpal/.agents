@@ -220,6 +220,19 @@ test("card shows inference health, projects between divider, and condensed total
   assert.ok(colors.some(([color, line]) => color === "warning" && line.includes("89.5%")), "stat values use gold");
   assert.ok(colors.some(([color, line]) => color === "accent" && line.includes("Model Health")), "header title stays accent");
 
+  // Top Projects is capped at 5 even when more fit the width.
+  const manyProjects = {
+    ...stats,
+    topProjects: ["p1", "p2", "p3", "p4", "p5", "p6"].map((name, i) => ({
+      name, cwd: "/tmp", sessions: 1, turns: 1, tokens: 100 - i * 10, activeMs: 1000,
+    })),
+  };
+  const cappedProjectsRow = renderHeaderCard({ theme, stats: manyProjects, width: 120 }).map(plain)
+    .find((l) => l.includes("Top Projects"));
+  assert.ok(cappedProjectsRow, "projects row rendered");
+  assert.equal((cappedProjectsRow.match(/◆/g) ?? []).length, 5, "at most 5 projects");
+  assert.doesNotMatch(cappedProjectsRow, /p6/);
+
   const empty = renderHeaderCard({ theme, stats: { ...stats, sessions: 0 }, width: 120 });
   assert.equal(empty.length, 2 + HEADER_CONTENT_ROWS);
   assert.match(empty.map(plain).join("\n"), /No Pi sessions found for Last 30 Days\./);
