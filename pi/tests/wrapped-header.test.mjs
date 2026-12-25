@@ -217,6 +217,8 @@ test("card shows inference health, projects between divider, and condensed total
   };
   renderHeaderCard({ theme: recordedTheme, stats, width: 120 });
   assert.ok(colors.some(([color, line]) => color === "accent" && line.includes("caliper_web")));
+  assert.ok(colors.some(([color, line]) => color === "warning" && line.includes("89.5%")), "stat values use gold");
+  assert.ok(colors.some(([color, line]) => color === "accent" && line.includes("Model Health")), "header title stays accent");
 
   const empty = renderHeaderCard({ theme, stats: { ...stats, sessions: 0 }, width: 120 });
   assert.equal(empty.length, 2 + HEADER_CONTENT_ROWS);
