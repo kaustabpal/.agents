@@ -5,7 +5,7 @@ import { type Message, uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import type { WrappedStats, WrappedStory } from "./types.js";
 
-const STORY_CACHE_VERSION = 3;
+const STORY_CACHE_VERSION = 4;
 
 interface StoryCacheFile {
   version: number;
@@ -22,9 +22,8 @@ Return ONLY valid JSON matching this exact shape (no markdown code fences, no co
   "archetypeRarity": "Short 2-3 word label describing their vibe (optional subtitle)",
   "archetypeTagline": "ONE sharp, memorable dictionary-style sentence (max 88 chars) defining this archetype from how they actually build. Crisp plain English — no generic poetry or metaphors",
   "archetypeTraits": [
-    "1-2 word uppercase DNA pill for their clock/rhythm",
-    "1-2 word uppercase DNA pill for their coding/decision style",
-    "1-2 word uppercase DNA pill for their project/tool scope"
+    "KNOWN FOR: ultra-punchy 3-5 word phrase naming what they are unmistakably known for from their real logs (no prefix, just the phrase)",
+    "DEAD GIVEAWAY: ultra-punchy 3-5 word telltale habit or quote/quirk that gives them away instantly (no prefix, just the phrase)"
   ],
   "eras": [
     { "name": "Era title (2-4 words)", "vibe": "2-3 word mood tag", "blurb": "One punchy sentence about what they actually built in this era, naming real projects/themes." },
@@ -136,13 +135,22 @@ export function buildFallbackStory(stats: WrappedStats): WrappedStory {
     ? `Ships fast across ${topProj}, judges hard, and never lets a rough draft slide.`
     : `Runs tight, intentional loops around ${topProj} with ${topTool} doing the heavy lifting.`;
 
+  const knownFor = h.lateNightRatio >= 25
+    ? `${formatHour(stats.peakHour)} ${topProj} sessions`
+    : `${topProj} deep dives`;
+  const deadGiveaway = h.revertMentions >= 4
+    ? `${h.revertMentions}x ruthless reverts`
+    : h.politenessCount >= 8
+      ? `${h.politenessCount}x polite prompts`
+      : `${topTool}-first reflexes`;
+
   return {
     headline: `${stats.scopeLabel}: Built in the Glow`,
     subhead: `${stats.sessions} sessions of shipping, sharp pivots, and relentless craft.`,
     archetypeTitle: stats.archetype.title,
     archetypeRarity: `${rhythmTag} · ${styleTag} · ${scopeTag}`,
     archetypeTagline: archetypeRead,
-    archetypeTraits: [rhythmTag, styleTag, scopeTag],
+    archetypeTraits: [knownFor, deadGiveaway],
     eras: [
       {
         name: `The ${topProj} Arc`,

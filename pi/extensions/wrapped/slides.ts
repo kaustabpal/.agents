@@ -116,7 +116,7 @@ function cardCover(stats: WrappedStats, state: StoryLoadState, theme: Theme, wid
   return lines;
 }
 
-// ─── Card 2: Coding Archetype (Direction 1 — Pure Poster) ─────────────────
+// ─── Card 2: Coding Archetype (Direction 2 — Archetype + 2 Punchy Tells) ──
 
 function cardArchetype(state: StoryLoadState, theme: Theme, width: number, bodyHeight: number, t: number): string[] {
   const s = state.story;
@@ -132,8 +132,21 @@ function cardArchetype(state: StoryLoadState, theme: Theme, width: number, bodyH
   }
 
   lines.push("");
-  const pills = s.archetypeTraits.slice(0, 3).map((tr) => tr.toUpperCase());
-  lines.push(...chipRow(theme, pills, width, ["accent", "warning", "thinkingText"]));
+  lines.push(centerLine(theme.fg("borderMuted", "─".repeat(Math.min(34, Math.max(14, width - 12)))), width));
+  lines.push("");
+
+  const known = s.archetypeTraits[0] ?? "tight shipping loops";
+  const tell = s.archetypeTraits[1] ?? "never settling for rough drafts";
+  const leftTell = theme.fg("accent", theme.bold("KNOWN FOR")) + "  " + theme.fg("text", known);
+  const rightTell = theme.fg("thinkingText", theme.bold("DEAD GIVEAWAY")) + "  " + theme.fg("text", tell);
+  const combined = leftTell + theme.fg("borderMuted", "   ·   ") + rightTell;
+
+  if (visibleWidth(combined) <= width - 2) {
+    lines.push(centerLine(combined, width));
+  } else {
+    lines.push(centerLine(leftTell, width));
+    lines.push(centerLine(rightTell, width));
+  }
 
   const avail = Math.max(lines.length, bodyHeight - 8);
   const topPad = Math.max(0, Math.floor((avail - lines.length) / 2));
