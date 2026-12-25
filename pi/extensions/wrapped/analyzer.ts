@@ -490,6 +490,8 @@ export interface AnalyzeOptions {
   sessionsDir?: string;
   cachePath?: string;
   year?: number | null;
+  /** Rolling window of the last N days. Takes precedence over `year`. */
+  windowDays?: number;
   fresh?: boolean;
 }
 
@@ -526,10 +528,23 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   saveCache(cachePath, nextCache);
 
   const availableYears = [...new Set(allDigests.map((d) => d.year))].sort((a, b) => b - a);
-  const targetYear = options.year === undefined ? new Date().getFullYear() : options.year;
-  const scoped = targetYear === null
-    ? allDigests
-    : allDigests.filter((d) => d.year === targetYear);
+  const windowCutoff = options.windowDays !== undefined
+    ? Date.now() - options.windowDays * 86_400_000
+    : undefined;
+  let targetYear: number | null;
+  let scopeLabel: string;
+  if (windowCutoff !== undefined) {
+    targetYear = null;
+    scopeLabel = `Last ${options.windowDays} Days`;
+  } else {
+    targetYear = options.year === undefined ? new Date().getFullYear() : options.year;
+    scopeLabel = targetYear === null ? "All Time" : String(targetYear);
+  }
+  const scoped = windowCutoff !== undefined
+    ? allDigests.filter((d) => d.lastTs >= windowCutoff)
+    : targetYear === null
+      ? allDigests
+      : allDigests.filter((d) => d.year === targetYear);
 
   let firstTs = Number.POSITIVE_INFINITY;
   let lastTs = 0;
@@ -686,6 +701,12 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     .map(([level, count]) => ({ level, count }))
     .sort((a, b) => b.count - a.count);
 
+  if (windowCutoff !== undefined) {
+    const cutoffDate = localDateKey(windowCutoff);
+    for (const date of Object.keys(dailyActivity)) {
+      if (date < cutoffDate) delete dailyActivity[date];
+    }
+  }
   const dayList = Object.values(dailyActivity);
   const peakDay = dayList.length > 0
     ? dayList.reduce((best, d) => (d.tokens > best.tokens ? d : best), dayList[0])
@@ -737,7 +758,7 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   }
 
   const base: Omit<WrappedStats, "archetype"> = {
-    scopeLabel: targetYear === null ? "All Time" : String(targetYear),
+    scopeLabel,
     year: targetYear,
     availableYears,
     firstDate: Number.isFinite(firstTs) ? localDateKey(firstTs) : null,

@@ -8,8 +8,8 @@ to be installed.
 ## What's here
 
 - **Extensions** (loaded as a Pi package): `styled-outputs`, `footer`,
-  `artifacts`, `copy-block`, `chat-input`, `spinners`, `startup`, `env-loader`,
-  `auto-session-name`, `time-inject`, `image-gen`, `x-grok`.
+  `artifacts`, `copy-block`, `chat-input`, `spinners`, `wrapped`, `wrapped-header`,
+  `env-loader`, `auto-session-name`, `time-inject`, `image-gen`, `x-grok`.
 - **Prompts**: `handoff.md`, `pickup.md`.
 - **Configs**: `footer.json`, `spinners.json`, `styled-outputs.json`, `image-gen.json` (symlinked into
   `~/.pi/agent/configs/`).
