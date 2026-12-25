@@ -3,7 +3,7 @@
  *
  * On session start, replaces Pi's startup header with a compact Phosphor
  * stats card covering the rolling last 30 days. Clickable tabs and the card
- * body flip through the six data tabs; Ctrl+Shift+W advances too.
+ * body flip through the six data tabs; Ctrl+Alt+W advances too.
  * `/wrapped` still opens the full interactive deck.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -15,7 +15,7 @@ export const HEADER_WINDOW_DAYS = 30;
 export default function wrappedHeader(pi: ExtensionAPI) {
   let header: WrappedHeaderComponent | undefined;
 
-  pi.registerShortcut("ctrl+shift+w", {
+  pi.registerShortcut("ctrl+alt+w", {
     description: "Flip the Wrapped header card",
     handler: () => {
       header?.next();

@@ -7,7 +7,7 @@
  * 24h histogram and a contribution heatmap.
  *
  * Tabs are clickable in fullscreen mode, clicking the card body advances,
- * Ctrl+Shift+W flips the card, and a slow timer rotates tabs automatically.
+ * Ctrl+Alt+W flips the card, and a slow timer rotates tabs automatically.
  */
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
@@ -577,7 +577,7 @@ export function renderHeaderCard(input: HeaderRenderInput): HeaderRenderResult {
   const hint =
     theme.fg("muted", "click tab / card") +
     theme.fg("dim", " · ") +
-    theme.fg("muted", "ctrl+shift+w") +
+    theme.fg("muted", "ctrl+alt+w") +
     theme.fg("dim", " next · ") +
     theme.fg("muted", "/wrapped") +
     theme.fg("dim", " full deck");
