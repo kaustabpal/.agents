@@ -9,7 +9,7 @@
  * Tabs are clickable in fullscreen mode, clicking the card body advances,
  * Ctrl+Alt+W flips the card, and a slow timer rotates tabs automatically.
  */
-import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
+import { VERSION, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { lattice, plate } from "../orbit.js";
 import type { WrappedStats } from "./types.js";
@@ -410,15 +410,16 @@ interface TabLayout {
   tabsW: number;
 }
 
-function pickTabLayout(stats: WrappedStats, W: number): TabLayout | undefined {
-  const fullBadge = `PI WRAPPED · ${stats.scopeLabel.toUpperCase()}`;
+function pickTabLayout(W: number): TabLayout | undefined {
+  const fullBadge = `PI v${VERSION}`;
+  const shortBadge = "PI";
   const defs = [
     { badgeText: fullBadge, withLattice: true, numericTabs: false },
     { badgeText: fullBadge, withLattice: false, numericTabs: false },
-    { badgeText: "PI WRAPPED", withLattice: true, numericTabs: false },
-    { badgeText: "PI WRAPPED", withLattice: false, numericTabs: false },
-    { badgeText: "PI WRAPPED", withLattice: true, numericTabs: true },
-    { badgeText: "PI WRAPPED", withLattice: false, numericTabs: true },
+    { badgeText: shortBadge, withLattice: true, numericTabs: false },
+    { badgeText: shortBadge, withLattice: false, numericTabs: false },
+    { badgeText: shortBadge, withLattice: true, numericTabs: true },
+    { badgeText: shortBadge, withLattice: false, numericTabs: true },
   ];
 
   const evaluated: Array<TabLayout & { numericTabs: boolean }> = [];
@@ -452,7 +453,7 @@ export function renderHeaderCard(input: HeaderRenderInput): HeaderRenderResult {
   const safeSlide = ((slide % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
   if (W < 28) return { lines: [], tabSpans: [] };
 
-  const layout = pickTabLayout(stats, W);
+  const layout = pickTabLayout(W);
   if (!layout) return { lines: [], tabSpans: [] };
 
   const edge = (s: string) => theme.fg("border", s);

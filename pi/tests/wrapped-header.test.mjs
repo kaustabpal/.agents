@@ -29,6 +29,9 @@ const hooks = registerHooks({
       `;
       return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(mockSource)}` };
     }
+    if (name === "@earendil-works/pi-coding-agent") {
+      return { shortCircuit: true, url: "data:text/javascript,export const VERSION = '1.11.0';" };
+    }
     if (name.startsWith(".") && name.endsWith(".js") && ctx.parentURL?.endsWith(".ts")) {
       return next(name.replace(/\.js$/, ".ts"), ctx);
     }
@@ -162,7 +165,8 @@ test("wide header shows badge, lattice motif and all full tab labels", async () 
   const stats = await makeWindowStats();
   const { lines, tabSpans } = renderHeaderCard({ theme, stats, slide: 0, width: 120 });
   const top = plain(lines[0]);
-  assert.match(top, /PI WRAPPED · LAST 30 DAYS/);
+  assert.match(top, new RegExp(`PI v1\.11\.0`));
+  assert.doesNotMatch(top, /PI WRAPPED/);
   assert.match(top, /[⬢⬡]+/);
   assert.equal(tabSpans.length, SLIDE_COUNT);
   for (const span of tabSpans) {
