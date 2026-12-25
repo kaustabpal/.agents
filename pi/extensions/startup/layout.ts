@@ -2,7 +2,7 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { VERSION } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-import { fitToWidth } from "./helpers.js";
+import { bold, fitToWidth } from "./helpers.js";
 import type { HostStats } from "./stats.js";
 import { plate } from "../orbit.js";
 
@@ -110,7 +110,7 @@ function banner(theme: Theme, clock: string, width: number): string {
   const rail = (s: string) => theme.fg("border", s);
   const hot = (s: string) => theme.fg("accent", s);
   const dim = (s: string) => theme.fg("dim", s);
-  const left = rail("┏━ ") + plate(hot, "PI") + dim(` v${VERSION}`) + rail(" ");
+  const left = rail("┏━ ") + plate((s) => bold(hot(s)), "PI") + dim(` v${VERSION}`) + rail(" ");
   const right = rail(" ") + dim(`${clock} IST`) + rail(" ━┓");
   if (width < 46) return truncateToWidth(rail(`┏${"━".repeat(Math.max(0, width - 2))}┓`), width, "");
   const fill = width - visibleWidth(left) - visibleWidth(right);

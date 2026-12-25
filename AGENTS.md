@@ -4,22 +4,6 @@
 - User location: Bangalore, India (IST, UTC+5:30).
 - Consider the user location, timezone, and currency when answering.
 
-## Clarify doubts immediately
-
-When anything about the request is ambiguous or uncertain — scope, intent, a decision, or a tradeoff — ask the user directly instead of spending time forming assumptions. A quick clarifying question is faster than building on a guess, and a short confirm beats a long wrong path.
-
-## Keep reasoning focused
-
-Use only as much reasoning as the task requires. Once you have a sound next step, take it and verify the result. Revisit a decision only when new evidence, a failed check, or a changed requirement calls it into question. If you start repeating yourself, run the smallest check that can resolve the uncertainty or name the blocker. Keep explanations and final replies concise unless the user asks for depth.
-
-## Build a working first version
-
-For multi-step builds, start with the smallest version that demonstrates the core behavior end to end. Once you know enough to test that path, build it. Save and run it early, then inspect the result before adding features.
-
-Use what you observe to choose the next small change. Make it, check it, and repeat. Keep each step easy to verify and build on the working version. If a check fails, isolate the cause before expanding the scope.
-
-Version 1 is a checkpoint. Continue through all requested requirements without pausing for approval between steps, then verify the whole result. For simple changes, make the edit and check it directly.
-
 ## Shared skills
 
 Install shared skills in `~/.agents/` as the canonical home, not per agent. Keep the real content under `~/.agents/skills/<name>` and symlink it into agents that do not scan that directory directly — e.g. `~/.dsh/skills/<name>`, `~/.claude/skills/<name>` — to that canonical path, so every agent shares one version and one place to edit. Centralize only what is genuinely shared and reusable across agents; keep skills specific to a single agent or tool in that agent's own directory, and link only the cross-agent subset into `~/.agents/`.

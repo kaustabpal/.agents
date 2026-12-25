@@ -116,6 +116,21 @@ function copiesPromptExample(title: string): boolean {
 	return TITLE_SYSTEM_EXAMPLE_TITLES.has(title.trim().toLowerCase());
 }
 
+const IDLE_RETITLE_PROMPT = `You maintain the card title of a coding-agent session while the user is away.
+The input holds the current title, the session's opening request, and the recent conversation.
+
+Decide whether the current title still names what the session is working on.
+It still fits when the recent work is the titled task, a step of it, a follow-up serving the same goal, or reviewing, testing, fixing, or shipping that work.
+It no longer fits when the recent requests moved to a different task, subject, or goal that the title does not name.
+
+If it still fits, reply exactly \`<title/>\`.
+Otherwise name the session's goal with a card:
+- emoji: the most specific emoji picture of this session's subject, one that tells it apart from the user's other sessions in the same project: the concrete object or feature the title names (🌲 for a directory walker, 🔕 for muting notifications); a mascot or symbol whenever the session is about that language, tool or service (🐳 for Docker builds), never just because the project is written in it; 🐛, 🧪 or ⚡ only when the session is about that very thing, never as a stand-in for the kind of work (any fix, test or speedup); never a generic ✨, 🚀, 🔧, ⚙️ or 🧩.
+- code: 1-6 capital letters or digits, never more, that name the subject at a glance, made from one word or name in the title: the whole word when it has 6 letters or fewer (SEED, SCOPE, FREEZE, Z3, 404), else cut to its first syllable or leading consonants (PROV for provider, FLBK for fallback). Never initials of several words unless the user writes them so (CTA, SDK).
+- Title: imperative phrase, 3-6 words, built from the user's own key words: the feature, component, or error they name. No quotes, trailing punctuation, or explanation.
+
+Output exactly one line: \`<title emoji="🅿️" code="PARK">Fix flaky park tests</title>\`, or \`<title/>\`.`;
+
 // ---------------------------------------------------------------------------
 // tiny/message-preproc.ts + tiny/text.ts (input cleanup, signal checks)
 // ---------------------------------------------------------------------------
@@ -734,6 +749,30 @@ function buildForkContext(
 	return { systemPrompt: ctx.getSystemPrompt(), messages };
 }
 
+function openingUserRequest(ctx: ExtensionContext): string | undefined {
+	let fallback: string | undefined;
+	for (const entry of ctx.sessionManager.getEntries()) {
+		if (entry.type !== "message") continue;
+		const message = asStructural(entry.message);
+		if (message.role !== "user") continue;
+		const text = textFromContent(message.content);
+		if (!text) continue;
+		const cleaned = cleanTinyMessage(text).slice(0, REPLAN_TITLE_ANCHOR_CHARS);
+		if (!cleaned) continue;
+		if (!isLowSignalTitleInput(text)) return cleaned;
+		fallback ??= cleaned;
+	}
+	return fallback;
+}
+
+function buildIdleRetitleInput(ctx: ExtensionContext, currentTitle: string, conversation: string): string {
+	const opening = openingUserRequest(ctx);
+	const parts = [`Current title: ${currentTitle}`];
+	if (opening) parts.push(`Opening request: ${opening}`);
+	parts.push(`Recent conversation:\n<conversation>\n${conversation}\n</conversation>`);
+	return parts.join("\n\n");
+}
+
 // ---------------------------------------------------------------------------
 // Extension
 // ---------------------------------------------------------------------------
@@ -758,6 +797,8 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 	let deferred: DeferredTitle | undefined;
 	let inFlightFor: string | undefined;
 	let active: AbortController | undefined;
+	let lastCtx: ExtensionContext | undefined;
+	let lastIdleWindow: { sessionId: string; conversation: string } | undefined;
 
 	const sessionId = (ctx: ExtensionContext) => ctx.sessionManager.getSessionId();
 
@@ -895,6 +936,73 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 		return card ? formatCardTitle(card, title) : title;
 	}
 
+	async function requestIdleRetitle(
+		ctx: ExtensionContext,
+		currentTitle: string,
+		conversation: string,
+	): Promise<string | null> {
+		const model = ctx.model;
+		if (!model) return null;
+		const input = buildIdleRetitleInput(ctx, currentTitle, conversation);
+		const response = await requestStream(
+			ctx,
+			model,
+			{
+				systemPrompt: IDLE_RETITLE_PROMPT,
+				messages: [{ role: "user", content: [{ type: "text", text: input }], timestamp: Date.now() }],
+			},
+			{
+				reasoning: "off",
+				maxTokens: TITLE_MAX_TOKENS,
+				temperature: 0,
+				maxRetries: 0,
+				cacheRetention: "none",
+				sessionId: randomUUID(),
+			},
+			TITLE_MODEL_TIMEOUT_MS,
+		);
+		if (!response) return null;
+		const reply = textFromBlocks(response.content).trim();
+		if (/<title\s*\/>/i.test(reply)) return null;
+		const direct = parseCardTitleReply(reply, input);
+		if (direct) return direct;
+		const extracted = extractGeneratedTitle(response.content);
+		return normalizeGeneratedTitle(extracted, input);
+	}
+
+	async function handleIdleRefresh(payload: unknown) {
+		const data = payload as { sessionId?: unknown; conversation?: unknown } | undefined;
+		const ctx = lastCtx;
+		const conversation = typeof data?.conversation === "string" ? data.conversation : undefined;
+		const eventSessionId = typeof data?.sessionId === "string" ? data.sessionId : undefined;
+		if (!ctx || !conversation || !eventSessionId) return;
+		const id = sessionId(ctx);
+		if (eventSessionId !== id) return;
+		if (!autoTitleEnabled(ctx) || !ctx.isIdle()) return;
+		if (inFlightFor === id) return;
+		const current = pi.getSessionName();
+		if (!current || !owned || current !== owned) return;
+		if (lastIdleWindow?.sessionId === id && lastIdleWindow.conversation === conversation) return;
+		const model = ctx.model;
+		if (!model || !ctx.modelRegistry.hasConfiguredAuth(model)) return;
+		lastIdleWindow = { sessionId: id, conversation };
+		inFlightFor = id;
+		try {
+			const candidate = await requestIdleRetitle(ctx, current, conversation);
+			if (!candidate) return;
+			if (sessionId(ctx) !== id || !ctx.isIdle()) return;
+			const now = pi.getSessionName();
+			if (!now || !owned || now !== owned) return;
+			const nextTitle = splitCardTitle(candidate)?.title ?? candidate;
+			const currentTitle = splitCardTitle(now)?.title ?? now;
+			if (nextTitle.trim().toLowerCase() === currentTitle.trim().toLowerCase()) return;
+			const named = splitCardTitle(candidate) ? candidate : keepTitleCard(now, candidate);
+			applyTitle(ctx, named, id, true);
+		} finally {
+			if (inFlightFor === id && active === undefined) inFlightFor = undefined;
+		}
+	}
+
 	function noteTitleInput(ctx: ExtensionContext, message: AgentMessage) {
 		if (!autoTitleEnabled(ctx) || pi.getSessionName()) return;
 		const id = sessionId(ctx);
@@ -989,6 +1097,8 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 
 	pi.on("session_start", (_event, ctx) => {
 		clearTitleState();
+		lastCtx = ctx;
+		lastIdleWindow = undefined;
 		owned = "";
 		for (const entry of ctx.sessionManager.getEntries()) {
 			if (entry.type === "custom" && entry.customType === STATE) {
@@ -1002,6 +1112,7 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 	});
 
 	pi.on("session_info_changed", (event, ctx) => {
+		lastCtx = ctx;
 		if (event.name !== owned) {
 			clearTitleState();
 			owned = "";
@@ -1009,7 +1120,9 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 		display(ctx);
 	});
 
-	pi.on("session_tree", () => {
+	pi.on("session_tree", (_event, ctx) => {
+		lastCtx = ctx;
+		lastIdleWindow = undefined;
 		titleInput = undefined;
 		deferred = undefined;
 		inFlightFor = undefined;
@@ -1018,10 +1131,13 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 
 	pi.on("session_shutdown", () => {
 		clearTitleState();
+		lastCtx = undefined;
+		lastIdleWindow = undefined;
 	});
 
 	pi.on("message_end", (event, ctx) => {
 		const message = event.message;
+		lastCtx = ctx;
 		const id = sessionId(ctx);
 		if (message.role === "user") {
 			noteTitleInput(ctx, message);
@@ -1051,6 +1167,7 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 	});
 
 	pi.on("message_update", (event, ctx) => {
+		lastCtx = ctx;
 		const kind = event.assistantMessageEvent.type;
 		if (kind !== "text_start" && kind !== "toolcall_start") return;
 		const input = titleInput;
@@ -1058,9 +1175,14 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 		input.replied = true;
 	});
 
+	pi.events.on("recap:idle", (payload: unknown) => {
+		void handleIdleRefresh(payload);
+	});
+
 	pi.registerCommand("retitle", {
 		description: "Regenerate the current title with the oh-my-pi title generator (including manually named sessions)",
 		handler: async (_args, ctx) => {
+			lastCtx = ctx;
 			cancelActive();
 			titleInput = undefined;
 			deferred = undefined;
