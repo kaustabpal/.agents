@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import type {
   Archetype,
   DayActivity,
+  HabitSignals,
   MarathonSession,
   ProjectEntry,
   RankedEntry,
@@ -13,8 +14,7 @@ import type {
   WrappedStats,
 } from "./types.js";
 
-const CACHE_VERSION = 1;
-// Gaps larger than 15 minutes between consecutive messages are treated as idle breaks.
+const CACHE_VERSION = 2;
 const ACTIVE_GAP_CAP_MS = 15 * 60_000;
 
 interface CachePayload {
@@ -28,6 +28,14 @@ function localDateKey(ts: number): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function formatMinuteOfDay(min: number): string {
+  const h24 = Math.floor(min / 60) % 24;
+  const m = min % 60;
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
 export function deriveProjectName(cwd: string, filePath: string): string {
@@ -90,10 +98,24 @@ function parseTimestamp(value: unknown): number | null {
   return null;
 }
 
+function extractUserText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((b: any) => b?.type === "text" && typeof b.text === "string")
+    .map((b: any) => b.text)
+    .join(" ");
+}
+
+function lateNightRank(min: number): number {
+  // Rank 22:00..23:59 as 0..119, and 00:00..04:59 as 120..419 so 3:15 AM beats 11:50 PM.
+  return min < 300 ? min + 1440 : min;
+}
+
 /**
  * Fast streaming scan of a single Pi session JSONL file.
- * Skips JSON.parse on giant toolResult lines (the bulk of disk size) by reading
- * only error flags via substring checks while parsing session, message, and metadata rows.
+ * Skips JSON.parse on giant toolResult lines while extracting usage, tools,
+ * session titles, and lightweight behavioral habit counts.
  */
 export async function parseSessionFile(filePath: string, mtimeMs: number, size: number): Promise<SessionDigest | null> {
   let id = basename(filePath, ".jsonl");
@@ -119,6 +141,16 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
   let toolCallsTotal = 0;
   let toolErrorsTotal = 0;
 
+  let promptWordsTotal = 0;
+  let longestPromptWords = 0;
+  let questionPrompts = 0;
+  let politenessCount = 0;
+  let fixMentions = 0;
+  let revertMentions = 0;
+  let refactorMentions = 0;
+  let lateNightMinute: number | null = null;
+  let earlyMorningMinute: number | null = null;
+
   const models: SessionDigest["models"] = {};
   const thinkingLevels: Record<string, number> = {};
   const tools: Record<string, number> = {};
@@ -139,6 +171,21 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
     if (ts > prevActivityTs) prevActivityTs = ts;
   };
 
+  const trackClockExtremes = (ts: number | null) => {
+    if (!ts) return;
+    const d = new Date(ts);
+    const min = d.getHours() * 60 + d.getMinutes();
+    if (min >= 22 * 60 || min < 5 * 60) {
+      if (lateNightMinute === null || lateNightRank(min) > lateNightRank(lateNightMinute)) {
+        lateNightMinute = min;
+      }
+    } else if (min >= 5 * 60 && min < 10 * 60) {
+      if (earlyMorningMinute === null || min < earlyMorningMinute) {
+        earlyMorningMinute = min;
+      }
+    }
+  };
+
   const stream = createReadStream(filePath, { encoding: "utf8" });
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
 
@@ -146,7 +193,6 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
     for await (const line of rl) {
       if (!line) continue;
 
-      // Fast-path skip for huge toolResult lines (file contents, bash stdout, images).
       if (line.includes('"role":"toolResult"')) {
         if (line.includes('"isError":true')) {
           toolErrorsTotal++;
@@ -158,7 +204,6 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
         continue;
       }
 
-      // Skip irrelevant custom/extension entries without parsing.
       if (line.startsWith('{"type":"custom"') || line.startsWith('{"type":"context_edit"')) {
         continue;
       }
@@ -188,6 +233,20 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
         if (msg.role === "user") {
           userMessages++;
           recordTs(ts);
+          trackClockExtremes(ts);
+
+          const text = extractUserText(msg.content).trim();
+          if (text) {
+            const words = text.split(/\s+/).filter(Boolean).length;
+            promptWordsTotal += words;
+            if (words > longestPromptWords) longestPromptWords = words;
+            if (text.includes("?")) questionPrompts++;
+            const low = text.toLowerCase();
+            if (/\b(please|thanks|thank you|thx)\b/.test(low)) politenessCount++;
+            if (/\b(fix|bug|broken|error|crash|fail)\b/.test(low)) fixMentions++;
+            if (/\b(revert|undo|rollback|nope)\b/.test(low)) revertMentions++;
+            if (/\b(refactor|clean|polish|audit|simplify)\b/.test(low)) refactorMentions++;
+          }
         } else if (msg.role === "assistant") {
           assistantTurns++;
           recordTs(ts);
@@ -250,7 +309,6 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
     return null;
   }
 
-  // Ignore empty sessions with no actual conversation.
   if (userMessages === 0 && assistantTurns === 0) return null;
 
   if (!Number.isFinite(firstTs)) firstTs = mtimeMs;
@@ -259,7 +317,6 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
   const year = startDate.getFullYear();
   monthSessions[startDate.getMonth()] = 1;
 
-  // Floor active time at generationMs if session had rapid turns with timestamps close together.
   if (activeMs < generationMs) activeMs = generationMs;
 
   return {
@@ -290,6 +347,15 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
     thinkingBlocks,
     toolCallsTotal,
     toolErrorsTotal,
+    promptWordsTotal,
+    longestPromptWords,
+    questionPrompts,
+    politenessCount,
+    fixMentions,
+    revertMentions,
+    refactorMentions,
+    lateNightMinute,
+    earlyMorningMinute,
     models,
     thinkingLevels,
     tools,
@@ -364,25 +430,24 @@ export function classifyArchetype(stats: Omit<WrappedStats, "archetype">): Arche
   const avgTurnsPerSession = stats.sessions > 0 ? stats.assistantTurns / stats.sessions : 0;
 
   const reasons: string[] = [];
-  if (lateNightRatio >= 0.28) reasons.push(`${Math.round(lateNightRatio * 100)}% of turns after 10 PM`);
+  if (lateNightRatio >= 0.25) reasons.push(`${Math.round(lateNightRatio * 100)}% of turns after 10 PM`);
   else if (earlyBirdRatio >= 0.25) reasons.push(`${Math.round(earlyBirdRatio * 100)}% of turns before 10 AM`);
   if (stats.cacheHitRate >= 80) reasons.push(`${stats.cacheHitRate.toFixed(0)}% prompt cache efficiency`);
   if (avgToolsPerTurn >= 1.5) reasons.push(`${avgToolsPerTurn.toFixed(1)} tool calls per turn`);
   if (thinkingRatio >= 0.6) reasons.push(`deep reasoning on ${Math.round(thinkingRatio * 100)}% of turns`);
-  if (stats.compactions >= 5) reasons.push(`${stats.compactions} context compactions survived`);
   if (stats.topProjects.length >= 4) reasons.push(`${stats.topProjects.length} distinct workspaces`);
 
-  if (lateNightRatio >= 0.30 && avgTurnsPerSession >= 12) {
+  if (lateNightRatio >= 0.28 && avgTurnsPerSession >= 12) {
     return {
       title: "Midnight Systems Architect",
       tagline: "Deep multi-turn builds when the world goes quiet.",
       reasons: reasons.slice(0, 3),
     };
   }
-  if (lateNightRatio >= 0.30) {
+  if (lateNightRatio >= 0.28) {
     return {
       title: "After-Hours Builder",
-      tagline: "Your best shipping happens past 10 PM.",
+      tagline: "Your sharpest shipping happens past 10 PM.",
       reasons: reasons.slice(0, 3),
     };
   }
@@ -424,7 +489,7 @@ export function classifyArchetype(stats: Omit<WrappedStats, "archetype">): Arche
 export interface AnalyzeOptions {
   sessionsDir?: string;
   cachePath?: string;
-  year?: number | null; // null = all years
+  year?: number | null;
   fresh?: boolean;
 }
 
@@ -438,7 +503,6 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   const nextCache: Record<string, SessionDigest> = {};
   const allDigests: SessionDigest[] = [];
 
-  // Process files in modest concurrency batches to stay snappy without exhausting FDs.
   const BATCH = 12;
   for (let i = 0; i < files.length; i += BATCH) {
     const slice = files.slice(i, i + BATCH);
@@ -486,6 +550,16 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   let toolCallsTotal = 0;
   let toolErrorsTotal = 0;
 
+  let promptWordsTotal = 0;
+  let longestPromptWords = 0;
+  let questionPrompts = 0;
+  let politenessCount = 0;
+  let fixMentions = 0;
+  let revertMentions = 0;
+  let refactorMentions = 0;
+  let latestNightMin: number | null = null;
+  let earliestMorningMin: number | null = null;
+
   const modelMap = new Map<string, RankedEntry>();
   const projectMap = new Map<string, ProjectEntry>();
   const toolMap = new Map<string, ToolEntry>();
@@ -517,6 +591,25 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     thinkingBlocks += s.thinkingBlocks;
     toolCallsTotal += s.toolCallsTotal;
     toolErrorsTotal += s.toolErrorsTotal;
+
+    promptWordsTotal += s.promptWordsTotal ?? 0;
+    if ((s.longestPromptWords ?? 0) > longestPromptWords) longestPromptWords = s.longestPromptWords;
+    questionPrompts += s.questionPrompts ?? 0;
+    politenessCount += s.politenessCount ?? 0;
+    fixMentions += s.fixMentions ?? 0;
+    revertMentions += s.revertMentions ?? 0;
+    refactorMentions += s.refactorMentions ?? 0;
+
+    if (s.lateNightMinute !== null && s.lateNightMinute !== undefined) {
+      if (latestNightMin === null || lateNightRank(s.lateNightMinute) > lateNightRank(latestNightMin)) {
+        latestNightMin = s.lateNightMinute;
+      }
+    }
+    if (s.earlyMorningMinute !== null && s.earlyMorningMinute !== undefined) {
+      if (earliestMorningMin === null || s.earlyMorningMinute < earliestMorningMin) {
+        earliestMorningMin = s.earlyMorningMinute;
+      }
+    }
 
     for (const [name, m] of Object.entries(s.models)) {
       const entry = modelMap.get(name) ?? { name, count: 0, tokens: 0, outputTokens: 0, cost: 0 };
@@ -557,10 +650,11 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
       thinkingLevelMap.set(level, (thinkingLevelMap.get(level) ?? 0) + count);
     }
 
-    const day = (dailyActivity[s.date] ??= { date: s.date, sessions: 0, turns: 0, tokens: 0 });
+    const day = (dailyActivity[s.date] ??= { date: s.date, sessions: 0, turns: 0, tokens: 0, projects: [] });
     day.sessions++;
     day.turns += s.assistantTurns;
     day.tokens += s.totalTokens;
+    if (!day.projects.includes(s.project)) day.projects.push(s.project);
 
     for (let h = 0; h < 24; h++) hourlyActivity[h] += s.hours[h] ?? 0;
     for (let w = 0; w < 7; w++) weekdayActivity[w] += s.weekdays[w] ?? 0;
@@ -608,13 +702,39 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
   const toolSuccessRate = toolCallsTotal > 0 ? Math.max(0, ((toolCallsTotal - toolErrorsTotal) / toolCallsTotal) * 100) : 100;
   const avgTurnMs = durationSamples > 0 ? generationMs / durationSamples : 0;
 
-  // Sample up to 30 distinct non-empty session titles sorted by tokens (highest signal for AI summary).
-  const recentTitles = [...scoped]
-    .filter((s) => s.title.length > 0)
-    .sort((a, b) => b.totalTokens - a.totalTokens)
-    .map((s) => `${s.project}: ${s.title}`)
-    .filter((v, idx, arr) => arr.indexOf(v) === idx)
-    .slice(0, 30);
+  const totalWeekTurns = weekdayActivity.reduce((a, b) => a + b, 0) || 1;
+  const weekendRatio = ((weekdayActivity[0] + weekdayActivity[6]) / totalWeekTurns) * 100;
+  const totalHourTurns = hourlyActivity.reduce((a, b) => a + b, 0) || 1;
+  const lateNightRatio = ([22, 23, 0, 1, 2, 3].reduce((sum, h) => sum + hourlyActivity[h], 0) / totalHourTurns) * 100;
+
+  const habits: HabitSignals = {
+    avgPromptWords: userMessages > 0 ? Math.round(promptWordsTotal / userMessages) : 0,
+    longestPromptWords,
+    questionRatio: userMessages > 0 ? Math.round((questionPrompts / userMessages) * 100) : 0,
+    politenessCount,
+    fixMentions,
+    revertMentions,
+    refactorMentions,
+    weekendRatio: Math.round(weekendRatio),
+    lateNightRatio: Math.round(lateNightRatio),
+    multiProjectDays: dayList.filter((d) => d.projects.length >= 3).length,
+    latestNightTime: latestNightMin !== null ? formatMinuteOfDay(latestNightMin) : null,
+    earliestMorningTime: earliestMorningMin !== null ? formatMinuteOfDay(earliestMorningMin) : null,
+  };
+
+  // Sample up to 45 diverse, high-signal session titles across the year.
+  const titled = [...scoped].filter((s) => s.title.length > 0);
+  const byWeight = [...titled].sort((a, b) => b.totalTokens - a.totalTokens).slice(0, 30);
+  const byRecency = [...titled].sort((a, b) => b.firstTs - a.firstTs).slice(0, 15);
+  const seenTitles = new Set<string>();
+  const recentTitles: string[] = [];
+  for (const s of [...byWeight, ...byRecency]) {
+    const label = `${s.project}: ${s.title}`;
+    if (!seenTitles.has(label)) {
+      seenTitles.add(label);
+      recentTitles.push(label);
+    }
+  }
 
   const base: Omit<WrappedStats, "archetype"> = {
     scopeLabel: targetYear === null ? "All Time" : String(targetYear),
@@ -659,6 +779,7 @@ export async function analyzePiSessions(options: AnalyzeOptions = {}): Promise<W
     longestStreakRange: streak.range,
     marathonSession,
     recentTitles,
+    habits,
   };
 
   return { ...base, archetype: classifyArchetype(base) };
