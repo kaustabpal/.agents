@@ -137,9 +137,9 @@ test("rolling 30-day window scopes sessions and labels the card", async () => {
   assert.equal(stats.topProjects[0]?.name, "caliper_web");
 });
 
-test("header card has 3 tabs, stays framed and within width across all slides", async () => {
-  assert.deepEqual([...SLIDE_TITLES], ["Overview", "Projects", "Rhythm & Calendar"]);
-  assert.equal(SLIDE_COUNT, 3);
+test("header card has 2 tabs, stays framed and within width across all slides", async () => {
+  assert.deepEqual([...SLIDE_TITLES], ["Rhythm", "Projects"]);
+  assert.equal(SLIDE_COUNT, 2);
   const stats = await makeWindowStats();
   for (const width of [44, 60, 84, 100, 120, 160]) {
     for (let slide = 0; slide < SLIDE_COUNT; slide++) {
@@ -161,11 +161,11 @@ test("header card has 3 tabs, stays framed and within width across all slides", 
   }
 });
 
-test("wide header shows badge, lattice motif and all full tab labels", async () => {
+test("wide header shows Pi version badge, lattice motif and both tab labels", async () => {
   const stats = await makeWindowStats();
   const { lines, tabSpans } = renderHeaderCard({ theme, stats, slide: 0, width: 120 });
   const top = plain(lines[0]);
-  assert.match(top, new RegExp(`PI v1\.11\.0`));
+  assert.match(top, /PI v1\.11\.0/);
   assert.doesNotMatch(top, /PI WRAPPED/);
   assert.match(top, /[⬢⬡]+/);
   assert.equal(tabSpans.length, SLIDE_COUNT);
@@ -177,50 +177,46 @@ test("wide header shows badge, lattice motif and all full tab labels", async () 
   assert.equal(renderHeaderCard({ theme, stats, slide: 0, width: 27 }).lines.length, 0);
 });
 
-test("streamlined tabs render only the requested stats", async () => {
+test("Rhythm contains the overview stats below it, without calendar or archetype", async () => {
   const stats = await makeWindowStats();
   const linesFor = (slide) => renderHeaderCard({ theme, stats, slide, width: 120 }).lines.map(plain);
   const at = (slide) => linesFor(slide).join("\n");
 
-  // Overview: tokens + active coding + archetype only.
-  assert.match(at(0), /Overview/);
-  assert.match(at(0), /total tokens/);
-  assert.match(at(0), /10\.0k/);
-  assert.match(at(0), /500 output · 89\.5% cached/);
-  assert.match(at(0), /active coding/);
-  assert.match(at(0), /2m/);
-  assert.doesNotMatch(at(0), /tool calls/);
-  assert.doesNotMatch(at(0), /sessions/);
-  assert.doesNotMatch(at(0), /prompts/);
-  assert.ok(at(0).includes(stats.archetype.title));
-  assert.ok(at(0).includes(stats.archetype.tagline));
+  const rhythmLines = linesFor(0);
+  const rhythmText = rhythmLines.join("\n");
+  assert.match(rhythmText, /Coding Rhythm/);
+  assert.match(rhythmText, /Weekdays/);
+  assert.match(rhythmText, /Mon/);
+  assert.match(rhythmText, /Sun/);
+  assert.match(rhythmText, /[▂▃▄▅▆▇█]/);
+  assert.match(rhythmText, /Longest streak/);
+  assert.match(rhythmText, /1 day/);
+  assert.match(rhythmText, /Busiest day/);
+  if (stats.peakDay) assert.ok(rhythmText.includes(stats.peakDay.date));
 
-  // Projects: ranked bars + marathon callout.
+  // Overview stats directly below the rhythm block.
+  assert.match(rhythmText, /total tokens/);
+  assert.match(rhythmText, /10\.0k/);
+  assert.match(rhythmText, /500 output · 89\.5% cached/);
+  assert.match(rhythmText, /active coding/);
+  assert.match(rhythmText, /2m/);
+  const weekdaysRow = rhythmLines.findIndex((l) => l.includes("Weekdays"));
+  const tokensRow = rhythmLines.findIndex((l) => l.includes("total tokens"));
+  assert.ok(weekdaysRow >= 0 && tokensRow > weekdaysRow, "overview stats appear below rhythm");
+
+  // Calendar and archetype copy are gone.
+  assert.doesNotMatch(rhythmText, /Calendar/);
+  assert.doesNotMatch(rhythmText, /Activity months/);
+  assert.doesNotMatch(rhythmText, /total tokens[\s\S]*sessions/);
+  assert.doesNotMatch(rhythmText, /tool calls|prompts/);
+  assert.ok(!rhythmText.includes(stats.archetype.title));
+  assert.ok(!rhythmText.includes(stats.archetype.tagline));
+
   assert.match(at(1), /Top Projects/);
   assert.match(at(1), /caliper_web/);
   assert.match(at(1), /█/);
   assert.match(at(1), /MARATHON SESSION/);
   assert.match(at(1), /Recent work/);
-  assert.match(at(1), /1 turns/);
-
-  // Rhythm and Calendar side by side.
-  const combined = linesFor(2);
-  const titleRow = combined.find((l) => l.includes("Coding Rhythm"));
-  assert.ok(titleRow, "rhythm column heading present");
-  assert.ok(titleRow.includes("Activity Calendar"), "calendar column heading on the same row");
-  assert.ok(titleRow.includes("│"), "columns separated");
-  assert.match(at(2), /Weekdays/);
-  assert.match(at(2), /Mon/);
-  assert.match(at(2), /Sun/);
-  assert.match(at(2), /[▂▃▄▅▆▇█]/);
-  assert.match(at(2), /Longest streak/);
-  assert.match(at(2), /1 day/);
-  assert.match(at(2), /Busiest day/);
-  if (stats.peakDay) assert.ok(at(2).includes(stats.peakDay.date));
-  assert.match(at(2), /Wed/);
-  assert.match(at(2), /[·░▒▓█]/);
-  assert.match(at(2), /Active months/);
-  assert.match(at(2), /1s/);
 
   const empty = renderHeaderCard({ theme, stats: { ...stats, sessions: 0 }, slide: 0, width: 120 });
   assert.equal(empty.lines.length, 2 + HEADER_CONTENT_ROWS);
@@ -233,7 +229,7 @@ test("clicking tabs jumps, clicking body advances, next() wraps and dispose() st
   const component = createWrappedHeader({ requestRender: () => { renders++; } }, theme, stats);
 
   const initial = component.render(120).map(plain);
-  assert.match(initial.join("\n"), /Overview/);
+  assert.match(initial.join("\n"), /Coding Rhythm/);
 
   const x = initial[0].indexOf("2 Projects");
   assert.ok(x >= 0, "projects tab rendered");
@@ -243,12 +239,12 @@ test("clicking tabs jumps, clicking body advances, next() wraps and dispose() st
 
   const advance = component.handleMouse({ type: "click", button: "left", x: 4, y: 3 });
   assert.equal(advance?.handled, true);
-  assert.match(component.render(120).map(plain).join("\n"), /Activity Calendar/);
+  assert.match(component.render(120).map(plain).join("\n"), /Coding Rhythm/);
 
   component.next();
-  assert.match(component.render(120).map(plain).join("\n"), /Overview/);
-  component.next();
   assert.match(component.render(120).map(plain).join("\n"), /Top Projects/);
+  component.next();
+  assert.match(component.render(120).map(plain).join("\n"), /Coding Rhythm/);
   assert.ok(renders > 0);
 
   assert.equal(component.handleMouse({ type: "click", button: "right", x: 4, y: 3 }), undefined);
@@ -265,9 +261,9 @@ test("slow auto-advance timer flips cards and stops on dispose", async () => {
   try {
     let renders = 0;
     const component = createWrappedHeader({ requestRender: () => { renders++; } }, theme, stats);
-    assert.match(component.render(120).map(plain).join("\n"), /Overview/);
+    assert.match(component.render(120).map(plain).join("\n"), /Coding Rhythm/);
     mock.timers.tick(HEADER_AUTO_ADVANCE_MS - 1);
-    assert.match(component.render(120).map(plain).join("\n"), /Overview/);
+    assert.match(component.render(120).map(plain).join("\n"), /Coding Rhythm/);
     mock.timers.tick(1);
     assert.match(component.render(120).map(plain).join("\n"), /Top Projects/);
     assert.ok(renders > 0);

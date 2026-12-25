@@ -1,10 +1,9 @@
 /**
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
- * Three read-only data tabs (Overview, Projects, Rhythm & Calendar) drawn in
- * the original /wrapped stats-card style: plate() badge with the orbital
- * lattice motif, stat grid, ranked horizontal blocks, 24h histogram and a
- * contribution heatmap.
+ * Two data tabs: Rhythm (24h histogram + weekday sparkline + streak/busiest
+ * day, with the token and active-coding stats below it) and Projects (ranked
+ * horizontal bars + marathon session).
  *
  * Tabs are clickable in fullscreen mode, clicking the card body advances,
  * Ctrl+Alt+W flips the card, and a slow timer rotates tabs automatically.
@@ -17,10 +16,9 @@ import type { WrappedStats } from "./types.js";
 export const HEADER_CONTENT_ROWS = 9;
 export const HEADER_AUTO_ADVANCE_MS = 7000;
 
-export const SLIDE_TITLES = ["Overview", "Projects", "Rhythm & Calendar"] as const;
+export const SLIDE_TITLES = ["Rhythm", "Projects"] as const;
 export const SLIDE_COUNT = SLIDE_TITLES.length;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const BLOCKS = [" ", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
 
@@ -74,14 +72,6 @@ function bar(value: number, max: number, width: number, theme: Theme, color: The
   const filled = value > 0 ? Math.max(1, Math.round(ratio * width)) : 0;
   const empty = Math.max(0, width - filled);
   return theme.fg(color, "█".repeat(filled)) + theme.fg("borderMuted", "░".repeat(empty));
-}
-
-function twoCol(left: string, right: string, width: number): string {
-  const rightW = visibleWidth(right);
-  const leftBudget = Math.max(0, width - rightW - 2);
-  const clippedLeft = truncateToWidth(left, leftBudget, "…");
-  const gap = Math.max(1, width - visibleWidth(clippedLeft) - rightW);
-  return `${clippedLeft}${" ".repeat(gap)}${right}`;
 }
 
 function sectionTitle(theme: Theme, title: string, subtitle?: string): string {
@@ -150,12 +140,59 @@ function renderRankedBars(
   });
 }
 
-// ─── 1 · Overview ─────────────────────────────────────────────────────────
+// ─── 1 · Rhythm (with token/active stats below) ──────────────────────────
 
-function slideOverview(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const lines: string[] = [];
-  const span = stats.firstDate && stats.lastDate ? `${stats.firstDate} → ${stats.lastDate}` : "No sessions";
-  lines.push(twoCol(sectionTitle(theme, "Overview"), theme.fg("dim", span), width));
+function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[] {
+  const lines: string[] = [
+    sectionTitle(theme, "Coding Rhythm", `Local time · peak ${formatHour(stats.peakHour)}`),
+  ];
+
+  const maxH = Math.max(...stats.hourlyActivity, 1);
+  const chartHeight = 3;
+  const cellW = width >= 52 ? 2 : 1;
+  for (let row = chartHeight - 1; row >= 0; row--) {
+    let line = "  ";
+    for (let h = 0; h < 24; h++) {
+      const v = stats.hourlyActivity[h] ?? 0;
+      const scaled = (v / maxH) * chartHeight;
+      const cellFill = scaled - row;
+      let glyph = " ";
+      if (cellFill >= 1) glyph = "█";
+      else if (cellFill > 0) glyph = BLOCKS[Math.min(7, Math.max(1, Math.round(cellFill * 7)))];
+
+      const isPeak = h === stats.peakHour;
+      const isNight = h >= 22 || h <= 4;
+      let color: ThemeColor = "warning";
+      if (isPeak) color = "accent";
+      else if (isNight) color = "thinkingText";
+      const ch = glyph.repeat(cellW);
+      line += glyph === " " ? ch : theme.fg(color, ch);
+    }
+    lines.push(line);
+  }
+
+  const maxW = Math.max(...stats.weekdayActivity, 1);
+  const weekOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
+  const weekStr = weekOrder
+    .map((d) => {
+      const v = stats.weekdayActivity[d] ?? 0;
+      const lvl = v === 0 ? 0 : Math.min(7, Math.max(1, Math.round((v / maxW) * 7)));
+      const barChar = lvl === 0 ? theme.fg("borderMuted", "·") : theme.fg(v === maxW ? "accent" : "warning", BLOCKS[lvl]);
+      return `${theme.fg("dim", DAYS[d])} ${barChar}`;
+    })
+    .join("  ");
+  lines.push(`${theme.fg("muted", "Weekdays   ")}${weekStr}`);
+
+  const streakRange = stats.longestStreakRange ? `${stats.longestStreakRange[0]} → ${stats.longestStreakRange[1]}` : "";
+  const streakPart =
+    `${theme.fg("muted", "Longest streak  ")}${theme.fg("accent", theme.bold(`${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`))}` +
+    (streakRange ? `${theme.fg("dim", `  (${streakRange})`)}` : "");
+  const busiestPart = stats.peakDay
+    ? `${theme.fg("muted", "Busiest day  ")}${theme.fg("text", theme.bold(stats.peakDay.date))}${theme.fg("dim", `  ·  ${stats.peakDay.sessions} sessions · ${formatTokens(stats.peakDay.tokens)} tokens`)}`
+    : `${theme.fg("muted", "Busiest day  ")}${theme.fg("dim", "n/a")}`;
+  lines.push(`${streakPart}  ${theme.fg("dim", "·")}  ${busiestPart}`);
+
+  lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
   lines.push(
     ...statGrid(
       theme,
@@ -173,15 +210,6 @@ function slideOverview(stats: WrappedStats, theme: Theme, width: number): string
         },
       ],
       width,
-    ),
-  );
-  lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
-  const arch = stats.archetype;
-  lines.push(
-    truncateToWidth(
-      `${theme.fg("accent", theme.bold(arch.title))}  ${theme.fg("muted", `— ${arch.tagline}`)}`,
-      width,
-      "…",
     ),
   );
   return lines;
@@ -229,141 +257,6 @@ function slideProjects(stats: WrappedStats, theme: Theme, width: number): string
   return lines;
 }
 
-// ─── 3 · Rhythm & Calendar (side by side) ─────────────────────────────────
-
-function rhythmColumn(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const lines: string[] = [
-    sectionTitle(theme, "Coding Rhythm", `peak ${formatHour(stats.peakHour)}`),
-  ];
-
-  const maxH = Math.max(...stats.hourlyActivity, 1);
-  const chartHeight = 4;
-  const cellW = width >= 52 ? 2 : 1;
-  for (let row = chartHeight - 1; row >= 0; row--) {
-    let line = "  ";
-    for (let h = 0; h < 24; h++) {
-      const v = stats.hourlyActivity[h] ?? 0;
-      const scaled = (v / maxH) * chartHeight;
-      const cellFill = scaled - row;
-      let glyph = " ";
-      if (cellFill >= 1) glyph = "█";
-      else if (cellFill > 0) glyph = BLOCKS[Math.min(7, Math.max(1, Math.round(cellFill * 7)))];
-
-      const isPeak = h === stats.peakHour;
-      const isNight = h >= 22 || h <= 4;
-      let color: ThemeColor = "warning";
-      if (isPeak) color = "accent";
-      else if (isNight) color = "thinkingText";
-      const ch = glyph.repeat(cellW);
-      line += glyph === " " ? ch : theme.fg(color, ch);
-    }
-    lines.push(line);
-  }
-  const axis = cellW === 2
-    ? "  00    03    06    09    12    15    18    21  23"
-    : "  0  3  6  9 12 15 18 21";
-  lines.push(theme.fg("dim", axis));
-
-  const maxW = Math.max(...stats.weekdayActivity, 1);
-  const weekOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
-  const weekStr = weekOrder
-    .map((d) => {
-      const v = stats.weekdayActivity[d] ?? 0;
-      const lvl = v === 0 ? 0 : Math.min(7, Math.max(1, Math.round((v / maxW) * 7)));
-      const barChar = lvl === 0 ? theme.fg("borderMuted", "·") : theme.fg(v === maxW ? "accent" : "warning", BLOCKS[lvl]);
-      return `${theme.fg("dim", DAYS[d])} ${barChar}`;
-    })
-    .join("  ");
-  lines.push(`${theme.fg("muted", "Weekdays   ")}${weekStr}`);
-
-  const streakRange = stats.longestStreakRange ? `${stats.longestStreakRange[0]} → ${stats.longestStreakRange[1]}` : "";
-  lines.push(
-    `${theme.fg("muted", "Longest streak   ")}${theme.fg("accent", theme.bold(`${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`))}` +
-      (streakRange ? `${theme.fg("dim", `  (${streakRange})`)}` : ""),
-  );
-  lines.push(
-    `${theme.fg("muted", "Busiest day      ")}${
-      stats.peakDay
-        ? `${theme.fg("text", theme.bold(stats.peakDay.date))}${theme.fg("dim", `  ·  ${stats.peakDay.sessions} sessions · ${formatTokens(stats.peakDay.tokens)} tokens`)}`
-        : theme.fg("dim", "n/a")
-    }`,
-  );
-  return lines.map((l) => truncateToWidth(l, width, "…"));
-}
-
-function localIso(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function calendarColumn(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const lines: string[] = [];
-  const legend = [
-    theme.fg("borderMuted", "·"),
-    theme.fg("dim", "░"),
-    theme.fg("muted", "▒"),
-    theme.fg("warning", "▓"),
-    theme.fg("accent", "█"),
-  ].join(" ");
-  lines.push(
-    twoCol(sectionTitle(theme, "Activity Calendar", `${stats.activeDays}d`), legend, width),
-  );
-
-  const maxWeeks = Math.max(4, Math.min(26, Math.floor((width - 6) / 2)));
-  const endRef = stats.lastDate ? new Date(`${stats.lastDate}T12:00:00`) : new Date();
-  const endDow = (endRef.getDay() + 6) % 7; // Mon=0..Sun=6
-  const endSunday = new Date(endRef.getTime() + (6 - endDow) * 86_400_000);
-  const startMonday = new Date(endSunday.getTime() - (maxWeeks * 7 - 1) * 86_400_000);
-
-  const maxDayTok = Math.max(...Object.values(stats.dailyActivity).map((d) => d.tokens), 1);
-  const rowLabels = ["Mon", "   ", "Wed", "   ", "Fri", "   ", "Sun"];
-
-  for (let r = 0; r < 7; r++) {
-    let row = theme.fg("dim", `${rowLabels[r]}  `);
-    for (let w = 0; w < maxWeeks; w++) {
-      const cellDate = new Date(startMonday.getTime() + (w * 7 + r) * 86_400_000);
-      const act = stats.dailyActivity[localIso(cellDate)];
-      if (!act || act.tokens <= 0) {
-        row += theme.fg("borderMuted", "· ");
-      } else {
-        const ratio = act.tokens / maxDayTok;
-        if (ratio >= 0.7) row += theme.fg("accent", "█ ");
-        else if (ratio >= 0.35) row += theme.fg("warning", "▓ ");
-        else if (ratio >= 0.12) row += theme.fg("muted", "▒ ");
-        else row += theme.fg("dim", "░ ");
-      }
-    }
-    lines.push(row);
-  }
-
-  const activeMonths = MONTHS
-    .map((label, idx) => ({ label, tokens: stats.monthlyTokens[idx] ?? 0, sessions: stats.monthlySessions[idx] ?? 0 }))
-    .filter((m) => m.tokens > 0 || m.sessions > 0);
-  const monthsSummary = activeMonths.length > 0
-    ? activeMonths
-        .slice(-6)
-        .map((m) => `${theme.fg("muted", m.label)} ${theme.fg("text", `${m.sessions}s`)} ${theme.fg("dim", `(${formatTokens(m.tokens)})`)}`)
-        .join("  ·  ")
-    : theme.fg("dim", "none yet");
-  lines.push(`${theme.fg("dim", "Active months  ")}${monthsSummary}`);
-
-  return lines.map((l) => truncateToWidth(l, width, "…"));
-}
-
-function slideRhythmCalendar(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const dividerW = 3; // " │ "
-  const leftW = Math.max(6, Math.floor((width - dividerW) / 2));
-  const rightW = Math.max(6, width - dividerW - leftW);
-  const left = rhythmColumn(stats, theme, leftW);
-  const right = calendarColumn(stats, theme, rightW);
-  const out: string[] = [];
-  for (let i = 0; i < HEADER_CONTENT_ROWS; i++) {
-    const l = padRight(left[i] ?? "", leftW);
-    const r = truncateToWidth(right[i] ?? "", rightW, "…");
-    out.push(`${l}${theme.fg("borderMuted", " │ ")}${r}`);
-  }
-  return out;
-}
-
 function slideContent(stats: WrappedStats, slide: number, theme: Theme, width: number): string[] {
   if (stats.sessions === 0) {
     return [
@@ -375,11 +268,7 @@ function slideContent(stats: WrappedStats, slide: number, theme: Theme, width: n
         : theme.fg("dim", "Start coding with Pi and come back later."),
     ];
   }
-  switch (slide) {
-    case 0: return slideOverview(stats, theme, width);
-    case 1: return slideProjects(stats, theme, width);
-    default: return slideRhythmCalendar(stats, theme, width);
-  }
+  return slide === 0 ? slideRhythm(stats, theme, width) : slideProjects(stats, theme, width);
 }
 
 // ─── Card frame & tabs ───────────────────────────────────────────────────
