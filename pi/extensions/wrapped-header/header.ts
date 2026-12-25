@@ -185,9 +185,23 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
     ),
   );
 
+  const metaColW = Math.max(8, Math.floor((width - 4) / 2));
+  const metaCells = [
+    {
+      value: formatDuration(stats.activeMs),
+      label: "active coding",
+      tone: "accent" as ThemeColor,
+    },
+    {
+      value: formatTokens(mh?.totalTokens ?? stats.totalTokens),
+      label: "total tokens",
+      tone: "warning" as ThemeColor,
+    },
+  ];
   lines.push(
-    `${theme.fg("muted", "Active coding  ")}${theme.fg("accent", theme.bold(formatDuration(stats.activeMs)))}` +
-      `${theme.fg("dim", "   ·   ")}${theme.fg("muted", "Total tokens  ")}${theme.fg("warning", theme.bold(formatTokens(mh?.totalTokens ?? stats.totalTokens)))}`,
+    metaCells
+      .map((it) => padRight(`${theme.fg(it.tone, theme.bold(it.value))}${theme.fg("muted", ` ${it.label}`)}`, metaColW))
+      .join("    "),
   );
 
   lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));

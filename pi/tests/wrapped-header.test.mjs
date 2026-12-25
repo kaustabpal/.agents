@@ -176,7 +176,17 @@ test("card shows inference health, projects between divider, and condensed total
   assert.match(text, /median 4\.5s · max 4\.5s/);
   assert.match(text, /0 tool errors/);
   assert.match(text, /100\.0% success · 0 compactions/);
-  assert.match(text, /Active coding\s+2m\s+·\s+Total tokens\s+10\.0k/);
+  const metaRow = lines.find((l) => l.includes("active coding"));
+  assert.ok(metaRow, "meta row rendered");
+  assert.match(metaRow, /2m active coding/);
+  assert.match(metaRow, /10\.0k total tokens/);
+  const throughputRow = lines.find((l) => l.includes("throughput"));
+  assert.ok(throughputRow, "throughput row rendered");
+  assert.equal(
+    metaRow.indexOf("10.0k total tokens"),
+    throughputRow.indexOf("111.1 tok/s throughput"),
+    "second meta cell aligns with the right stat column",
+  );
 
   // Input/output token boxes and thinking line are gone, along with the old bottom section.
   assert.doesNotMatch(text, /input tokens|output tokens|Thinking/);
@@ -266,7 +276,7 @@ test("model health can be scoped to the active model with display name", async (
     assert.doesNotMatch(text, /deepseek-v4-flash-vision-exp/);
     assert.match(text, /92\.7%/);
     assert.match(text, /166\.7 tok\/s/);
-    assert.match(text, /Total tokens\s+29\.0k/);
+    assert.match(text, /29\.0k total tokens/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
