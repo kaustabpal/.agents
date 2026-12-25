@@ -2,7 +2,7 @@
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
  * One card covering the rolling 30 days: local model health (cache hit,
- * throughput, latency percentiles, tool errors), active coding + total
+ * throughput, latency percentiles, tool errors), active time + total
  * tokens, and bulleted color-coded top projects.
  */
 import { VERSION, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
@@ -189,7 +189,7 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
   const metaCells = [
     {
       value: formatDuration(stats.activeMs),
-      label: "active coding",
+      label: "active",
       tone: "accent" as ThemeColor,
     },
     {

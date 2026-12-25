@@ -176,9 +176,9 @@ test("card shows inference health, projects between divider, and condensed total
   assert.match(text, /median 4\.5s · max 4\.5s/);
   assert.match(text, /0 tool errors/);
   assert.match(text, /100\.0% success · 0 compactions/);
-  const metaRow = lines.find((l) => l.includes("active coding"));
+  const metaRow = lines.find((l) => l.includes("total tokens"));
   assert.ok(metaRow, "meta row rendered");
-  assert.match(metaRow, /2m active coding/);
+  assert.match(metaRow, /2m active/);
   assert.match(metaRow, /10\.0k total tokens/);
   const throughputRow = lines.find((l) => l.includes("throughput"));
   assert.ok(throughputRow, "throughput row rendered");
