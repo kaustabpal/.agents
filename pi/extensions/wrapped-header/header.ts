@@ -13,7 +13,7 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { lattice, plate } from "../orbit.js";
 import type { WrappedStats } from "./types.js";
 
-export const HEADER_CONTENT_ROWS = 9;
+export const HEADER_CONTENT_ROWS = 10;
 export const HEADER_AUTO_ADVANCE_MS = 7000;
 
 export const SLIDE_TITLES = ["Rhythm", "Projects"] as const;
@@ -203,6 +203,27 @@ function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[]
     ? `${theme.fg("muted", "Busiest day  ")}${theme.fg("text", theme.bold(stats.peakDay.date))}${theme.fg("dim", `  ·  ${stats.peakDay.sessions} sessions · ${formatTokens(stats.peakDay.tokens)} tokens`)}`
     : `${theme.fg("muted", "Busiest day  ")}${theme.fg("dim", "n/a")}`;
   lines.push(`${streakPart}  ${theme.fg("dim", "·")}  ${busiestPart}`);
+
+  const maxProject = Math.max(...stats.topProjects.map((p) => p.tokens || p.sessions), 1);
+  const projectLabel = "Top Projects  ";
+  let projectLine = theme.fg("muted", projectLabel);
+  let projectUsed = projectLabel.length;
+  let projectCount = 0;
+  for (const p of stats.topProjects) {
+    const value = p.tokens || p.sessions;
+    const ratio = value / maxProject;
+    let tone: ThemeColor = "muted";
+    if (ratio >= 0.65) tone = "accent";
+    else if (ratio >= 0.3) tone = "warning";
+    else if (ratio >= 0.1) tone = "thinkingText";
+    const gap = projectCount > 0 ? 2 : 0;
+    if (projectCount > 0 && projectUsed + gap + 2 + p.name.length > width) break;
+    projectLine += `${" ".repeat(gap)}${theme.fg(tone, "◆")} ${theme.fg(tone, p.name)}`;
+    projectUsed += gap + 2 + p.name.length;
+    projectCount++;
+  }
+  if (projectCount === 0) projectLine += theme.fg("dim", "none");
+  lines.push(projectLine);
 
   lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
   lines.push(

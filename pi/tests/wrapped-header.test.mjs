@@ -204,6 +204,22 @@ test("Rhythm contains the overview stats below it, without calendar or archetype
   const tokensRow = rhythmLines.findIndex((l) => l.includes("total tokens"));
   assert.ok(weekdaysRow >= 0 && tokensRow > weekdaysRow, "overview stats appear below rhythm");
 
+  // Top projects: bulleted names above the stats, below rhythm, color-coded by usage.
+  const projectsRow = rhythmLines.findIndex((l) => l.includes("Top Projects"));
+  assert.ok(projectsRow > weekdaysRow, "projects sit below rhythm");
+  assert.ok(tokensRow > projectsRow, "stats sit below projects");
+  assert.match(rhythmLines[projectsRow], /◆ caliper_web/);
+  const colors = [];
+  const recordedTheme = {
+    ...theme,
+    fg: (color, text) => {
+      colors.push([color, text]);
+      return text;
+    },
+  };
+  renderHeaderCard({ theme: recordedTheme, stats, slide: 0, width: 120 });
+  assert.ok(colors.some(([color, text]) => color === "accent" && text.includes("caliper_web")), "top project uses accent");
+
   // Rhythm spans the full card width: late-hour block at the far right, Sun at the far right.
   const fullWidthStats = {
     ...stats,
