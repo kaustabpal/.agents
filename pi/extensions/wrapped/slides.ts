@@ -116,36 +116,28 @@ function cardCover(stats: WrappedStats, state: StoryLoadState, theme: Theme, wid
   return lines;
 }
 
-// ─── Card 2: Coding Archetype ─────────────────────────────────────────────
+// ─── Card 2: Coding Archetype (Direction 1 — Pure Poster) ─────────────────
 
-function cardArchetype(state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
+function cardArchetype(state: StoryLoadState, theme: Theme, width: number, bodyHeight: number, t: number): string[] {
   const s = state.story;
   const lines: string[] = [];
   lines.push(centerLine(theme.fg("dim", "YOUR CODING ARCHETYPE"), width));
+  lines.push("");
   lines.push(centerLine(shimmerText(s.archetypeTitle.toUpperCase(), t), width));
-  lines.push(centerLine(theme.fg("thinkingText", `✦  ${s.archetypeRarity.toUpperCase()}  ✦`), width));
   lines.push("");
 
-  const readWidth = Math.max(20, Math.min(width - 6, 68));
+  const readWidth = Math.max(20, Math.min(width - 8, 60));
   for (const l of wrapTextWithAnsi(theme.fg("text", s.archetypeTagline), readWidth)) {
     lines.push(centerLine(l, width));
   }
 
   lines.push("");
-  const tones: ThemeColor[] = ["accent", "warning", "thinkingText"];
-  const blockW = Math.max(24, Math.min(width - 6, 72));
-  const leftPad = " ".repeat(Math.max(2, Math.floor((width - blockW) / 2)));
-  const textW = Math.max(16, blockW - 3);
+  const pills = s.archetypeTraits.slice(0, 3).map((tr) => tr.toUpperCase());
+  lines.push(...chipRow(theme, pills, width, ["accent", "warning", "thinkingText"]));
 
-  lines.push(leftPad + theme.fg("dim", "THE TYPE WHO…"));
-  for (let i = 0; i < s.archetypeTraits.length; i++) {
-    const bullet = theme.fg(tones[i % tones.length], "◆  ");
-    const wrapped = wrapTextWithAnsi(theme.fg("muted", s.archetypeTraits[i]), textW);
-    for (let j = 0; j < wrapped.length; j++) {
-      lines.push(leftPad + (j === 0 ? bullet : "   ") + wrapped[j]);
-    }
-  }
-  return lines;
+  const avail = Math.max(lines.length, bodyHeight - 8);
+  const topPad = Math.max(0, Math.floor((avail - lines.length) / 2));
+  return [...Array.from({ length: topPad }, () => ""), ...lines];
 }
 
 // ─── Card 3: Your Eras ────────────────────────────────────────────────────
@@ -269,7 +261,7 @@ export function renderSlide(opts: RenderSlideOptions): string[] {
   let content: string[];
   switch (safeIdx) {
     case 0: content = cardCover(stats, state, theme, width, timeSec); break;
-    case 1: content = cardArchetype(state, theme, width, timeSec); break;
+    case 1: content = cardArchetype(state, theme, width, bodyHeight, timeSec); break;
     case 2: content = cardEras(state, theme, width, timeSec); break;
     case 3: content = cardFunFacts(state, theme, width, timeSec); break;
     case 4: content = cardAlterEgo(state, theme, width, timeSec); break;

@@ -5,7 +5,7 @@ import { type Message, uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import type { WrappedStats, WrappedStory } from "./types.js";
 
-const STORY_CACHE_VERSION = 2;
+const STORY_CACHE_VERSION = 3;
 
 interface StoryCacheFile {
   version: number;
@@ -19,12 +19,12 @@ Return ONLY valid JSON matching this exact shape (no markdown code fences, no co
   "headline": "Short punchy 3-6 word title for their year (no emojis)",
   "subhead": "One vivid sentence capturing their year in motion",
   "archetypeTitle": "Original 2-4 word developer archetype invented strictly from this user's real work and habits. NEVER use cliché words: Alchemist, Wizard, Ninja, Guru, Architect, Commander, Maestro, Maverick, Virtuoso",
-  "archetypeRarity": "Three uppercase behavioral tags separated by ' · ' capturing their real coding DNA (<RHYTHM> · <STYLE> · <SCOPE>). NEVER use fake game rarity words like Rare, Epic, Legendary, or Foil",
-  "archetypeTagline": "Two sharp, perceptive sentences explaining HOW this specific person thinks, steers the agent, and decides when work is good enough (max 165 chars). Grounded and observant — no generic poetry or clichés",
+  "archetypeRarity": "Short 2-3 word label describing their vibe (optional subtitle)",
+  "archetypeTagline": "ONE sharp, memorable dictionary-style sentence (max 88 chars) defining this archetype from how they actually build. Crisp plain English — no generic poetry or metaphors",
   "archetypeTraits": [
-    "Sharp behavioral observation #1 grounded in a real habit from their logs (start with a present-tense verb, max 68 chars, completes 'The type who...')",
-    "Sharp behavioral observation #2 grounded in a real habit or workflow pattern (start with a present-tense verb, max 68 chars)",
-    "Sharp behavioral observation #3 grounded in their real projects, clock, or steering style (start with a present-tense verb, max 68 chars)"
+    "1-2 word uppercase DNA pill for their clock/rhythm",
+    "1-2 word uppercase DNA pill for their coding/decision style",
+    "1-2 word uppercase DNA pill for their project/tool scope"
   ],
   "eras": [
     { "name": "Era title (2-4 words)", "vibe": "2-3 word mood tag", "blurb": "One punchy sentence about what they actually built in this era, naming real projects/themes." },
@@ -132,27 +132,9 @@ export function buildFallbackStory(stats: WrappedStats): WrappedStory {
       ? "DEEP-FOCUS"
       : "CROSS-STACK";
 
-  const trait1 = h.revertMentions >= 4
-    ? `Reverts a whole direction without hesitation when it feels slightly off (${h.revertMentions}x).`
-    : h.refactorMentions >= 5
-      ? `Keeps auditing and polishing code long after the first working draft (${h.refactorMentions}x).`
-      : `Pushes ${topTool} and ${secondTool} in tight verification loops until it lands clean.`;
-
-  const trait2 = h.lateNightRatio >= 25 && h.latestNightTime
-    ? `Hits peak flow around ${formatHour(stats.peakHour)} and still ships dispatches at ${h.latestNightTime}.`
-    : h.earliestMorningTime && h.lateNightRatio < 10
-      ? `Gets real building done early — earliest session kicked off at ${h.earliestMorningTime}.`
-      : `Locks into steady ${formatHour(stats.peakHour)} sessions across ${stats.activeDays} active days.`;
-
-  const trait3 = h.multiProjectDays >= 3
-    ? `Juggles ${stats.topProjects.length} workspaces — hopped across 3+ repos on ${h.multiProjectDays} days.`
-    : h.longestPromptWords >= 300
-      ? `Steers with concise nudges, then drops a ${h.longestPromptWords.toLocaleString("en-US")}-word deep spec when it counts.`
-      : `Stays locked in on ${topProj} across ${stats.topProjects[0]?.sessions ?? stats.sessions} focused sessions.`;
-
   const archetypeRead = h.revertMentions >= 4
-    ? `You treat Pi like a high-speed studio partner — moving fast across ${topProj}, judging output with a sharp eye, and never settling for "good enough."`
-    : `You run tight, intentional sessions anchored around ${topProj}, letting ${topTool} do the heavy lifting while you steer the direction.`;
+    ? `Ships fast across ${topProj}, judges hard, and never lets a rough draft slide.`
+    : `Runs tight, intentional loops around ${topProj} with ${topTool} doing the heavy lifting.`;
 
   return {
     headline: `${stats.scopeLabel}: Built in the Glow`,
@@ -160,7 +142,7 @@ export function buildFallbackStory(stats: WrappedStats): WrappedStory {
     archetypeTitle: stats.archetype.title,
     archetypeRarity: `${rhythmTag} · ${styleTag} · ${scopeTag}`,
     archetypeTagline: archetypeRead,
-    archetypeTraits: [trait1, trait2, trait3],
+    archetypeTraits: [rhythmTag, styleTag, scopeTag],
     eras: [
       {
         name: `The ${topProj} Arc`,
