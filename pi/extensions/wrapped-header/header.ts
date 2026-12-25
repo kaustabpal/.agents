@@ -160,7 +160,7 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
           label: "cache hit",
           value: `${cacheHitRate.toFixed(1)}%`,
           sub: `${formatTokens(cacheReadTokens)} cached · ${formatTokens(promptTokens)} prompt`,
-          tone: "success",
+          tone: "accent",
         },
         {
           label: "throughput",
@@ -169,16 +169,16 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
           tone: "accent",
         },
         {
-          label: "p95 turn",
+          label: "p95 latency",
           value: p95Value,
           sub: latencySub,
-          tone: "thinkingText",
+          tone: "accent",
         },
         {
           label: "tool errors",
           value: formatCount(stats.toolErrorsTotal),
           sub: `${stats.toolSuccessRate.toFixed(1)}% success · ${stats.compactions} compactions`,
-          tone: stats.toolErrorsTotal > 0 ? "warning" : "success",
+          tone: "accent",
         },
       ],
       width,
@@ -195,7 +195,7 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
     {
       value: formatTokens(mh?.totalTokens ?? stats.totalTokens),
       label: "total tokens",
-      tone: "warning" as ThemeColor,
+      tone: "accent" as ThemeColor,
     },
   ];
   lines.push(

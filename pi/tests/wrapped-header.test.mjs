@@ -171,8 +171,8 @@ test("card shows inference health, projects between divider, and condensed total
   assert.match(text, /throughput/);
   assert.match(text, /111\.1 tok\/s/);
   assert.match(text, /4\.5s avg turn · 1 turn/);
-  assert.match(text, /p95 turn/);
-  assert.match(text, /4\.5s p95 turn/);
+  assert.match(text, /p95 latency/);
+  assert.match(text, /4\.5s p95 latency/);
   assert.match(text, /median 4\.5s · max 4\.5s/);
   assert.match(text, /0 tool errors/);
   assert.match(text, /100\.0% success · 0 compactions/);
