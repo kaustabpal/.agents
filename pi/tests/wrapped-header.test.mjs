@@ -204,6 +204,21 @@ test("Rhythm contains the overview stats below it, without calendar or archetype
   const tokensRow = rhythmLines.findIndex((l) => l.includes("total tokens"));
   assert.ok(weekdaysRow >= 0 && tokensRow > weekdaysRow, "overview stats appear below rhythm");
 
+  // Rhythm spans the full card width: late-hour block at the far right, Sun at the far right.
+  const fullWidthStats = {
+    ...stats,
+    hourlyActivity: Array.from({ length: 24 }, (_, h) => (h === 23 ? 1 : 0)),
+    weekdayActivity: [1, 0, 0, 0, 0, 0, 1],
+    peakHour: 23,
+  };
+  const fullLines = renderHeaderCard({ theme, stats: fullWidthStats, slide: 0, width: 120 }).lines.map(plain);
+  const histLine = fullLines.find((l) => l.includes("█"));
+  assert.ok(histLine, "histogram row rendered");
+  assert.ok(histLine.lastIndexOf("█") > 110, "histogram reaches the right edge");
+  const weekLine = fullLines.find((l) => l.includes("Weekdays"));
+  assert.ok(weekLine, "weekday row rendered");
+  assert.ok(weekLine.indexOf("Sun") > 105, "weekday sparkline spans the card width");
+
   // Calendar and archetype copy are gone.
   assert.doesNotMatch(rhythmText, /Calendar/);
   assert.doesNotMatch(rhythmText, /Activity months/);

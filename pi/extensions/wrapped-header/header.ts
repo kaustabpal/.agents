@@ -149,9 +149,12 @@ function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[]
 
   const maxH = Math.max(...stats.hourlyActivity, 1);
   const chartHeight = 3;
-  const cellW = width >= 52 ? 2 : 1;
+  const chartPrefix = width >= 27 ? "  " : "";
+  const avail = Math.max(24, width - chartPrefix.length);
+  const baseCell = Math.max(1, Math.floor(avail / 24));
+  const extraCells = Math.max(0, avail - baseCell * 24);
   for (let row = chartHeight - 1; row >= 0; row--) {
-    let line = "  ";
+    let line = chartPrefix;
     for (let h = 0; h < 24; h++) {
       const v = stats.hourlyActivity[h] ?? 0;
       const scaled = (v / maxH) * chartHeight;
@@ -165,6 +168,7 @@ function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[]
       let color: ThemeColor = "warning";
       if (isPeak) color = "accent";
       else if (isNight) color = "thinkingText";
+      const cellW = baseCell + (h < extraCells ? 1 : 0);
       const ch = glyph.repeat(cellW);
       line += glyph === " " ? ch : theme.fg(color, ch);
     }
@@ -173,15 +177,23 @@ function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[]
 
   const maxW = Math.max(...stats.weekdayActivity, 1);
   const weekOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
-  const weekStr = weekOrder
-    .map((d) => {
-      const v = stats.weekdayActivity[d] ?? 0;
-      const lvl = v === 0 ? 0 : Math.min(7, Math.max(1, Math.round((v / maxW) * 7)));
-      const barChar = lvl === 0 ? theme.fg("borderMuted", "·") : theme.fg(v === maxW ? "accent" : "warning", BLOCKS[lvl]);
-      return `${theme.fg("dim", DAYS[d])} ${barChar}`;
-    })
-    .join("  ");
-  lines.push(`${theme.fg("muted", "Weekdays   ")}${weekStr}`);
+  const weekItems = weekOrder.map((d) => {
+    const v = stats.weekdayActivity[d] ?? 0;
+    const lvl = v === 0 ? 0 : Math.min(7, Math.max(1, Math.round((v / maxW) * 7)));
+    const barChar = lvl === 0 ? theme.fg("borderMuted", "·") : theme.fg(v === maxW ? "accent" : "warning", BLOCKS[lvl]);
+    return `${theme.fg("dim", DAYS[d])} ${barChar}`;
+  });
+  const weekPrefix = "Weekdays   ";
+  const weekTotalW = weekItems.reduce((sum, item) => sum + visibleWidth(item), 0);
+  const gaps = weekItems.length - 1;
+  const gapBase = Math.max(1, Math.floor((width - weekPrefix.length - weekTotalW) / gaps));
+  const gapExtra = Math.max(0, width - weekPrefix.length - weekTotalW - gapBase * gaps);
+  let weekStr = weekItems[0];
+  for (let i = 1; i < weekItems.length; i++) {
+    const gap = gapBase + (i <= gapExtra ? 1 : 0);
+    weekStr += `${" ".repeat(gap)}${weekItems[i]}`;
+  }
+  lines.push(`${theme.fg("muted", weekPrefix)}${weekStr}`);
 
   const streakRange = stats.longestStreakRange ? `${stats.longestStreakRange[0]} → ${stats.longestStreakRange[1]}` : "";
   const streakPart =
