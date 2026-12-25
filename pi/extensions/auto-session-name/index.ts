@@ -974,10 +974,11 @@ export default function autoSessionNameExtension(pi: ExtensionAPI) {
 		const data = payload as { sessionId?: unknown; conversation?: unknown } | undefined;
 		const ctx = lastCtx;
 		const conversation = typeof data?.conversation === "string" ? data.conversation : undefined;
-		const eventSessionId = typeof data?.sessionId === "string" ? data.sessionId : undefined;
+		const eventSessionId =
+			typeof data?.sessionId === "string" || typeof data?.sessionId === "number" ? String(data.sessionId) : undefined;
 		if (!ctx || !conversation || !eventSessionId) return;
 		const id = sessionId(ctx);
-		if (eventSessionId !== id) return;
+		if (eventSessionId !== String(id)) return;
 		if (!autoTitleEnabled(ctx) || !ctx.isIdle()) return;
 		if (inFlightFor === id) return;
 		const current = pi.getSessionName();

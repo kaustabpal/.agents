@@ -20,6 +20,7 @@ function createHarness() {
 	const responses = [];
 	const events = {};
 	const commands = {};
+	const bus = {};
 	const ctx = {
 		mode: "tui",
 		hasUI: false,
@@ -32,6 +33,7 @@ function createHarness() {
 			getBranch: () => entries,
 		},
 		getSystemPrompt: () => "SYSTEM PROMPT",
+		isIdle: () => true,
 		model: { provider: "test", id: "model", api: "openai-completions" },
 		modelRegistry: {
 			hasConfiguredAuth: () => true,
@@ -60,6 +62,15 @@ function createHarness() {
 		},
 		registerCommand: (key, value) => {
 			commands[key] = value;
+		},
+		events: {
+			on: (key, handler) => {
+				(bus[key] ??= []).push(handler);
+				return () => {};
+			},
+			emit: (key, payload) => {
+				for (const handler of bus[key] ?? []) handler(payload);
+			},
 		},
 		getSessionName: () => name,
 		setSessionName: (next) => {
@@ -130,6 +141,7 @@ function createHarness() {
 			id = next;
 		},
 		renameManual: (label) => pi.setSessionName(label),
+		recapIdle: (payload) => pi.events.emit("recap:idle", payload),
 	};
 }
 
@@ -273,4 +285,61 @@ test("/retitle regenerates a manually named session and keeps its card", async (
 	await h.commands.retitle.handler("", h.ctx);
 	await h.flush();
 	assert.equal(h.getName(), "🧪 OLD: Review dashboard metrics");
+});
+
+test("recap idle event re-evaluates an auto title against the recent turns", async () => {
+	const h = createHarness();
+	h.start();
+	h.responses.push(`<title emoji="🧪" code="RETRY">Fix retry queue dropping jobs</title>`);
+	await h.ask("the retry queue drops jobs when redis restarts, can u look");
+	assert.equal(h.getName(), "🧪 RETRY: Fix retry queue dropping jobs");
+	const requestsBefore = h.requests.length;
+
+	h.responses.push(`<title emoji="🔐" code="OAUTH">Migrate auth to OAuth</title>`);
+	h.recapIdle({
+		sessionId: 1,
+		conversation: "[User]: now migrate the auth service to OAuth\n[Assistant]: Started the OAuth migration.",
+	});
+	await h.flush();
+
+	assert.equal(h.getName(), "🔐 OAUTH: Migrate auth to OAuth");
+	assert.equal(h.requests.length, requestsBefore + 1);
+	const request = h.requests.at(-1);
+	assert.match(request.context.systemPrompt, /^You maintain the card title of a coding-agent session/);
+	const userText = textOf(request.context.messages[0].content);
+	assert.match(userText, /Current title: 🧪 RETRY: Fix retry queue dropping jobs/);
+	assert.match(userText, /Opening request: the retry queue drops jobs/);
+	assert.match(userText, /<conversation>/);
+	assert.equal(request.options.reasoning, "off");
+	assert.equal(request.options.temperature, 0);
+});
+
+test("idle refresh keeps the title on <title/> and skips an unchanged window", async () => {
+	const h = createHarness();
+	h.start();
+	h.responses.push(`<title emoji="🧪" code="RETRY">Fix retry queue dropping jobs</title>`);
+	await h.ask("the retry queue drops jobs when redis restarts, can u look");
+	assert.equal(h.getName(), "🧪 RETRY: Fix retry queue dropping jobs");
+	const before = h.requests.length;
+
+	h.responses.push("<title/>");
+	const conversation = "[User]: test the retry queue\n[Assistant]: Added a test.";
+	h.recapIdle({ sessionId: 1, conversation });
+	await h.flush();
+	assert.equal(h.getName(), "🧪 RETRY: Fix retry queue dropping jobs");
+	assert.equal(h.requests.length, before + 1);
+
+	h.recapIdle({ sessionId: 1, conversation });
+	await h.flush();
+	assert.equal(h.requests.length, before + 1);
+});
+
+test("idle refresh leaves manual titles alone", async () => {
+	const h = createHarness();
+	h.start("Personal");
+	const before = h.requests.length;
+	h.recapIdle({ sessionId: 1, conversation: "[User]: build a new dashboard" });
+	await h.flush();
+	assert.equal(h.getName(), "Personal");
+	assert.equal(h.requests.length, before);
 });

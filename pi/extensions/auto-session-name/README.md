@@ -23,6 +23,11 @@ Port of oh-my-pi's session title generator (`can1357/oh-my-pi`:
   reaches 40 words, anchored by the opening and latest user requests.
 - **Casing reconciliation** keeps the user's own casing for names and acronyms
   (`CNPG`, `TinyVMM`, `iOS`) and fixes model casing artifacts.
+- **Idle re-evaluation**: when the recap extension's 4-minute idle timer fires
+  it emits `recap:idle`; the title extension then re-checks an auto-owned title
+  against the current title, the opening request, and the recap's recent 8-turn
+  window. One model call answers `<title/>` to keep the title or returns a new
+  card title; an unchanged window is skipped and manual titles are untouched.
 - **Manual names win**: a `/name` rename cancels any in-flight title request and
   is never overwritten. The generated title is stored in session metadata so it
   can be refreshed on request.
