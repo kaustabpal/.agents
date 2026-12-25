@@ -1,10 +1,10 @@
 /**
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
- * Six read-only data tabs (Overview, Models, Projects, Toolbox, Rhythm,
- * Calendar) drawn in the original /wrapped stats-card style: plate() badge
- * with the orbital-lattice motif, 2x2 stat grid, ranked horizontal blocks,
- * 24h histogram and a contribution heatmap.
+ * Three read-only data tabs (Overview, Projects, Rhythm & Calendar) drawn in
+ * the original /wrapped stats-card style: plate() badge with the orbital
+ * lattice motif, stat grid, ranked horizontal blocks, 24h histogram and a
+ * contribution heatmap.
  *
  * Tabs are clickable in fullscreen mode, clicking the card body advances,
  * Ctrl+Alt+W flips the card, and a slow timer rotates tabs automatically.
@@ -17,7 +17,7 @@ import type { WrappedStats } from "./types.js";
 export const HEADER_CONTENT_ROWS = 9;
 export const HEADER_AUTO_ADVANCE_MS = 7000;
 
-export const SLIDE_TITLES = ["Overview", "Models", "Projects", "Toolbox", "Rhythm", "Calendar"] as const;
+export const SLIDE_TITLES = ["Overview", "Projects", "Rhythm & Calendar"] as const;
 export const SLIDE_COUNT = SLIDE_TITLES.length;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -46,13 +46,6 @@ export function formatDuration(ms: number): string {
     return `${h}h (${days}d ${remH}h)`;
   }
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
-export function formatCost(cost: number): string {
-  if (cost <= 0) return "";
-  if (cost >= 100) return `$${cost.toFixed(0)}`;
-  if (cost >= 1) return `$${cost.toFixed(2)}`;
-  return `$${cost.toFixed(3)}`;
 }
 
 export function formatHour(h: number): string {
@@ -162,17 +155,11 @@ function renderRankedBars(
 function slideOverview(stats: WrappedStats, theme: Theme, width: number): string[] {
   const lines: string[] = [];
   const span = stats.firstDate && stats.lastDate ? `${stats.firstDate} → ${stats.lastDate}` : "No sessions";
-  lines.push(twoCol(sectionTitle(theme, "Overview", stats.scopeLabel), theme.fg("dim", span), width));
+  lines.push(twoCol(sectionTitle(theme, "Overview"), theme.fg("dim", span), width));
   lines.push(
     ...statGrid(
       theme,
       [
-        {
-          label: "sessions",
-          value: formatCount(stats.sessions),
-          sub: `${stats.activeDays} active days · ${formatCount(stats.userMessages)} prompts`,
-          tone: "accent",
-        },
         {
           label: "total tokens",
           value: formatTokens(stats.totalTokens),
@@ -180,16 +167,9 @@ function slideOverview(stats: WrappedStats, theme: Theme, width: number): string
           tone: "warning",
         },
         {
-          label: "tool calls",
-          value: formatCount(stats.toolCallsTotal),
-          sub: `${stats.topTools.length} tools · ${stats.toolSuccessRate.toFixed(1)}% success`,
-          tone: "text",
-        },
-        {
           label: "active coding",
           value: formatDuration(stats.activeMs),
-          sub: `${formatCount(stats.assistantTurns)} turns${stats.totalCost > 0 ? ` · ${formatCost(stats.totalCost)}` : ""}`,
-          tone: "text",
+          tone: "accent",
         },
       ],
       width,
@@ -207,64 +187,23 @@ function slideOverview(stats: WrappedStats, theme: Theme, width: number): string
   return lines;
 }
 
-// ─── 2 · Models ───────────────────────────────────────────────────────────
-
-function slideModels(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const lines: string[] = [sectionTitle(theme, "Top Models", `${stats.topModels.length} distinct models used`)];
-  const totalTok = stats.totalTokens || 1;
-  lines.push(
-    ...renderRankedBars(
-      theme,
-      stats.topModels.map((m, i) => {
-        const pct = ((m.tokens / totalTok) * 100).toFixed(0);
-        let color: ThemeColor = "thinkingText";
-        if (i === 0) color = "accent";
-        else if (i === 1) color = "warning";
-        return {
-          label: m.name,
-          value: m.tokens || m.count,
-          right: `${formatTokens(m.tokens)} (${pct}%) · ${formatCount(m.count)}t`,
-          color,
-        };
-      }),
-      width,
-      5,
-    ),
-  );
-  lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
-
-  const cacheW = Math.max(8, Math.min(28, width - 34));
-  lines.push(
-    `${theme.fg("muted", "Prompt cache hit   ")}${bar(stats.cacheHitRate, 100, cacheW, theme, "success")}  ${theme.fg("text", theme.bold(`${stats.cacheHitRate.toFixed(1)}%`))}`,
-  );
-
-  const avgTurn = stats.avgTurnMs > 0 ? `${(stats.avgTurnMs / 1000).toFixed(1)}s avg turn` : "";
-  const pace = [avgTurn, stats.compactions > 0 ? `${stats.compactions} compactions` : ""].filter(Boolean).join("  ·  ");
-  const thinkSummary = stats.thinkingLevels
-    .slice(0, 4)
-    .map((t) => `${t.level} ${formatCount(t.count)}`)
-    .join(" · ");
-  lines.push(
-    `${theme.fg("muted", "Thinking blocks    ")}${theme.fg("thinkingText", formatCount(stats.thinkingBlocks))}` +
-      (pace ? `${theme.fg("dim", `  ·  ${pace}`)}` : "") +
-      (thinkSummary ? `${theme.fg("dim", `  (${thinkSummary})`)}` : ""),
-  );
-  return lines;
-}
-
-// ─── 3 · Projects ─────────────────────────────────────────────────────────
+// ─── 2 · Projects ─────────────────────────────────────────────────────────
 
 function slideProjects(stats: WrappedStats, theme: Theme, width: number): string[] {
   const lines: string[] = [sectionTitle(theme, "Top Projects", `${stats.topProjects.length} workspaces`)];
   lines.push(
     ...renderRankedBars(
       theme,
-      stats.topProjects.map((p, i) => ({
-        label: p.name,
-        value: p.tokens || p.sessions,
-        right: `${p.sessions}s · ${formatTokens(p.tokens)}`,
-        color: i === 0 ? "accent" : "warning",
-      })),
+      stats.topProjects.map((p, i) => {
+        let color: ThemeColor = "warning";
+        if (i === 0) color = "accent";
+        return {
+          label: p.name,
+          value: p.tokens || p.sessions,
+          right: `${p.sessions}s · ${formatTokens(p.tokens)}`,
+          color,
+        };
+      }),
       width,
       5,
     ),
@@ -290,49 +229,13 @@ function slideProjects(stats: WrappedStats, theme: Theme, width: number): string
   return lines;
 }
 
-// ─── 4 · Toolbox ──────────────────────────────────────────────────────────
+// ─── 3 · Rhythm & Calendar (side by side) ─────────────────────────────────
 
-function slideToolbox(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const lines: string[] = [sectionTitle(theme, "Your Toolbox", `${formatCount(stats.toolCallsTotal)} calls across ${stats.topTools.length} tools`)];
-  const totalCalls = stats.toolCallsTotal || 1;
-  lines.push(
-    ...renderRankedBars(
-      theme,
-      stats.topTools.map((t, i) => {
-        const pct = ((t.calls / totalCalls) * 100).toFixed(0);
-        let color: ThemeColor = "muted";
-        if (i === 0) color = "accent";
-        else if (i < 3) color = "warning";
-        return {
-          label: t.name,
-          value: t.calls,
-          right: `${formatCount(t.calls)} (${pct}%)`,
-          color,
-        };
-      }),
-      width,
-      5,
-    ),
-  );
-  lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
+function rhythmColumn(stats: WrappedStats, theme: Theme, width: number): string[] {
+  const lines: string[] = [
+    sectionTitle(theme, "Coding Rhythm", `peak ${formatHour(stats.peakHour)}`),
+  ];
 
-  const rateW = Math.max(8, Math.min(28, width - 38));
-  lines.push(
-    `${theme.fg("muted", "Tool reliability   ")}${bar(stats.toolSuccessRate, 100, rateW, theme, "success")}  ${theme.fg("text", theme.bold(`${stats.toolSuccessRate.toFixed(1)}%`))}${theme.fg("dim", `  (${formatCount(stats.toolErrorsTotal)} errors)`)}`,
-  );
-  const toolsPerTurn = stats.assistantTurns > 0 ? (stats.toolCallsTotal / stats.assistantTurns).toFixed(2) : "0";
-  lines.push(
-    `${theme.fg("muted", "Automation ratio   ")}${theme.fg("text", `${toolsPerTurn} tools / turn`)}${theme.fg("dim", `  ·  ${stats.compactions} context compactions`)}`,
-  );
-  return lines;
-}
-
-// ─── 5 · Rhythm ───────────────────────────────────────────────────────────
-
-function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[] {
-  const lines: string[] = [sectionTitle(theme, "Coding Rhythm", `Local time · peak at ${formatHour(stats.peakHour)}`)];
-
-  // Compact 24-hour histogram (4 rows high, 2 chars per hour when width allows).
   const maxH = Math.max(...stats.hourlyActivity, 1);
   const chartHeight = 4;
   const cellW = width >= 52 ? 2 : 1;
@@ -385,16 +288,14 @@ function slideRhythm(stats: WrappedStats, theme: Theme, width: number): string[]
         : theme.fg("dim", "n/a")
     }`,
   );
-  return lines;
+  return lines.map((l) => truncateToWidth(l, width, "…"));
 }
-
-// ─── 6 · Calendar ─────────────────────────────────────────────────────────
 
 function localIso(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function slideCalendar(stats: WrappedStats, theme: Theme, width: number): string[] {
+function calendarColumn(stats: WrappedStats, theme: Theme, width: number): string[] {
   const lines: string[] = [];
   const legend = [
     theme.fg("borderMuted", "·"),
@@ -404,10 +305,10 @@ function slideCalendar(stats: WrappedStats, theme: Theme, width: number): string
     theme.fg("accent", "█"),
   ].join(" ");
   lines.push(
-    twoCol(sectionTitle(theme, "Activity Calendar", `${stats.activeDays} active days`), legend, width),
+    twoCol(sectionTitle(theme, "Activity Calendar", `${stats.activeDays}d`), legend, width),
   );
 
-  const maxWeeks = Math.max(4, Math.min(26, Math.floor((width - 8) / 2)));
+  const maxWeeks = Math.max(4, Math.min(26, Math.floor((width - 6) / 2)));
   const endRef = stats.lastDate ? new Date(`${stats.lastDate}T12:00:00`) : new Date();
   const endDow = (endRef.getDay() + 6) % 7; // Mon=0..Sun=6
   const endSunday = new Date(endRef.getTime() + (6 - endDow) * 86_400_000);
@@ -445,7 +346,22 @@ function slideCalendar(stats: WrappedStats, theme: Theme, width: number): string
     : theme.fg("dim", "none yet");
   lines.push(`${theme.fg("dim", "Active months  ")}${monthsSummary}`);
 
-  return lines;
+  return lines.map((l) => truncateToWidth(l, width, "…"));
+}
+
+function slideRhythmCalendar(stats: WrappedStats, theme: Theme, width: number): string[] {
+  const dividerW = 3; // " │ "
+  const leftW = Math.max(6, Math.floor((width - dividerW) / 2));
+  const rightW = Math.max(6, width - dividerW - leftW);
+  const left = rhythmColumn(stats, theme, leftW);
+  const right = calendarColumn(stats, theme, rightW);
+  const out: string[] = [];
+  for (let i = 0; i < HEADER_CONTENT_ROWS; i++) {
+    const l = padRight(left[i] ?? "", leftW);
+    const r = truncateToWidth(right[i] ?? "", rightW, "…");
+    out.push(`${l}${theme.fg("borderMuted", " │ ")}${r}`);
+  }
+  return out;
 }
 
 function slideContent(stats: WrappedStats, slide: number, theme: Theme, width: number): string[] {
@@ -461,11 +377,8 @@ function slideContent(stats: WrappedStats, slide: number, theme: Theme, width: n
   }
   switch (slide) {
     case 0: return slideOverview(stats, theme, width);
-    case 1: return slideModels(stats, theme, width);
-    case 2: return slideProjects(stats, theme, width);
-    case 3: return slideToolbox(stats, theme, width);
-    case 4: return slideRhythm(stats, theme, width);
-    default: return slideCalendar(stats, theme, width);
+    case 1: return slideProjects(stats, theme, width);
+    default: return slideRhythmCalendar(stats, theme, width);
   }
 }
 

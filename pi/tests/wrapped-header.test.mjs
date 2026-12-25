@@ -132,11 +132,11 @@ test("rolling 30-day window scopes sessions and labels the card", async () => {
   assert.equal(stats.activeDays, 1);
   assert.equal(stats.longestStreak, 1);
   assert.equal(stats.topProjects[0]?.name, "caliper_web");
-  assert.ok(stats.topModels.length === 1);
-  assert.ok(stats.topTools.some((t) => t.name === "bash"));
 });
 
-test("header card stays framed, exact height and within width across all 6 tabs", async () => {
+test("header card has 3 tabs, stays framed and within width across all slides", async () => {
+  assert.deepEqual([...SLIDE_TITLES], ["Overview", "Projects", "Rhythm & Calendar"]);
+  assert.equal(SLIDE_COUNT, 3);
   const stats = await makeWindowStats();
   for (const width of [44, 60, 84, 100, 120, 160]) {
     for (let slide = 0; slide < SLIDE_COUNT; slide++) {
@@ -173,60 +173,50 @@ test("wide header shows badge, lattice motif and all full tab labels", async () 
   assert.equal(renderHeaderCard({ theme, stats, slide: 0, width: 27 }).lines.length, 0);
 });
 
-test("each tab renders the Phosphor stats-card content from 907c52a", async () => {
+test("streamlined tabs render only the requested stats", async () => {
   const stats = await makeWindowStats();
-  const at = (slide) => renderHeaderCard({ theme, stats, slide, width: 120 }).lines.map(plain).join("\n");
+  const linesFor = (slide) => renderHeaderCard({ theme, stats, slide, width: 120 }).lines.map(plain);
+  const at = (slide) => linesFor(slide).join("\n");
 
+  // Overview: tokens + active coding + archetype only.
   assert.match(at(0), /Overview/);
-  assert.match(at(0), /sessions/);
-  assert.match(at(0), /1 active days · 1 prompts/);
   assert.match(at(0), /total tokens/);
-  assert.match(at(0), /output · 89\.5% cached/);
-  assert.match(at(0), /tool calls/);
-  assert.match(at(0), /1 tools · 100\.0% success/);
+  assert.match(at(0), /10\.0k/);
+  assert.match(at(0), /500 output · 89\.5% cached/);
   assert.match(at(0), /active coding/);
-  assert.match(at(0), /1 turns · \$0\.050/);
+  assert.match(at(0), /2m/);
+  assert.doesNotMatch(at(0), /tool calls/);
+  assert.doesNotMatch(at(0), /sessions/);
+  assert.doesNotMatch(at(0), /prompts/);
   assert.ok(at(0).includes(stats.archetype.title));
   assert.ok(at(0).includes(stats.archetype.tagline));
 
-  assert.match(at(1), /Top Models/);
-  assert.match(at(1), /deepseek-v4\.1-flash/);
-  assert.match(at(1), /Prompt cache hit/);
-  assert.match(at(1), /89\.5%/);
-  assert.match(at(1), /Thinking blocks/);
-  assert.match(at(1), /1  ·  4\.5s avg turn/);
-  assert.match(at(1), /\(high 1\)/);
+  // Projects: ranked bars + marathon callout.
+  assert.match(at(1), /Top Projects/);
+  assert.match(at(1), /caliper_web/);
+  assert.match(at(1), /█/);
+  assert.match(at(1), /MARATHON SESSION/);
+  assert.match(at(1), /Recent work/);
+  assert.match(at(1), /1 turns/);
 
-  assert.match(at(2), /Top Projects/);
-  assert.match(at(2), /caliper_web/);
-  assert.match(at(2), /MARATHON SESSION/);
-  assert.match(at(2), /Recent work/);
-  assert.match(at(2), /1 turns/);
-
-  assert.match(at(3), /Your Toolbox/);
-  assert.match(at(3), /bash/);
-  assert.match(at(3), /Tool reliability/);
-  assert.match(at(3), /100\.0%/);
-  assert.match(at(3), /Automation ratio/);
-  assert.match(at(3), /1\.00 tools \/ turn/);
-
-  assert.match(at(4), /Coding Rhythm/);
-  assert.match(at(4), /Weekdays/);
-  assert.match(at(4), /Mon/);
-  assert.match(at(4), /Sun/);
-  assert.match(at(4), /[▂▃▄▅▆▇█]/);
-  assert.match(at(4), /Longest streak/);
-  assert.match(at(4), /1 day/);
-  assert.match(at(4), /Busiest day/);
-  if (stats.peakDay) assert.ok(at(4).includes(stats.peakDay.date));
-
-  assert.match(at(5), /Activity Calendar/);
-  assert.match(at(5), /Mon/);
-  assert.match(at(5), /Wed/);
-  assert.match(at(5), /Sun/);
-  assert.match(at(5), /[·░▒▓█]/);
-  assert.match(at(5), /Active months/);
-  assert.match(at(5), /1s/);
+  // Rhythm and Calendar side by side.
+  const combined = linesFor(2);
+  const titleRow = combined.find((l) => l.includes("Coding Rhythm"));
+  assert.ok(titleRow, "rhythm column heading present");
+  assert.ok(titleRow.includes("Activity Calendar"), "calendar column heading on the same row");
+  assert.ok(titleRow.includes("│"), "columns separated");
+  assert.match(at(2), /Weekdays/);
+  assert.match(at(2), /Mon/);
+  assert.match(at(2), /Sun/);
+  assert.match(at(2), /[▂▃▄▅▆▇█]/);
+  assert.match(at(2), /Longest streak/);
+  assert.match(at(2), /1 day/);
+  assert.match(at(2), /Busiest day/);
+  if (stats.peakDay) assert.ok(at(2).includes(stats.peakDay.date));
+  assert.match(at(2), /Wed/);
+  assert.match(at(2), /[·░▒▓█]/);
+  assert.match(at(2), /Active months/);
+  assert.match(at(2), /1s/);
 
   const empty = renderHeaderCard({ theme, stats: { ...stats, sessions: 0 }, slide: 0, width: 120 });
   assert.equal(empty.lines.length, 2 + HEADER_CONTENT_ROWS);
@@ -241,20 +231,20 @@ test("clicking tabs jumps, clicking body advances, next() wraps and dispose() st
   const initial = component.render(120).map(plain);
   assert.match(initial.join("\n"), /Overview/);
 
-  const x = initial[0].indexOf("4 Toolbox");
-  assert.ok(x >= 0, "toolbox tab rendered");
+  const x = initial[0].indexOf("2 Projects");
+  assert.ok(x >= 0, "projects tab rendered");
   const jump = component.handleMouse({ type: "click", button: "left", x: x + 1, y: 0 });
   assert.equal(jump?.handled, true);
-  assert.match(component.render(120).map(plain).join("\n"), /Your Toolbox/);
+  assert.match(component.render(120).map(plain).join("\n"), /Top Projects/);
 
   const advance = component.handleMouse({ type: "click", button: "left", x: 4, y: 3 });
   assert.equal(advance?.handled, true);
-  assert.match(component.render(120).map(plain).join("\n"), /Coding Rhythm/);
+  assert.match(component.render(120).map(plain).join("\n"), /Activity Calendar/);
 
   component.next();
-  assert.match(component.render(120).map(plain).join("\n"), /Activity Calendar/);
-  component.next();
   assert.match(component.render(120).map(plain).join("\n"), /Overview/);
+  component.next();
+  assert.match(component.render(120).map(plain).join("\n"), /Top Projects/);
   assert.ok(renders > 0);
 
   assert.equal(component.handleMouse({ type: "click", button: "right", x: 4, y: 3 }), undefined);
@@ -275,11 +265,11 @@ test("slow auto-advance timer flips cards and stops on dispose", async () => {
     mock.timers.tick(HEADER_AUTO_ADVANCE_MS - 1);
     assert.match(component.render(120).map(plain).join("\n"), /Overview/);
     mock.timers.tick(1);
-    assert.match(component.render(120).map(plain).join("\n"), /Top Models/);
+    assert.match(component.render(120).map(plain).join("\n"), /Top Projects/);
     assert.ok(renders > 0);
     component.dispose();
     mock.timers.tick(HEADER_AUTO_ADVANCE_MS * 2);
-    assert.match(component.render(120).map(plain).join("\n"), /Top Models/);
+    assert.match(component.render(120).map(plain).join("\n"), /Top Projects/);
   } finally {
     mock.timers.reset();
   }
