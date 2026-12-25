@@ -249,11 +249,7 @@ export function renderHeaderCard(input: HeaderRenderInput): string[] {
   const content = cardContent(stats, theme, inner).slice(0, HEADER_CONTENT_ROWS);
   while (content.length < HEADER_CONTENT_ROWS) content.push("");
 
-  const hint = `${theme.fg("muted", "/wrapped")}${theme.fg("dim", " for the full animated deck")}`;
-  const middle = W - 6;
-  const shownHint = truncateToWidth(hint, middle, "…");
-  const hintFill = Math.max(0, middle - visibleWidth(shownHint) - 1);
-  const bottom = `${edge("┗━ ")}${shownHint} ${edge("━".repeat(hintFill))}${edge(" ━┛")}`;
+  const bottom = `${edge("┗")}${edge("━".repeat(Math.max(0, W - 2)))}${edge("┛")}`;
 
   return [top, ...content.map(bodyRow), bottom].map((l) => truncateToWidth(l, W, ""));
 }

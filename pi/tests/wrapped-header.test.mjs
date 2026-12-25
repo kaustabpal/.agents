@@ -183,6 +183,7 @@ test("compact card has rhythm, projects between dividers, and stats below", asyn
 
   // Projects tab, calendar, marathon and archetype copy are gone.
   assert.doesNotMatch(text, /Calendar|Activity months/);
+  assert.doesNotMatch(text, /\/wrapped|full animated deck/);
   assert.doesNotMatch(text, /MARATHON SESSION/);
   assert.doesNotMatch(text, /tool calls|prompts/);
   assert.ok(!text.includes(stats.archetype.title));
