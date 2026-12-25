@@ -79,9 +79,8 @@ from `~/.agents/skills/`; the Pi package is wired by `pi/setup.sh`.
 
 ## Caveats
 
-- `skills/modsearch` and `skills/terminal-browser` are symlinks to absolute
-  paths on this machine, so they won't resolve on a fresh clone until those
-  targets exist.
+- `skills/terminal-browser` is a symlink to an absolute path on this machine,
+  so it won't resolve on a fresh clone until that target exists.
 - Never rewrite a symlinked path in place (e.g. `sed -i` on
   `~/.dsh/AGENTS.md`) — that replaces the link with a real file and forks it.
   Edit `~/.agents/AGENTS.md` instead.
