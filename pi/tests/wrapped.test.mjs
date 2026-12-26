@@ -47,9 +47,9 @@ const { buildLlmDigest } = await import("../extensions/wrapped/digest.ts");
 const { renderShaderCanvas, shaderRule, shimmerText } = await import("../extensions/wrapped/shaders.ts");
 const { buildFallbackStory } = await import("../extensions/wrapped/story.ts");
 const { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_SHADERS } = await import("../extensions/wrapped/slides.ts");
-const { cardPng, spreadPng } = await import("../extensions/wrapped/export.ts");
+const { buildSpreadSvg, cardPng, spreadPng } = await import("../extensions/wrapped/export.ts");
 const { cardGif } = await import("../extensions/wrapped/gif.ts");
-const { applyCard, buildCardPrompt, loadCachedCard, rollCard } = await import("../extensions/wrapped/hybrid.ts");
+const { applyCard, buildCardPrompt, loadCachedCard, parseCardJson, rollCard } = await import("../extensions/wrapped/hybrid.ts");
 hooks.deregister();
 
 const theme = {
@@ -307,6 +307,23 @@ test("rollCard synthesizes 2-sided trading card from cached digest, caches by fi
   assert.equal(seenMotifs.size, 12);
   assert.equal(seenPalettes.size, 12);
 
+  // Long engineering titles (e.g. 25-29 chars) are never truncated with "..."
+  const longParsed = parseCardJson(
+    JSON.stringify({ ...modelCard, archetype: "First-Principles Engineer" }),
+    local,
+  );
+  assert.equal(longParsed.archetype, "First-Principles Engineer");
+  const overlongParsed = parseCardJson(
+    JSON.stringify({ ...modelCard, archetype: "Distributed Systems Architecture Specialist Extraordinaire" }),
+    local,
+  );
+  assert.ok(overlongParsed.archetype.length <= 32);
+  assert.doesNotMatch(overlongParsed.archetype, /\.\.\./);
+
+  // Back side is pure art + border with zero @caliperdynamics or PI WRAPPED text
+  const spreadSvg = buildSpreadSvg(stats, ai.hero, false);
+  assert.doesNotMatch(spreadSvg, /caliperdynamics/i);
+
   // PNG export front, procedural back, side-by-side spread, and holographic foil GIF all render cleanly
   const frontPng = cardPng(stats, ai.hero, false);
   const backPng = cardPng(stats, ai.hero, true);
@@ -318,6 +335,7 @@ test("rollCard synthesizes 2-sided trading card from cached digest, caches by fi
   assert.equal(backPng.readUInt32BE(20), 1500);
   assert.equal(spread.readUInt32BE(16), 2280);
   assert.equal(spread.readUInt32BE(20), 1620);
+  assert.ok(spread.length < 5 * 1024 * 1024, `spread PNG should stay under X's 5 MB cap, got ${spread.length}`);
   assert.notDeepEqual(frontPng, backPng);
   assert.equal(gif.subarray(0, 6).toString("ascii"), "GIF89a");
   assert.ok(gif.length > 50_000);

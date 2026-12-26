@@ -1466,44 +1466,53 @@ export function renderBackField(hero: Hero, width = W, height = H): Uint32Array 
       const col = mixRgb(pal.void, pal.deep, Math.exp(-r * 1.9) * 0.85);
 
       if (style === 0) {
-        // Style 0: Diagonal stepped cyberpunk slashes + guilloche
+        // Style 0: Diagonal stepped cyberpunk slashes + crisp guilloche
         const rx = dx * cosD - dy * sinD;
         const ry = dx * sinD + dy * cosD;
         const absRx = Math.abs(rx);
         const absRy = Math.abs(ry);
         const gWave = Math.sin(r * Math.PI * waveFreq + Math.cos(ang * symmetryOrder + phase) * (0.65 + spread * 0.55));
-        const guilloche = Math.pow(1 - Math.abs(gWave), 9);
-        addRgb(col, pal.primary, guilloche * smoothstep(0.11, 0.22, r) * (1 - smoothstep(0.42, 0.66, r)) * (0.34 + contrast * 0.24));
+        const guilloche = Math.pow(1 - Math.abs(gWave), 16);
+        addRgb(col, pal.primary, guilloche * smoothstep(0.11, 0.22, r) * (1 - smoothstep(0.42, 0.66, r)) * (0.40 + contrast * 0.28));
 
         const stepOffset = Math.floor(absRy * bandFreq) * 0.032 * (0.5 + (1 - alignment) * 0.8);
         const slashCoord = absRx + stepOffset;
-        const inMain = smoothstep(0.055, 0.062, slashCoord) * (1 - smoothstep(0.18 + slashShift, 0.188 + slashShift, slashCoord));
-        const inOuter = smoothstep(0.24 + slashShift, 0.248 + slashShift, slashCoord) *
-          (1 - smoothstep(0.31 + slashShift, 0.318 + slashShift, slashCoord));
+        const inMain = smoothstep(0.0565, 0.0595, slashCoord) * (1 - smoothstep(0.1825 + slashShift, 0.1855 + slashShift, slashCoord));
+        const inOuter = smoothstep(0.2425 + slashShift, 0.2455 + slashShift, slashCoord) *
+          (1 - smoothstep(0.3125 + slashShift, 0.3155 + slashShift, slashCoord));
         if (inMain > 0.005) {
           const pCol = mixRgb(pal.deep, pal.mid, 0.55 + 0.35 * Math.sin(absRy * 8 + phase));
-          col[0] = lerp(col[0], pCol[0], inMain * 0.88);
-          col[1] = lerp(col[1], pCol[1], inMain * 0.88);
-          col[2] = lerp(col[2], pCol[2], inMain * 0.88);
+          col[0] = lerp(col[0], pCol[0], inMain * 0.90);
+          col[1] = lerp(col[1], pCol[1], inMain * 0.90);
+          col[2] = lerp(col[2], pCol[2], inMain * 0.90);
         }
         if (inOuter > 0.005) {
-          const aCol = mixRgb(pal.void, pal.secondary, 0.24 + contrast * 0.18);
-          col[0] = lerp(col[0], aCol[0], inOuter * 0.82);
-          col[1] = lerp(col[1], aCol[1], inOuter * 0.82);
-          col[2] = lerp(col[2], aCol[2], inOuter * 0.82);
+          const aCol = mixRgb(pal.void, pal.secondary, 0.26 + contrast * 0.20);
+          col[0] = lerp(col[0], aCol[0], inOuter * 0.86);
+          col[1] = lerp(col[1], aCol[1], inOuter * 0.86);
+          col[2] = lerp(col[2], aCol[2], inOuter * 0.86);
         }
-        addRgb(col, pal.primary, (Math.exp(-Math.pow((slashCoord - 0.058) * 190, 2)) * 0.95 + Math.exp(-Math.pow((slashCoord - (0.184 + slashShift)) * 180, 2)) * 0.72));
-        addRgb(col, pal.accent, Math.exp(-Math.pow((slashCoord - (0.244 + slashShift)) * 180, 2)) * 0.82);
+        const dS1 = slashCoord - 0.058;
+        const dS2 = slashCoord - (0.184 + slashShift);
+        const dS3 = slashCoord - (0.244 + slashShift);
+        // Razor-sharp edge cores + restrained tight neon glow
+        addRgb(col, pal.highlight, Math.exp(-Math.pow(dS1 * 520, 2)) * 0.62 + Math.exp(-Math.pow(dS2 * 520, 2)) * 0.48);
+        addRgb(col, pal.primary,
+          Math.exp(-Math.pow(dS1 * 420, 2)) * 0.85 + Math.exp(-Math.pow(dS1 * 135, 2)) * 0.28 +
+          Math.exp(-Math.pow(dS2 * 420, 2)) * 0.68 + Math.exp(-Math.pow(dS2 * 135, 2)) * 0.22);
+        addRgb(col, pal.accent, Math.exp(-Math.pow(dS3 * 460, 2)) * 0.92 + Math.exp(-Math.pow(dS3 * 140, 2)) * 0.26);
       } else if (style === 1) {
         // Style 1: Sacred-circuit kaleidoscope mandala rosette
         const petals1 = Math.sin(ang * symmetryOrder + r * 10 + phase);
         const petals2 = Math.cos(ang * symmetryOrder - r * 10 - phase);
-        const lace = Math.pow(1 - Math.abs(petals1 * petals2), 7);
-        const rings = Math.pow(0.5 + 0.5 * Math.cos(r * Math.PI * (10 + echo * 8)), 10);
-        addRgb(col, pal.mid, (0.5 + 0.5 * petals1) * Math.exp(-r * 1.5) * 0.7);
-        addRgb(col, pal.primary, lace * smoothstep(0.12, 0.25, r) * (0.75 + contrast * 0.35));
-        addRgb(col, pal.secondary, rings * smoothstep(0.16, 0.48, r) * 0.65);
-        addRgb(col, pal.accent, Math.pow(Math.abs(Math.cos(ang * symmetryOrder * 0.5)), 26) * Math.exp(-r * 1.8) * 0.65);
+        const lace = Math.pow(1 - Math.abs(petals1 * petals2), 14);
+        const laceCore = Math.pow(1 - Math.abs(petals1 * petals2), 42);
+        const rings = Math.pow(0.5 + 0.5 * Math.cos(r * Math.PI * (10 + echo * 8)), 20);
+        addRgb(col, pal.mid, (0.5 + 0.5 * petals1) * Math.exp(-r * 1.5) * 0.68);
+        addRgb(col, pal.primary, lace * smoothstep(0.12, 0.25, r) * (0.72 + contrast * 0.35));
+        addRgb(col, pal.highlight, laceCore * smoothstep(0.14, 0.28, r) * 0.45);
+        addRgb(col, pal.secondary, rings * smoothstep(0.16, 0.48, r) * 0.72);
+        addRgb(col, pal.accent, Math.pow(Math.abs(Math.cos(ang * symmetryOrder * 0.5)), 48) * Math.exp(-r * 1.8) * 0.78);
       } else if (style === 2) {
         // Style 2: Mirrored Art-Deco / Cyberpunk armored V-chevrons
         const chev = ay - ax * (1.15 + spread * 0.45);
@@ -1511,24 +1520,31 @@ export function renderBackField(hero: Hero, width = W, height = H): Uint32Array 
         const frac = chevBand - Math.floor(chevBand);
         const idx = Math.floor(chevBand);
         const plate = idx % 2 === 0 ? pal.deep : pal.mid;
-        col[0] = lerp(col[0], plate[0], 0.65);
-        col[1] = lerp(col[1], plate[1], 0.65);
-        col[2] = lerp(col[2], plate[2], 0.65);
-        const seam = Math.exp(-Math.pow(Math.min(frac, 1 - frac) * 24, 2));
-        addRgb(col, idx % 3 === 0 ? pal.primary : idx % 3 === 1 ? pal.secondary : pal.accent, seam * (0.85 + contrast * 0.3));
+        col[0] = lerp(col[0], plate[0], 0.68);
+        col[1] = lerp(col[1], plate[1], 0.68);
+        col[2] = lerp(col[2], plate[2], 0.68);
+        const seamDist = Math.min(frac, 1 - frac);
+        const seamCore = Math.exp(-Math.pow(seamDist * 68, 2));
+        const seamGlow = Math.exp(-Math.pow(seamDist * 20, 2)) * 0.28;
+        const seamCol = idx % 3 === 0 ? pal.primary : idx % 3 === 1 ? pal.secondary : pal.accent;
+        addRgb(col, seamCol, (seamCore + seamGlow) * (0.88 + contrast * 0.3));
+        addRgb(col, pal.highlight, Math.exp(-Math.pow(seamDist * 110, 2)) * 0.35);
         // Vertical spine beams top & bottom
-        const spine = Math.exp(-Math.pow((ax - 0.045) * 180, 2)) * smoothstep(0.16, 0.24, ay);
-        addRgb(col, pal.accent, spine * 0.85);
+        const dSpine = ax - 0.045;
+        const spine = (Math.exp(-Math.pow(dSpine * 480, 2)) * 0.95 + Math.exp(-Math.pow(dSpine * 135, 2)) * 0.28) * smoothstep(0.16, 0.24, ay);
+        addRgb(col, pal.accent, spine);
       } else if (style === 3) {
         // Style 3: 4-way mirrored silicon bus routing into center
         const lane = Math.min(Math.abs(ax - ay * 0.72), Math.min(ax, ay));
         const busCoord = (ax + ay * 0.85) * (12 + echo * 6);
-        const traceA = Math.pow(0.5 + 0.5 * Math.cos(ax * Math.PI * 22), 26) * smoothstep(0.14, 0.24, ay);
-        const traceB = Math.pow(0.5 + 0.5 * Math.cos(ay * Math.PI * 28), 26) * smoothstep(0.14, 0.24, ax);
-        const diagBus = Math.pow(0.5 + 0.5 * Math.cos(busCoord * Math.PI), 22) * Math.exp(-lane * 12);
-        addRgb(col, pal.primary, Math.max(traceA, traceB) * 0.62);
-        addRgb(col, pal.accent, diagBus * 0.85);
-        addRgb(col, pal.secondary, Math.exp(-Math.pow((Math.max(ax, ay) - 0.28) * 160, 2)) * 0.85);
+        const traceA = Math.pow(0.5 + 0.5 * Math.cos(ax * Math.PI * 22), 52) * smoothstep(0.14, 0.24, ay);
+        const traceB = Math.pow(0.5 + 0.5 * Math.cos(ay * Math.PI * 28), 52) * smoothstep(0.14, 0.24, ax);
+        const diagBus = Math.pow(0.5 + 0.5 * Math.cos(busCoord * Math.PI), 44) * Math.exp(-lane * 12);
+        addRgb(col, pal.primary, Math.max(traceA, traceB) * 0.78);
+        addRgb(col, pal.accent, diagBus * 0.95);
+        const dBox = Math.max(ax, ay) - 0.28;
+        addRgb(col, pal.secondary, Math.exp(-Math.pow(dBox * 460, 2)) * 0.95 + Math.exp(-Math.pow(dBox * 130, 2)) * 0.28);
+        addRgb(col, pal.highlight, Math.exp(-Math.pow(dBox * 640, 2)) * 0.42);
       } else {
         // Style 4: Crystalline starburst refraction facets
         const rayA = Math.sin(ang * symmetryOrder + phase);
@@ -1536,39 +1552,46 @@ export function renderBackField(hero: Hero, width = W, height = H): Uint32Array 
         const facet = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * symmetryOrder * 2);
         const facetShade = (facet % 2 === 0 ? 0.35 : 0.75) * Math.exp(-r * 1.4);
         const fCol = mixRgb(pal.void, pal.mid, facetShade);
-        col[0] = lerp(col[0], fCol[0], 0.78);
-        col[1] = lerp(col[1], fCol[1], 0.78);
-        col[2] = lerp(col[2], fCol[2], 0.78);
-        const rayLine = Math.pow(1 - Math.abs(rayA), 18);
-        const burst = Math.pow(1 - Math.abs(rayB), 14);
-        addRgb(col, pal.primary, rayLine * (0.85 + contrast * 0.35));
-        addRgb(col, pal.secondary, burst * smoothstep(0.14, 0.55, r) * 0.65);
-        addRgb(col, pal.accent, Math.exp(-Math.pow((ax * 1.15 + ay * 0.88 - 0.36) * 160, 2)) * 0.9);
+        col[0] = lerp(col[0], fCol[0], 0.80);
+        col[1] = lerp(col[1], fCol[1], 0.80);
+        col[2] = lerp(col[2], fCol[2], 0.80);
+        const rayLine = Math.pow(1 - Math.abs(rayA), 36);
+        const burst = Math.pow(1 - Math.abs(rayB), 28);
+        addRgb(col, pal.primary, rayLine * (0.90 + contrast * 0.35));
+        addRgb(col, pal.secondary, burst * smoothstep(0.14, 0.55, r) * 0.72);
+        const dDia = ax * 1.15 + ay * 0.88 - 0.36;
+        addRgb(col, pal.accent, Math.exp(-Math.pow(dDia * 460, 2)) * 0.96 + Math.exp(-Math.pow(dDia * 130, 2)) * 0.28);
+        addRgb(col, pal.highlight, Math.exp(-Math.pow(dDia * 640, 2)) * 0.45);
       }
 
-      // Subtle diamond engraving grid across all back styles
+      // Fine diamond engraving grid across all back styles
       const hexA = Math.abs(Math.sin((dx * 16 + dy * 9) * Math.PI));
       const hexB = Math.abs(Math.sin((dx * 16 - dy * 9) * Math.PI));
-      addRgb(col, pal.primary, Math.max(Math.pow(1 - hexA, 24), Math.pow(1 - hexB, 24)) * smoothstep(0.18, 0.45, r) * 0.14);
+      addRgb(col, pal.primary, Math.max(Math.pow(1 - hexA, 48), Math.pow(1 - hexB, 48)) * smoothstep(0.18, 0.45, r) * 0.20);
 
-      // Central precision orbital dial + luminous faceted geometric core (no text overlay needed)
-      const ringA = Math.exp(-Math.pow((r - 0.195) * 160, 2));
-      const ringB = Math.exp(-Math.pow((r - 0.235) * 200, 2));
-      const ringC = Math.exp(-Math.pow((r - 0.115) * 190, 2));
-      const ticks = Math.abs(r - 0.215) < 0.011 ? Math.pow(0.5 + 0.5 * Math.cos(ang * symmetryOrder * 4), 18) : 0;
+      // Central precision orbital dial + razor-crisp geometric core (pure art, no text)
+      const dRA = r - 0.195;
+      const dRB = r - 0.235;
+      const dRC = r - 0.115;
+      const ringA = Math.exp(-Math.pow(dRA * 460, 2)) * 0.95 + Math.exp(-Math.pow(dRA * 135, 2)) * 0.26;
+      const ringB = Math.exp(-Math.pow(dRB * 520, 2)) * 0.88 + Math.exp(-Math.pow(dRB * 150, 2)) * 0.22;
+      const ringC = Math.exp(-Math.pow(dRC * 480, 2)) * 0.85 + Math.exp(-Math.pow(dRC * 140, 2)) * 0.22;
+      const tickBand = 1 - smoothstep(0.0085, 0.0115, Math.abs(r - 0.215));
+      const ticks = tickBand > 0.001 ? tickBand * Math.pow(0.5 + 0.5 * Math.cos(ang * symmetryOrder * 4), 38) : 0;
       const octCore = Math.max(ax * 1.1 + ay * 0.9, Math.max(ax, ay) * 1.32);
-      const octEdge = Math.exp(-Math.pow((octCore - 0.088) * 210, 2));
-      addRgb(col, pal.primary, ringA * 0.88 + ringC * 0.72 + ticks * 0.62);
-      addRgb(col, pal.secondary, ringB * 0.62);
-      addRgb(col, pal.accent, octEdge * 0.95);
-      addRgb(col, pal.highlight, Math.exp(-r * r * 420) * 1.15);
-      addRgb(col, pal.primary, Math.exp(-r * 11) * 0.55);
+      const dOct = octCore - 0.088;
+      const octEdge = Math.exp(-Math.pow(dOct * 520, 2)) * 1.0 + Math.exp(-Math.pow(dOct * 150, 2)) * 0.28;
+      addRgb(col, pal.primary, ringA + ringC * 0.82 + ticks * 0.85);
+      addRgb(col, pal.secondary, ringB * 0.85);
+      addRgb(col, pal.accent, octEdge);
+      addRgb(col, pal.highlight, Math.exp(-Math.pow(dRA * 660, 2)) * 0.42 + Math.exp(-Math.pow(dOct * 680, 2)) * 0.55 + Math.exp(-r * r * 520) * 1.25);
+      addRgb(col, pal.primary, Math.exp(-r * 12) * 0.48);
 
       const vig = smoothstep(0.46, 0.76, r) * 0.45;
       col[0] = lerp(col[0], pal.void[0], vig);
       col[1] = lerp(col[1], pal.void[1], vig);
       col[2] = lerp(col[2], pal.void[2], vig);
-      const grain = (hash2i(x, y, seed) - 0.5) * 5;
+      const grain = (hash2i(x, y, seed) - 0.5) * 2.5;
       pixels[y * width + x] = packColor(col[0] + grain, col[1] + grain, col[2] + grain);
     }
   }

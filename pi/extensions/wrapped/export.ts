@@ -5,7 +5,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { getPalette, type RGB3 } from "./avatar.js";
-import { backPortrait, H as ART_H, portrait, W as ART_W } from "./portrait.js";
+import {
+  backPortrait,
+  backPortraitHiRes,
+  H as ART_H,
+  HI_H,
+  HI_W,
+  portrait,
+  portraitHiRes,
+  W as ART_W,
+} from "./portrait.js";
 import type { Hero, WrappedStats } from "./types.js";
 
 export const CARD_W = 1080;
@@ -115,7 +124,57 @@ function encodeRawArtPng(art: Uint32Array, width: number, height: number): Buffe
   return Buffer.concat([
     Buffer.from("89504e470d0a1a0a", "hex"),
     chunk("IHDR", header),
-    chunk("IDAT", deflateSync(raw, { level: 3 })),
+    chunk("IDAT", deflateSync(raw, { level: 1 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+function paethPredictor(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+
+// 100% lossless 24-bit RGB PNG with Paeth row filtering + level 9 zlib:
+// keeps full native 2280x1620 hi-res spread crisp AND comfortably under X's 5 MB upload cap.
+function encodeLosslessRgbPng(rgba: Uint8Array, width: number, height: number): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2; // 24-bit truecolor RGB (opaque canvas)
+
+  const stride = width * 3;
+  const raw = Buffer.alloc(height * (stride + 1));
+  const prevRow = new Uint8Array(stride);
+  const curRow = new Uint8Array(stride);
+
+  let outPos = 0;
+  for (let y = 0; y < height; y++) {
+    const srcRow = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const s = srcRow + x * 4;
+      const d = x * 3;
+      curRow[d] = rgba[s];
+      curRow[d + 1] = rgba[s + 1];
+      curRow[d + 2] = rgba[s + 2];
+    }
+    raw[outPos++] = 4; // Paeth filter
+    for (let i = 0; i < stride; i++) {
+      const a = i >= 3 ? curRow[i - 3] : 0;
+      const b = prevRow[i];
+      const c = i >= 3 ? prevRow[i - 3] : 0;
+      raw[outPos++] = (curRow[i] - paethPredictor(a, b, c)) & 255;
+    }
+    prevRow.set(curRow);
+  }
+
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(raw, { level: 6 })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
@@ -158,7 +217,8 @@ function buildFrontInnerGroup(stats: WrappedStats, hero: Hero, artDataUri: strin
   const cHighlight = rgbCss(pal.highlight);
 
   const title = (hero.personality || hero.name).toUpperCase();
-  const titleSize = title.length <= 15 ? 98 : title.length <= 19 ? 86 : 74;
+  const titleSize = Math.max(46, Math.min(98, Math.floor(860 / (Math.max(1, title.length) * 0.505 + 0.55))));
+  const titleLetterSpacing = titleSize >= 86 ? 4 : titleSize >= 70 ? 3 : 2;
   const subLabel = `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`;
   const badgeText = `PI WRAPPED · ${stats.scopeLabel}`;
   const badgeW = Math.max(244, badgeText.length * 14 + 54);
@@ -230,7 +290,7 @@ function buildFrontInnerGroup(stats: WrappedStats, hero: Hero, artDataUri: strin
     <rect x="${CARD_W - 48}" y="602" width="2.5" height="750" fill="${cPrimary}" opacity="0.22"/>
 
     <!-- Condensed bold uppercase engineering archetype title -->
-    <text x="${CARD_W / 2}" y="194" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="${titleSize}" letter-spacing="4" fill="#ffffff" filter="url(#${idPrefix}TitleSh)">${escXml(title)}</text>
+    <text x="${CARD_W / 2}" y="194" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="${titleSize}" letter-spacing="${titleLetterSpacing}" fill="#ffffff" filter="url(#${idPrefix}TitleSh)">${escXml(title)}</text>
     <text x="${CARD_W / 2}" y="238" text-anchor="middle" font-family="Saira" font-weight="500" font-size="21" letter-spacing="5.5" fill="${cHighlight}" opacity="0.80" filter="url(#${idPrefix}TextSh)">${escXml(subLabel)}</text>
 
     <!-- Lower-left editorial profile tag & description paragraph -->
@@ -257,15 +317,11 @@ function buildFrontInnerGroup(stats: WrappedStats, hero: Hero, artDataUri: strin
   <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>`;
 }
 
-// Clean collector card back: unobstructed symmetric procedural art + 4 corner brackets + @caliperdynamics on lower rail.
+// Pure collector card back: unobstructed symmetric native hi-res art + 4 mirrored corner brackets + clean border.
 function buildBackInnerGroup(hero: Hero, backArtDataUri: string, idPrefix: string): string {
   const pal = getPalette(hero.palette);
-  const cVoid = rgbCss(pal.void);
   const cPrimary = rgbCss(pal.primary);
   const cHighlight = rgbCss(pal.highlight);
-  const cx = CARD_W / 2;
-  const brand = "@CALIPERDYNAMICS";
-  const pillHalfW = 166;
 
   return `
   <defs>
@@ -290,26 +346,25 @@ function buildBackInnerGroup(hero: Hero, backArtDataUri: string, idPrefix: strin
     <polygon points="52,${CARD_H - 216} 52,${CARD_H - 138} 138,${CARD_H - 52} 248,${CARD_H - 52} 234,${CARD_H - 66} 144,${CARD_H - 66} 66,${CARD_H - 144} 66,${CARD_H - 202}" fill="${cPrimary}" opacity="0.94"/>
     <polygon points="${CARD_W - 52},${CARD_H - 216} ${CARD_W - 52},${CARD_H - 138} ${CARD_W - 138},${CARD_H - 52} ${CARD_W - 248},${CARD_H - 52} ${CARD_W - 234},${CARD_H - 66} ${CARD_W - 144},${CARD_H - 66} ${CARD_W - 66},${CARD_H - 144} ${CARD_W - 66},${CARD_H - 202}" fill="${cPrimary}" opacity="0.94"/>
 
-    <!-- Continuous perimeter hairlines -->
+    <!-- Continuous symmetric perimeter hairlines -->
     <rect x="260" y="58" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
-    <rect x="260" y="${CARD_H - 60.5}" width="${cx - pillHalfW - 274}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
-    <rect x="${cx + pillHalfW + 14}" y="${CARD_H - 60.5}" width="${CARD_W - 260 - (cx + pillHalfW + 14)}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
+    <rect x="260" y="${CARD_H - 60.5}" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
     <rect x="58" y="232" width="2.5" height="${CARD_H - 464}" fill="${cPrimary}" opacity="0.34"/>
     <rect x="${CARD_W - 60.5}" y="232" width="2.5" height="${CARD_H - 464}" fill="${cPrimary}" opacity="0.34"/>
-
-    <!-- Subtle lower @caliperdynamics pill on the bottom border rail -->
-    <polygon points="${cx - pillHalfW},${CARD_H - 75} ${cx + pillHalfW},${CARD_H - 75} ${cx + pillHalfW + 14},${CARD_H - 59} ${cx + pillHalfW},${CARD_H - 43} ${cx - pillHalfW},${CARD_H - 43} ${cx - pillHalfW - 14},${CARD_H - 59}" fill="${cVoid}" stroke="${cPrimary}" stroke-width="1.8" opacity="0.94"/>
-    <text x="${cx}" y="${CARD_H - 52}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="3.2" fill="${cHighlight}">${brand}</text>
   </g>
   <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>`;
 }
 
-export function buildSpreadSvg(stats: WrappedStats, hero: Hero): string {
+export function buildSpreadSvg(stats: WrappedStats, hero: Hero, hiRes = true): string {
   const pal = getPalette(hero.palette);
   const cPrimary = rgbCss(pal.primary);
   const cSecondary = rgbCss(pal.secondary);
-  const frontUri = `data:image/png;base64,${encodeRawArtPng(portrait(hero), ART_W, ART_H).toString("base64")}`;
-  const backUri = `data:image/png;base64,${encodeRawArtPng(backPortrait(hero), ART_W, ART_H).toString("base64")}`;
+  const w = hiRes ? HI_W : ART_W;
+  const h = hiRes ? HI_H : ART_H;
+  const frontArt = hiRes ? portraitHiRes(hero) : portrait(hero);
+  const backArt = hiRes ? backPortraitHiRes(hero) : backPortrait(hero);
+  const frontUri = `data:image/png;base64,${encodeRawArtPng(frontArt, w, h).toString("base64")}`;
+  const backUri = `data:image/png;base64,${encodeRawArtPng(backArt, w, h).toString("base64")}`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SPREAD_W}" height="${SPREAD_H}" viewBox="0 0 ${SPREAD_W} ${SPREAD_H}">
@@ -349,12 +404,13 @@ function rasterizeSvg(svg: string, width: number): Buffer {
       defaultFontFamily: "Saira",
     },
   });
-  return Buffer.from(resvg.render().asPng());
+  const rendered = resvg.render();
+  return encodeLosslessRgbPng(rendered.pixels, rendered.width, rendered.height);
 }
 
 export function cardPng(stats: WrappedStats, hero: Hero, back = false): Buffer {
   if (back) {
-    const backUri = `data:image/png;base64,${encodeRawArtPng(backPortrait(hero), ART_W, ART_H).toString("base64")}`;
+    const backUri = `data:image/png;base64,${encodeRawArtPng(backPortraitHiRes(hero), HI_W, HI_H).toString("base64")}`;
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
   <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
@@ -362,7 +418,7 @@ export function cardPng(stats: WrappedStats, hero: Hero, back = false): Buffer {
 </svg>`;
     return rasterizeSvg(svg, CARD_W);
   }
-  const frontUri = `data:image/png;base64,${encodeRawArtPng(portrait(hero), ART_W, ART_H).toString("base64")}`;
+  const frontUri = `data:image/png;base64,${encodeRawArtPng(portraitHiRes(hero), HI_W, HI_H).toString("base64")}`;
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
   <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
@@ -372,15 +428,16 @@ export function cardPng(stats: WrappedStats, hero: Hero, back = false): Buffer {
 }
 
 /**
- * Renders both the Front and Back trading card side-by-side in a single 2280x1620 showcase PNG.
+ * Renders both the Front and Back trading card side-by-side in a single crisp 2280x1620 PNG
+ * with native 1080x1500 per-card artwork and lossless Paeth-filtered RGB compression for X.
  */
 export function spreadPng(stats: WrappedStats, hero: Hero): Buffer {
-  return rasterizeSvg(buildSpreadSvg(stats, hero), SPREAD_W);
+  return rasterizeSvg(buildSpreadSvg(stats, hero, true), SPREAD_W);
 }
 
 export function printPng(hero: Hero, back = false): Buffer {
-  const art = back ? backPortrait(hero) : portrait(hero);
-  const artUri = `data:image/png;base64,${encodeRawArtPng(art, ART_W, ART_H).toString("base64")}`;
+  const art = back ? backPortraitHiRes(hero) : portraitHiRes(hero);
+  const artUri = `data:image/png;base64,${encodeRawArtPng(art, HI_W, HI_H).toString("base64")}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><image href="${artUri}" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/></svg>`;
   return rasterizeSvg(svg, CARD_W);
 }

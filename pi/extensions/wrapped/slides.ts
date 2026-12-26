@@ -204,12 +204,11 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
 function renderBackSlide(opts: RenderSlideOptions): string[] {
   const { state, width, bodyHeight, timeSec, wipeProgress } = opts;
   const h = state.story.hero!;
-  const pal = getPalette(h.palette);
 
-  // Full procedural collector card back (distinct symmetric art + subtle @caliperdynamics credit)
+  // Pure full-frame procedural collector card back (no text overlay)
   const artPad = width >= 44 ? 2 : 0;
   const artWidth = Math.max(16, width - artPad * 2);
-  const artRows = Math.max(8, bodyHeight - 4);
+  const artRows = Math.max(8, bodyHeight - 2);
   const rawBanner = renderShaderCanvas(
     "prism",
     artWidth,
@@ -220,18 +219,9 @@ function renderBackSlide(opts: RenderSlideOptions): string[] {
   );
   const artBanner = rawBanner.map(line => " ".repeat(artPad) + line);
 
-  const brandLine = centerLine(
-    tintRgb(pal.primary, "◇ ") +
-    tintRgb(pal.highlight, "@CALIPERDYNAMICS") +
-    tintRgb(pal.primary, " ◇"),
-    width,
-  );
-
   return [
     "",
     ...artBanner,
-    "",
-    brandLine,
     "",
   ].map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
 }

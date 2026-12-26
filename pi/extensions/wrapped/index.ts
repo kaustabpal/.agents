@@ -233,7 +233,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           ? "GENERATING…"
           : slide === 0
             ? `PI WRAPPED · ${stats.scopeLabel}`
-            : "@CALIPERDYNAMICS";
+            : `CARD BACK · ${stats.scopeLabel}`;
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
         const wipeProgress = paused ? 1 : Math.min(1, elapsedSinceEnter / WIPE_MS);
@@ -293,12 +293,15 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         if (key === "s" || key === "S") {
           const shown = storyState.story.hero;
           if (!shown) return;
-          try {
-            const saved = saveCard(stats, shown);
-            flash("Saved PNG · " + saved.split(/[\\/]/).slice(-2).join("/"));
-          } catch {
-            flash("Could not write to Downloads");
-          }
+          flash("Saving high-res PNG…");
+          setTimeout(() => {
+            try {
+              const saved = saveCard(stats, shown);
+              flash("Saved PNG · " + saved.split(/[\\/]/).slice(-2).join("/"));
+            } catch {
+              flash("Could not write to Downloads");
+            }
+          }, 20);
           return;
         }
         if (key === "g" || key === "G") {

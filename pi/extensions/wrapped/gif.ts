@@ -10,11 +10,46 @@ import type { Hero, WrappedStats } from "./types.js";
 const { applyPalette, GIFEncoder, quantize } = gifenc;
 
 const GIF_W = 960;
-const GIF_FRAMES = 24;
-const GIF_DELAY_MS = 70;
+const GIF_FRAMES = 36;
+const GIF_DELAY_MS = 130; // ~4.68s calm, seamless loop matching the TUI shader tempo
+
+type RGB = readonly [number, number, number];
+
+// TUI shader palette stops (mirrors shaders.ts foil & prism palettes)
+const DUSK: RGB = [42, 31, 48];
+const PHOSPHOR: RGB = [232, 126, 82];
+const GOLD: RGB = [235, 190, 118];
+const VIOLET: RGB = [166, 148, 214];
+const CORAL: RGB = [242, 118, 108];
+const CYAN: RGB = [110, 204, 212];
+const SAGE: RGB = [166, 214, 168];
 
 function clamp255(v: number): number {
-  return v <= 0 ? 0 : v >= 255 ? 255 : v;
+  return v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
+}
+
+function mix1(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function palette3Channel(c0: RGB, c1: RGB, c2: RGB, c3: RGB, t: number, out: Float32Array): void {
+  const x = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  if (x < 0.333333) {
+    const k = x * 3;
+    out[0] = mix1(c0[0], c1[0], k);
+    out[1] = mix1(c0[1], c1[1], k);
+    out[2] = mix1(c0[2], c1[2], k);
+  } else if (x < 0.666667) {
+    const k = (x - 0.333333) * 3;
+    out[0] = mix1(c1[0], c2[0], k);
+    out[1] = mix1(c1[1], c2[1], k);
+    out[2] = mix1(c1[2], c2[2], k);
+  } else {
+    const k = (x - 0.666667) * 3;
+    out[0] = mix1(c2[0], c3[0], k);
+    out[1] = mix1(c2[1], c3[1], k);
+    out[2] = mix1(c2[2], c3[2], k);
+  }
 }
 
 function insideRoundedRect(px: number, py: number, x0: number, y0: number, w: number, h: number, r: number): number {
@@ -26,12 +61,13 @@ function insideRoundedRect(px: number, py: number, x0: number, y0: number, w: nu
 }
 
 /**
- * Generates a seamless looping holographic foil GIF showing BOTH Front and Back
- * cards side-by-side with a luminous prismatic glint sweeping across both cards
- * and pulsing along their metallic borders — optimized for sharing on X.
+ * Generates a calm, seamless looping GIF showing BOTH Front and Back cards
+ * side-by-side with separate subtle TUI-inspired shader animations:
+ *   - Front card: slow diagonal iridescent foil veil ("foil" shader)
+ *   - Back card:  slow rotating radial prism aura & breathing ring ("prism" shader)
  */
 export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
-  const svg = buildSpreadSvg(stats, hero);
+  const svg = buildSpreadSvg(stats, hero, false);
   const resvg = new Resvg(svg, {
     fitTo: { mode: "width", value: GIF_W },
     font: {
@@ -55,11 +91,14 @@ export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
 
   const pal = getPalette(hero.palette);
 
-  // Precompute card silhouette mask & border proximity mask once for blazingly fast frame compositing.
+  // Precompute per-pixel card membership, local UV coordinates, radial coords, and rim mask.
   const pixelCount = width * height;
   const cardId = new Uint8Array(pixelCount); // 0 = backdrop, 1 = front card, 2 = back card
+  const localU = new Float32Array(pixelCount);
+  const localV = new Float32Array(pixelCount);
+  const backAngle = new Float32Array(pixelCount);
+  const backRadius = new Float32Array(pixelCount);
   const borderMask = new Float32Array(pixelCount);
-  const diagCoord = new Float32Array(pixelCount); // normalized 0..1 diagonal coordinate per card
 
   for (let y = 0; y < height; y++) {
     const row = y * width;
@@ -68,27 +107,35 @@ export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
       const dL = insideRoundedRect(x, y, leftX, cardY, cW, cH, cR);
       if (dL <= 1.2) {
         cardId[idx] = 1;
-        borderMask[idx] = Math.exp(-Math.pow((dL + 1.0) * 0.45, 2));
-        diagCoord[idx] = ((x - leftX) / cW) * 0.68 + ((y - cardY) / cH) * 0.32;
+        localU[idx] = (x - leftX) / cW;
+        localV[idx] = (y - cardY) / cH;
+        borderMask[idx] = Math.exp(-Math.pow((dL + 0.9) * 0.55, 2));
         continue;
       }
       const dR = insideRoundedRect(x, y, rightX, cardY, cW, cH, cR);
       if (dR <= 1.2) {
         cardId[idx] = 2;
-        borderMask[idx] = Math.exp(-Math.pow((dR + 1.0) * 0.45, 2));
-        diagCoord[idx] = ((x - rightX) / cW) * 0.68 + ((y - cardY) / cH) * 0.32;
+        const u = (x - rightX) / cW;
+        const v = (y - cardY) / cH;
+        localU[idx] = u;
+        localV[idx] = v;
+        const dx = (u - 0.5) * 1.8;
+        const dy = (v - 0.5) * 1.2;
+        backAngle[idx] = Math.atan2(dy, dx);
+        backRadius[idx] = Math.hypot(dx, dy);
+        borderMask[idx] = Math.exp(-Math.pow((dR + 0.9) * 0.55, 2));
       }
     }
   }
 
-  // Build an optimal global 256-color palette sampled across base + peak holographic glint frame.
+  const shadeTmp = new Float32Array(3);
   const frameBuf = new Uint8Array(base.length);
+
   const renderFrameInto = (frameIndex: number, dst: Uint8Array) => {
-    const phase = frameIndex / GIF_FRAMES; // 0..1 seamless loop
-    // Front glint sweeps across 0..1; back glint follows smoothly offset by 0.38 phase!
-    const sweepFront = phase * 2.2 - 0.55;
-    const sweepBack = ((phase + 0.62) % 1) * 2.2 - 0.55;
-    const pulse = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+    const phase = frameIndex / GIF_FRAMES; // 0..1 exact seamless cycle
+    const theta = phase * Math.PI * 2;
+    const frontPulse = 0.5 + 0.5 * Math.sin(theta);
+    const backPulse = 0.5 + 0.5 * Math.cos(theta);
 
     for (let i = 0; i < pixelCount; i++) {
       const o = i * 4;
@@ -97,33 +144,57 @@ export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
       let b = base[o + 2];
       const cid = cardId[i];
 
-      if (cid !== 0) {
-        const d = diagCoord[i];
-        const sweep = cid === 1 ? sweepFront : sweepBack;
-        const delta = d - sweep;
+      if (cid === 1) {
+        // FRONT: subtle TUI "foil" iridescent diagonal sheen (matches shaders.ts sampleFoil + mix)
+        const u = localU[i];
+        const v = localV[i];
+        const diag = u * 1.35 + v * 0.65;
+        const hue = 0.5 + 0.5 * Math.sin(diag * 4.4 - theta + Math.sin(v * 5.0 + theta) * 0.25);
+        palette3Channel(VIOLET, CYAN, GOLD, CORAL, hue, shadeTmp);
 
-        // Sharp main specular beam + softer secondary halo + subtle prismatic dispersion fringes
-        const mainGlint = Math.exp(-delta * delta * 145);
-        const wideSheen = Math.exp(-delta * delta * 18) * 0.24;
-        const fringeA = Math.exp(-Math.pow(delta + 0.055, 2) * 180) * 0.34;
-        const fringeB = Math.exp(-Math.pow(delta - 0.055, 2) * 180) * 0.34;
+        // Soft drifting wave band — calm, subtle, never harsh white flash
+        const wave = Math.max(0, Math.cos(u * 3.6 + v * 1.1 - theta));
+        const sheen = Math.pow(wave, 10);
+        // Slightly stronger in the artwork band, extra subtle over header/profile text for crisp readability
+        const artWeight = v > 0.16 && v < 0.78 ? 1.0 : 0.45;
+        const mixAmt = (0.025 + sheen * 0.17) * artWeight;
 
-        // Subtle shimmer sparkle modulation so the foil feels crystalline
-        const shimmer = 0.85 + 0.15 * Math.sin(d * 34 - phase * Math.PI * 4);
-        const glint = (mainGlint * 0.42 + wideSheen * 0.38) * shimmer;
+        r = mix1(r, shadeTmp[0], mixAmt);
+        g = mix1(g, shadeTmp[1], mixAmt);
+        b = mix1(b, shadeTmp[2], mixAmt);
 
-        // Specular white-highlight + palette chromatic fringes
-        r += pal.highlight[0] * glint + pal.primary[0] * fringeA + pal.secondary[0] * fringeB;
-        g += pal.highlight[1] * glint + pal.primary[1] * fringeA + pal.secondary[1] * fringeB;
-        b += pal.highlight[2] * glint + pal.primary[2] * fringeA + pal.secondary[2] * fringeB;
-
-        // Border metallic edge gleam as the light wave crosses the rim
         const bm = borderMask[i];
         if (bm > 0.02) {
-          const edgeBoost = bm * (0.18 + 0.32 * pulse + mainGlint * 0.95);
-          r += pal.primary[0] * edgeBoost * 0.6 + pal.highlight[0] * edgeBoost * 0.4;
-          g += pal.primary[1] * edgeBoost * 0.6 + pal.highlight[1] * edgeBoost * 0.4;
-          b += pal.primary[2] * edgeBoost * 0.6 + pal.highlight[2] * edgeBoost * 0.4;
+          const edge = bm * (0.06 + 0.14 * frontPulse + sheen * 0.22);
+          r += pal.primary[0] * edge * 0.65 + pal.highlight[0] * edge * 0.35;
+          g += pal.primary[1] * edge * 0.65 + pal.highlight[1] * edge * 0.35;
+          b += pal.primary[2] * edge * 0.65 + pal.highlight[2] * edge * 0.35;
+        }
+      } else if (cid === 2) {
+        // BACK: separate subtle TUI "prism" rotating radial aura + breathing ring (matches shaders.ts samplePrism)
+        const ang = backAngle[i];
+        const rad = backRadius[i];
+        const swirl = 0.5 + 0.5 * Math.sin(ang * 3 - theta + rad * 4.5);
+        const ring = Math.pow(0.5 + 0.5 * Math.cos(rad * 7.2 - theta), 4);
+        palette3Channel(DUSK, VIOLET, PHOSPHOR, GOLD, swirl, shadeTmp);
+
+        const sr = mix1(shadeTmp[0], SAGE[0], ring * 0.32);
+        const sg = mix1(shadeTmp[1], SAGE[1], ring * 0.32);
+        const sb = mix1(shadeTmp[2], SAGE[2], ring * 0.32);
+
+        const vignette = Math.max(0.18, 1 - rad * 0.62);
+        const mixAmt = (0.03 + ring * 0.15 + swirl * 0.04) * vignette;
+
+        r = mix1(r, sr, mixAmt);
+        g = mix1(g, sg, mixAmt);
+        b = mix1(b, sb, mixAmt);
+
+        const bm = borderMask[i];
+        if (bm > 0.02) {
+          const edge = bm * (0.06 + 0.15 * backPulse);
+          r += pal.secondary[0] * edge * 0.6 + pal.highlight[0] * edge * 0.4;
+          g += pal.secondary[1] * edge * 0.6 + pal.highlight[1] * edge * 0.4;
+          b += pal.secondary[2] * edge * 0.6 + pal.highlight[2] * edge * 0.4;
         }
       }
 
@@ -134,24 +205,31 @@ export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
     }
   };
 
-  // Sample pixels from frame 4 (peak front glint) and frame 14 (peak back glint) to build a rich global palette.
+  // Sample across base + two opposite-phase animated frames for a rich, flicker-free 256-color palette.
   const sampleA = new Uint8Array(base.length);
-  renderFrameInto(4, sampleA);
-  const sampleStride = 8;
+  const sampleB = new Uint8Array(base.length);
+  renderFrameInto(Math.floor(GIF_FRAMES * 0.25), sampleA);
+  renderFrameInto(Math.floor(GIF_FRAMES * 0.75), sampleB);
+  const sampleStride = 10;
   const sampleCount = Math.floor(pixelCount / sampleStride);
-  const combinedSample = new Uint8Array(sampleCount * 2 * 4);
+  const combinedSample = new Uint8Array(sampleCount * 3 * 4);
   for (let i = 0; i < sampleCount; i++) {
     const srcO = i * sampleStride * 4;
-    const dstO = i * 4;
-    combinedSample[dstO] = base[srcO];
-    combinedSample[dstO + 1] = base[srcO + 1];
-    combinedSample[dstO + 2] = base[srcO + 2];
-    combinedSample[dstO + 3] = 255;
-    const dstO2 = (sampleCount + i) * 4;
-    combinedSample[dstO2] = sampleA[srcO];
-    combinedSample[dstO2 + 1] = sampleA[srcO + 1];
-    combinedSample[dstO2 + 2] = sampleA[srcO + 2];
-    combinedSample[dstO2 + 3] = 255;
+    const o0 = i * 4;
+    const o1 = (sampleCount + i) * 4;
+    const o2 = (sampleCount * 2 + i) * 4;
+    combinedSample[o0] = base[srcO];
+    combinedSample[o0 + 1] = base[srcO + 1];
+    combinedSample[o0 + 2] = base[srcO + 2];
+    combinedSample[o0 + 3] = 255;
+    combinedSample[o1] = sampleA[srcO];
+    combinedSample[o1 + 1] = sampleA[srcO + 1];
+    combinedSample[o1 + 2] = sampleA[srcO + 2];
+    combinedSample[o1 + 3] = 255;
+    combinedSample[o2] = sampleB[srcO];
+    combinedSample[o2 + 1] = sampleB[srcO + 1];
+    combinedSample[o2 + 2] = sampleB[srcO + 2];
+    combinedSample[o2 + 3] = 255;
   }
   const palette = quantize(combinedSample, 256, { format: "rgb565" });
 
@@ -182,7 +260,7 @@ export function saveCardGif(
     writeFileSync(path, data, { flag: "wx" });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-    const extra = join(dir, name.replace(".png", "").replace(".gif", `-${Date.now()}.gif`));
+    const extra = join(dir, name.replace(".gif", `-${Date.now()}.gif`));
     writeFileSync(extra, data, { flag: "wx" });
     return extra;
   }

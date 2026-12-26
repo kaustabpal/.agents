@@ -15,7 +15,7 @@ const SYSTEM_PROMPT = `You are designing a collectible, publicly shareable 2-sid
 You are given lightweight session metadata, scrubbed excerpts of their user prompts from the year, and a curated shortlist of visual motifs and palettes seeded uniquely for this user.
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact shape:
 {
-  "archetype": "Grounded 2-3 word software engineering archetype title (max 22 chars, inspired by 16Personalities adapted strictly to engineering — e.g. Systems Architect, Systems Logician, Rapid Prototyper, Iterative Tinkerer, Performance Engineer, Interface Craftsman, Infrastructure Builder, Edge-Case Auditor, Pragmatic Shipper, First-Principles Dev, Debugging Strategist)",
+  "archetype": "Grounded 2-3 word software engineering archetype title (max 26 chars, 2 words preferred, inspired by 16Personalities adapted strictly to engineering — e.g. Systems Architect, Systems Logician, Rapid Prototyper, Iterative Tinkerer, Performance Engineer, Interface Craftsman, Infrastructure Builder, Edge-Case Auditor, Pragmatic Shipper, First-Principles Engineer, Debugging Strategist)",
   "description": "A crisp, publicly shareable 2-sentence portrait strictly in second person ('you' / 'your', never 'they' / 'their') describing WHO this engineer is: how they think, how they work, their core engineering strengths, and what makes their approach distinctive (115 to 175 chars total, complete sentences). NEVER mention specific projects, products, repos, posts, extensions, tools, or topics they worked on.",
   "motif": "choose one from candidateMotifs in the user payload",
   "palette": "choose one from candidatePalettes in the user payload",
@@ -144,6 +144,16 @@ function clampSentences(text: unknown, maxLen: number, fallback: string): string
   return slice.slice(0, Math.max(1, maxLen - 1)).replace(/\s+\S*$/, "").replace(/[,;:-]+$/, "").trim() + ".";
 }
 
+function clampTitle(text: unknown, maxLen: number, fallback: string): string {
+  if (typeof text !== "string") return fallback;
+  const s = normalizeAscii(text).replace(/^["']+|["']+$/g, "").replace(/[.!?…]+$/g, "").trim();
+  if (!s) return fallback;
+  if (s.length <= maxLen) return s;
+  // Never append "..." to an archetype title; cleanly drop trailing words if over budget.
+  const trimmed = s.slice(0, maxLen).replace(/\s+\S*$/, "").replace(/[,;:/-]+$/, "").trim();
+  return trimmed || s.slice(0, maxLen).trim();
+}
+
 function clampText(text: unknown, maxLen: number, fallback: string): string {
   if (typeof text !== "string") return fallback;
   const s = normalizeAscii(text);
@@ -190,7 +200,7 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
   };
 
   const rawArchetype = data?.archetype ?? data?.personality ?? data?.name;
-  const archetype = clampText(rawArchetype, 24, localHero?.personality ?? "Systems Builder");
+  const archetype = clampTitle(rawArchetype, 32, localHero?.personality ?? "Systems Builder");
 
   const rawDesc = data?.description ?? data?.tagline;
   const description = clampSentences(
