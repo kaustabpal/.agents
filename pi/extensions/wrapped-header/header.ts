@@ -1,9 +1,9 @@
 /**
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
- * One card covering the rolling 30 days: local model health (cache hit,
- * throughput, latency percentiles, tool errors), generation time + total
- * tokens, and bulleted color-coded top projects.
+ * Covers the rolling 30 days: active-model health (cache hit, throughput,
+ * latency percentiles, model-scoped tool errors & compactions), generation
+ * volume, and calm tier-badged top projects.
  */
 import { VERSION, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
@@ -36,63 +36,110 @@ export function formatDuration(ms: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+export function formatLatency(ms: number): string {
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  const totalSec = Math.round(ms / 1000);
+  if (totalSec < 3600) {
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return s > 0 ? `${m}m ${s}s` : `${m}m`;
+  }
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.round((totalSec % 3600) / 60);
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
 function padRight(text: string, width: number): string {
   const clipped = truncateToWidth(text, width, "…");
   const pad = Math.max(0, width - visibleWidth(clipped));
   return clipped + " ".repeat(pad);
 }
 
-function sectionTitle(theme: Theme, title: string, subtitle?: string): string {
-  return theme.fg("accent", theme.bold(title)) + (subtitle ? `  ${theme.fg("dim", subtitle)}` : "");
+function sectionTitle(theme: Theme, title: string, subtitle?: string, rightMeta?: string, width = 0): string {
+  const left = theme.fg("accent", theme.bold(title)) + (subtitle ? `  ${theme.fg("dim", subtitle)}` : "");
+  if (!rightMeta || width <= 0) return left;
+  const gap = width - visibleWidth(left) - visibleWidth(rightMeta);
+  if (gap < 2) return left;
+  return `${left}${" ".repeat(gap)}${rightMeta}`;
 }
 
 interface StatItem {
   label: string;
   value: string;
-  sub?: string;
-  tone?: ThemeColor;
+  sub: string;
+  tone: ThemeColor;
 }
 
-function statGrid(theme: Theme, items: StatItem[], width: number): string[] {
-  const colW = Math.max(8, Math.floor((width - 4) / 2));
-  const lines: string[] = [];
+function renderStatRow(theme: Theme, items: readonly StatItem[], colW: number, gutter: number): [string, string] {
+  const sep = " ".repeat(gutter);
+  const valLine = items
+    .map((it) => {
+      const value = theme.fg(it.tone, theme.bold(it.value));
+      const label = theme.fg("muted", ` ${it.label}`);
+      return padRight(`${value}${label}`, colW);
+    })
+    .join(sep);
+  const subLine = items.map((it) => padRight(theme.fg("dim", it.sub), colW)).join(sep);
+  return [valLine, subLine];
+}
 
-  for (let i = 0; i < items.length; i += 2) {
-    const rowItems = items.slice(i, i + 2);
-    const valLine = rowItems
-      .map((it) => {
-        const value = theme.fg(it.tone ?? "text", theme.bold(it.value));
-        const label = theme.fg("muted", ` ${it.label}`);
-        return padRight(`${value}${label}`, colW);
-      })
-      .join("    ");
-    const subLine = rowItems
-      .map((it) => padRight(theme.fg("dim", it.sub ?? ""), colW))
-      .join("    ");
-    lines.push(valLine, subLine);
-  }
-  return lines;
+function cacheHitTone(rate: number, promptTokens: number): ThemeColor {
+  if (promptTokens <= 0) return "dim";
+  if (rate >= 75) return "toolDiffAdded";
+  if (rate >= 40) return "warning";
+  return "error";
+}
+
+function throughputTone(tps: number): ThemeColor {
+  if (tps <= 0) return "dim";
+  if (tps >= 25) return "toolDiffAdded";
+  if (tps >= 10) return "warning";
+  return "error";
+}
+
+function latencyTone(p95Ms: number): ThemeColor {
+  if (p95Ms <= 0) return "dim";
+  if (p95Ms <= 30_000) return "toolDiffAdded";
+  if (p95Ms <= 90_000) return "warning";
+  return "error";
+}
+
+function toolHealthTone(successRate: number, toolErrors: number, toolCalls: number): ThemeColor {
+  if (toolCalls <= 0 && toolErrors <= 0) return "dim";
+  if (toolErrors === 0 || successRate >= 97) return "toolDiffAdded";
+  if (successRate >= 90) return "warning";
+  return "error";
 }
 
 function projectsLine(stats: WrappedStats, theme: Theme, width: number): string {
   const maxProject = Math.max(...stats.topProjects.map((p) => p.tokens || p.sessions), 1);
   const label = "Top Projects  ";
   let line = theme.fg("muted", label);
-  let used = label.length;
+  let used = visibleWidth(label);
   let count = 0;
 
   for (const p of stats.topProjects) {
     if (count >= 5) break;
     const value = p.tokens || p.sessions;
     const ratio = value / maxProject;
-    let tone: ThemeColor = "muted";
-    if (ratio >= 0.65) tone = "accent";
-    else if (ratio >= 0.3) tone = "warning";
-    else if (ratio >= 0.1) tone = "thinkingText";
+    let glyphTone: ThemeColor = "muted";
+    let nameTone: ThemeColor = "dim";
+    if (ratio >= 0.65) {
+      glyphTone = "accent";
+      nameTone = p.name === "~" ? "muted" : "text";
+    } else if (ratio >= 0.3) {
+      glyphTone = "warning";
+      nameTone = p.name === "~" ? "dim" : "muted";
+    } else if (ratio >= 0.1) {
+      glyphTone = "thinkingText";
+      nameTone = p.name === "~" ? "dim" : "muted";
+    }
+
     const gap = count > 0 ? 2 : 0;
-    if (count > 0 && used + gap + 2 + p.name.length > width) break;
-    line += `${" ".repeat(gap)}${theme.fg(tone, "◆")} ${theme.fg(tone, p.name)}`;
-    used += gap + 2 + p.name.length;
+    const nameW = visibleWidth(p.name);
+    if (count > 0 && used + gap + 2 + nameW > width) break;
+    line += `${" ".repeat(gap)}${theme.fg(glyphTone, "◆")} ${theme.fg(nameTone, p.name)}`;
+    used += gap + 2 + nameW;
     count++;
   }
   if (count === 0) line += theme.fg("dim", "none");
@@ -127,83 +174,116 @@ export function withModelDisplayNames(stats: WrappedStats, models: readonly Mode
 function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): string[] {
   const mh = stats.modelHealth;
   const topModel = mh?.modelName ?? stats.topModels[0]?.name ?? "local model";
-  const lines: string[] = [
-    sectionTitle(theme, "Model Health", `${topModel} · ${stats.scopeLabel}`),
-  ];
+  const threeCol = width >= 104;
+  const gutter = 4;
+  const colW = threeCol
+    ? Math.min(38, Math.floor((width - gutter * 2) / 3))
+    : Math.min(44, Math.max(8, Math.floor((width - gutter) / 2)));
+  const compact = colW < 30;
 
-  const promptTokens = mh
-    ? mh.inputTokens + mh.cacheReadTokens + mh.cacheWriteTokens
-    : stats.inputTokens + stats.cacheReadTokens + stats.cacheWriteTokens;
-  const cacheReadTokens = mh?.cacheReadTokens ?? stats.cacheReadTokens;
-  const cacheHitRate = mh?.cacheHitRate ?? stats.cacheHitRate;
+  const inputTokens = mh?.inputTokens ?? stats.inputTokens;
   const outputTokens = mh?.outputTokens ?? stats.outputTokens;
+  const cacheReadTokens = mh?.cacheReadTokens ?? stats.cacheReadTokens;
+  const cacheWriteTokens = mh?.cacheWriteTokens ?? stats.cacheWriteTokens;
+  const promptTokens = inputTokens + cacheReadTokens + cacheWriteTokens;
+  const totalTokens = mh?.totalTokens ?? stats.totalTokens;
+  const cacheHitRate = mh?.cacheHitRate ?? stats.cacheHitRate;
   const generationMs = mh?.generationMs ?? stats.generationMs;
+  const sessionsCount = mh?.sessions ?? stats.sessions;
   const turns = mh?.turns ?? stats.assistantTurns;
   const avgTurnMs = mh?.avgTurnMs ?? stats.avgTurnMs;
   const medianTurnMs = mh?.medianTurnMs ?? stats.medianTurnMs;
   const p95TurnMs = mh?.p95TurnMs ?? stats.p95TurnMs;
   const maxTurnMs = mh?.maxTurnMs ?? stats.maxTurnMs;
+  const toolCallsTotal = mh?.toolCallsTotal ?? stats.toolCallsTotal;
+  const toolErrorsTotal = mh?.toolErrorsTotal ?? stats.toolErrorsTotal;
+  const toolSuccessRate = mh?.toolSuccessRate ?? stats.toolSuccessRate;
+  const compactions = mh?.compactions ?? stats.compactions;
+
   const avgTps = generationMs > 0 ? outputTokens / (generationMs / 1000) : 0;
   const tpsValue = avgTps > 0 ? `${avgTps.toFixed(1)} tok/s` : "n/a";
-  const turnsLabel = `${formatCount(turns)} ${turns === 1 ? "turn" : "turns"}`;
-  const avgTurn = avgTurnMs > 0 ? `${(avgTurnMs / 1000).toFixed(1)}s avg turn` : "no turn timing";
   const hasLatency = p95TurnMs > 0;
-  const p95Value = hasLatency ? `${(p95TurnMs / 1000).toFixed(1)}s` : "n/a";
+  const p95Value = hasLatency ? formatLatency(p95TurnMs) : "n/a";
+
+  const turnsLabel = `${formatCount(turns)} ${turns === 1 ? "turn" : "turns"}`;
+  const sessionsLabel = `${formatCount(sessionsCount)} ${sessionsCount === 1 ? "session" : "sessions"}`;
+  const compactionsLabel = `${formatCount(compactions)} ${compactions === 1 ? "compaction" : "compactions"}`;
+  const errorLabel = toolErrorsTotal === 1 ? "tool error" : "tool errors";
+
+  const cacheSub = compact
+    ? `${formatTokens(cacheReadTokens)} / ${formatTokens(promptTokens)}`
+    : `${formatTokens(cacheReadTokens)} cached · ${formatTokens(promptTokens)} prompt`;
+  const throughputSub = compact
+    ? `${avgTurnMs > 0 ? formatLatency(avgTurnMs) : "n/a"} · ${formatCount(turns)}t`
+    : `${avgTurnMs > 0 ? `${formatLatency(avgTurnMs)} avg` : "no timing"} · ${turnsLabel}`;
   const latencySub = hasLatency
-    ? `median ${(medianTurnMs / 1000).toFixed(1)}s · max ${(maxTurnMs / 1000).toFixed(1)}s`
+    ? compact
+      ? `m ${formatLatency(medianTurnMs)} · max ${formatLatency(maxTurnMs)}`
+      : `med ${formatLatency(medianTurnMs)} · max ${formatLatency(maxTurnMs)}`
     : "no turn timing";
+  const toolSub = compact
+    ? `${toolSuccessRate.toFixed(1)}% · ${formatCount(compactions)} comp`
+    : `${toolSuccessRate.toFixed(1)}% success · ${compactionsLabel}`;
 
-  lines.push(
-    ...statGrid(
-      theme,
-      [
-        {
-          label: "cache hit",
-          value: `${cacheHitRate.toFixed(1)}%`,
-          sub: `${formatTokens(cacheReadTokens)} cached · ${formatTokens(promptTokens)} prompt`,
-          tone: "warning",
-        },
-        {
-          label: "throughput",
-          value: tpsValue,
-          sub: `${avgTurn} · ${turnsLabel}`,
-          tone: "warning",
-        },
-        {
-          label: "p95 latency",
-          value: p95Value,
-          sub: latencySub,
-          tone: "warning",
-        },
-        {
-          label: "tool errors",
-          value: formatCount(stats.toolErrorsTotal),
-          sub: `${stats.toolSuccessRate.toFixed(1)}% success · ${stats.compactions} compactions`,
-          tone: "warning",
-        },
-      ],
-      width,
-    ),
-  );
+  const cacheItem: StatItem = {
+    label: "cache hit",
+    value: `${cacheHitRate.toFixed(1)}%`,
+    sub: cacheSub,
+    tone: cacheHitTone(cacheHitRate, promptTokens),
+  };
+  const throughputItem: StatItem = {
+    label: "throughput",
+    value: tpsValue,
+    sub: throughputSub,
+    tone: throughputTone(avgTps),
+  };
+  const latencyItem: StatItem = {
+    label: "p95 latency",
+    value: p95Value,
+    sub: latencySub,
+    tone: latencyTone(p95TurnMs),
+  };
+  const toolItem: StatItem = {
+    label: errorLabel,
+    value: formatCount(toolErrorsTotal),
+    sub: toolSub,
+    tone: toolHealthTone(toolSuccessRate, toolErrorsTotal, toolCallsTotal),
+  };
 
-  const metaColW = Math.max(8, Math.floor((width - 4) / 2));
-  const metaCells = [
-    {
-      value: formatDuration(generationMs),
-      label: "generation time",
-      tone: "warning" as ThemeColor,
-    },
-    {
-      value: formatTokens(mh?.totalTokens ?? stats.totalTokens),
-      label: "total tokens",
-      tone: "warning" as ThemeColor,
-    },
+  let headerMeta: string | undefined;
+  if (!threeCol) {
+    const fullMeta = `${theme.fg("muted", formatDuration(generationMs))}${theme.fg("dim", " gen · ")}${theme.fg("muted", formatTokens(totalTokens))}${theme.fg("dim", " tok")}`;
+    const shortMeta = `${theme.fg("muted", formatTokens(totalTokens))}${theme.fg("dim", " tok")}`;
+    const leftW = visibleWidth(`Model Health  ${topModel} · ${stats.scopeLabel}`);
+    if (leftW + 2 + visibleWidth(fullMeta) <= width) headerMeta = fullMeta;
+    else if (leftW + 2 + visibleWidth(shortMeta) <= width) headerMeta = shortMeta;
+  }
+
+  const lines: string[] = [
+    sectionTitle(theme, "Model Health", `${topModel} · ${stats.scopeLabel}`, headerMeta, width),
   ];
-  lines.push(
-    metaCells
-      .map((it) => padRight(`${theme.fg(it.tone, theme.bold(it.value))}${theme.fg("muted", ` ${it.label}`)}`, metaColW))
-      .join("    "),
-  );
+
+  if (threeCol) {
+    const genItem: StatItem = {
+      label: "generation",
+      value: formatDuration(generationMs),
+      sub: `${sessionsLabel} · ${formatCount(toolCallsTotal)} tools`,
+      tone: "text",
+    };
+    const tokItem: StatItem = {
+      label: "total tokens",
+      value: formatTokens(totalTokens),
+      sub: `${formatTokens(inputTokens)} in · ${formatTokens(outputTokens)} out`,
+      tone: "text",
+    };
+    lines.push(...renderStatRow(theme, [cacheItem, throughputItem, genItem], colW, gutter));
+    lines.push("");
+    lines.push(...renderStatRow(theme, [latencyItem, toolItem, tokItem], colW, gutter));
+  } else {
+    lines.push(...renderStatRow(theme, [cacheItem, throughputItem], colW, gutter));
+    lines.push("");
+    lines.push(...renderStatRow(theme, [latencyItem, toolItem], colW, gutter));
+  }
 
   lines.push(theme.fg("borderMuted", "─".repeat(Math.max(1, width))));
   lines.push(projectsLine(stats, theme, width));
@@ -242,7 +322,7 @@ export function renderHeaderCard(input: HeaderRenderInput): string[] {
   const withLattice = W >= badgeText.length + 6 + 13 + 2;
   const badge = plate((x) => theme.fg("accent", x), badgeText);
   const prefix = `${edge("┏━ ")}${badge} ${withLattice ? `${lattice(theme)} ` : ""}`;
-  const prefixW = badgeText.length + 6 + (withLattice ? 13 : 0);
+  const prefixW = visibleWidth(prefix);
   const fillW = Math.max(0, W - prefixW - 2);
   const top = `${prefix}${edge("━".repeat(fillW))}${edge("━┓")}`;
 
@@ -250,7 +330,7 @@ export function renderHeaderCard(input: HeaderRenderInput): string[] {
   const bodyRow = (content: string) => {
     const clipped = truncateToWidth(content, inner, "…");
     const pad = " ".repeat(Math.max(0, inner - visibleWidth(clipped)));
-    return `${edge("│")} ${clipped}${pad} ${edge("│")}`;
+    return `${edge("┃")} ${clipped}${pad} ${edge("┃")}`;
   };
 
   const content = cardContent(stats, theme, inner).slice(0, HEADER_CONTENT_ROWS);
@@ -258,21 +338,43 @@ export function renderHeaderCard(input: HeaderRenderInput): string[] {
 
   const bottom = `${edge("┗")}${edge("━".repeat(Math.max(0, W - 2)))}${edge("┛")}`;
 
-  return [top, ...content.map(bodyRow), bottom].map((l) => truncateToWidth(l, W, ""));
+  return [top, ...content.map(bodyRow), bottom];
 }
 
 export interface WrappedHeaderComponent {
   render(width: number): string[];
+  update(nextStats: WrappedStats): void;
   invalidate(): void;
   dispose(): void;
 }
 
-export function createWrappedHeader(theme: Theme, stats: WrappedStats): WrappedHeaderComponent {
+export function createWrappedHeader(theme: Theme, initialStats: WrappedStats): WrappedHeaderComponent {
+  let stats = initialStats;
+  let cachedWidth = -1;
+  let cachedLines: string[] | null = null;
+
   return {
     render(width: number): string[] {
-      return renderHeaderCard({ theme, stats, width });
+      const normalizedWidth = Math.max(0, Math.floor(width));
+      if (cachedLines !== null && cachedWidth === normalizedWidth) {
+        return cachedLines;
+      }
+      cachedWidth = normalizedWidth;
+      cachedLines = renderHeaderCard({ theme, stats, width: normalizedWidth });
+      return cachedLines;
     },
-    invalidate() {},
-    dispose() {},
+    update(nextStats: WrappedStats): void {
+      stats = nextStats;
+      cachedWidth = -1;
+      cachedLines = null;
+    },
+    invalidate(): void {
+      cachedWidth = -1;
+      cachedLines = null;
+    },
+    dispose(): void {
+      cachedWidth = -1;
+      cachedLines = null;
+    },
   };
 }
