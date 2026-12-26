@@ -8,7 +8,7 @@ import { clean } from "./analyzer.js";
 import { buildLlmDigest } from "./digest.js";
 import type { ArtMotif, ArtPalette, Card, Hero, WrappedStats, WrappedStory } from "./types.js";
 
-const CACHE_SCHEMA = "card-v3";
+const CACHE_SCHEMA = "card-v4";
 
 const VALID_MOTIFS: readonly ArtMotif[] = ["cathedral", "astrolabe", "topography", "lattice", "vortex", "horizon"];
 const VALID_PALETTES: readonly ArtPalette[] = ["cyberpunk", "solar-noir", "jade-circuit", "ultraviolet", "glacial-forge"];
@@ -17,8 +17,8 @@ const SYSTEM_PROMPT = `You are designing a collectible full-art 2-sided trading 
 You are given lightweight session metadata and scrubbed excerpts of their user prompts from the year.
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact shape:
 {
-  "archetype": "Memorable 2-3 word engineering archetype title (max 22 chars, inspired by 16Personalities like Systems Architect, Signal Logician, Rapid Tinkerer, Stack Alchemist, Precision Craftsman, Chaos Cartographer, Interface Virtuoso)",
-  "description": "A vivid, insightful 2-sentence paragraph in second person ('You are ...') explaining this engineer's style and habits based on their actual sessions (130 to 210 chars)",
+  "archetype": "Grounded 2-3 word software engineering archetype title (max 22 chars, inspired by 16Personalities adapted strictly to engineering — e.g. Systems Architect, Systems Logician, Rapid Prototyper, Iterative Tinkerer, Performance Engineer, Interface Craftsman, Infrastructure Builder, Edge-Case Auditor, Pragmatic Shipper, Tooling Engineer, First-Principles Dev, Debugging Strategist)",
+  "description": "A vivid, grounded 2-sentence paragraph in second person ('You are ...') explaining how this engineer thinks, builds, and collaborates with Pi based on their actual sessions (130 to 210 chars)",
   "motif": "one of: cathedral | astrolabe | topography | lattice | vortex | horizon",
   "palette": "one of: cyberpunk | solar-noir | jade-circuit | ultraviolet | glacial-forge",
   "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 },
@@ -29,23 +29,24 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
     { "name": "Iteration", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" }
   ],
   "swot": {
-    "strength": "Specific, grounded collaboration strength observed in their prompts/metrics (<=180 chars)",
+    "strength": "Specific, grounded engineering collaboration strength observed in their prompts/metrics (<=180 chars)",
     "weakness": "Specific, constructive collaboration blind spot observed in their prompts/metrics (<=180 chars)",
-    "opportunity": "Concrete, high-leverage habit they could adopt next year (<=180 chars)",
-    "threat": "Specific risk in how they work with agents to watch out for (<=180 chars)"
+    "opportunity": "Concrete, high-leverage engineering habit they could adopt next year (<=180 chars)",
+    "threat": "Specific risk in how they work with coding agents to watch out for (<=180 chars)"
   }
 }
 
-Visual direction guide:
-- Choose "motif" to match the archetype's visual soul:
-  - "cathedral": towering crystalline monoliths & stepped megastructures (architects, systems builders)
-  - "astrolabe": precision celestial orbital rings & geometric core (logicians, analysts, investigators)
-  - "topography": dramatic mountain ridges, aurora sky & luminous contour lines (explorers, scouts, tinkerers)
-  - "lattice": faceted Voronoi prism shards & glowing crystal seams (craftsmen, refactorers, optimizers)
-  - "vortex": sculptural swirling aurora ribbons & energy eye (experimenters, rapid prototypers)
-  - "horizon": ringed cyber-sun over reflective perspective grid waters (directors, strategists, shippers)
-- Choose "palette" to complement the archetype ("cyberpunk" is our signature electric cyan/magenta/lime palette, while "solar-noir", "jade-circuit", "ultraviolet", and "glacial-forge" offer distinct collector moods).
-- Ground every number, archetype, description, and SWOT item in the actual prompts and telemetry.
+Strict rules:
+- Stay 100% grounded in software engineering. NEVER use fantasy, mystical, or gaming titles like Alchemist, Wizard, Mage, Sorcerer, Oracle, Weaver, Ninja, Samurai, Paladin, Hero, or Sage.
+- Choose "motif" to match the archetype's visual character:
+  - "cathedral": towering geometric monoliths & stepped structures (architects, systems/infra builders)
+  - "astrolabe": precision orbital rings & geometric core (logicians, analysts, debuggers)
+  - "topography": dramatic mountain ridges, sky & luminous contour lines (explorers, tinkerers, researchers)
+  - "lattice": faceted geometric crystal planes & sharp seams (craftsmen, refactorers, performance engineers)
+  - "vortex": sculptural swirling aurora ribbons & energy eye (rapid prototypers, experimenters)
+  - "horizon": ringed cyber-sun over reflective perspective grid waters (strategists, shippers, product engineers)
+- Choose "palette" to complement the archetype ("cyberpunk" is our flagship electric cyan/magenta/lime palette; "solar-noir", "jade-circuit", "ultraviolet", and "glacial-forge" provide distinct collector moods).
+- Ground every field in the actual user prompts and session telemetry.
 - Never quote sensitive paths, credentials, emails, URLs, or private secrets.
 - Use plain ASCII punctuation only (no emojis, no curly quotes).`;
 

@@ -16,50 +16,50 @@ const FALLBACK_ARCHETYPES: ReadonlyArray<{
   palette: ArtPalette;
 }> = [
   {
-    title: "Signal Logician",
-    description: "You are intellectually curious and probe how systems work beneath the surface before committing to a build.",
+    title: "Systems Logician",
+    description: "You are intellectually curious and trace how systems behave beneath the surface before committing to an implementation.",
     motif: "astrolabe",
     palette: "cyberpunk",
   },
   {
     title: "Systems Architect",
-    description: "You set crisp technical boundaries up front and steer agents with exacting constraints to protect system integrity.",
+    description: "You define crisp technical boundaries up front and steer agents with exacting constraints to protect code integrity.",
     motif: "cathedral",
     palette: "glacial-forge",
   },
   {
-    title: "Context Weaver",
-    description: "You lead with the why behind every task, pairing clear intent with concrete examples so every iteration lands cleanly.",
+    title: "Context Engineer",
+    description: "You lead with clear intent and concrete examples so every implementation lands close to the target on the first pass.",
     motif: "lattice",
     palette: "jade-circuit",
   },
   {
-    title: "Rapid Tinkerer",
-    description: "You learn by shaping live drafts, pushing Pi through tight feedback loops until rough ideas click into place.",
+    title: "Rapid Prototyper",
+    description: "You learn by shaping live code, pushing Pi through tight iteration loops until rough ideas turn into working tools.",
     motif: "vortex",
     palette: "cyberpunk",
   },
   {
-    title: "Stack Director",
-    description: "You combine firm architectural guardrails with decisive follow-ups, guiding complex changes from concept to ship.",
+    title: "Stack Strategist",
+    description: "You pair architectural guardrails with decisive course corrections, guiding complex multi-file builds from idea to ship.",
     motif: "horizon",
     palette: "solar-noir",
   },
   {
-    title: "Kinetic Explorer",
-    description: "You pair relentless curiosity with fast hands-on experiments, testing bold hypotheses in code until the signal emerges.",
+    title: "Iterative Tinkerer",
+    description: "You combine deep curiosity with fast hands-on experiments, testing bold hypotheses in code until the right design emerges.",
     motif: "topography",
     palette: "cyberpunk",
   },
   {
-    title: "Flow Strategist",
-    description: "You delegate momentum in concise bursts, trusting tight handoffs to keep builds moving at full velocity.",
+    title: "Pragmatic Shipper",
+    description: "You keep momentum high with concise direction, trusting tight handoffs to move features smoothly across the finish line.",
     motif: "horizon",
     palette: "ultraviolet",
   },
   {
-    title: "First-Light Builder",
-    description: "Your 2026 engineering signature is just taking shape. A few more sessions will reveal your unmistakable coding style.",
+    title: "Software Builder",
+    description: "Your 2026 engineering signature is taking shape. A few more sessions with Pi will reveal your distinct working style.",
     motif: "astrolabe",
     palette: "cyberpunk",
   },
@@ -71,7 +71,7 @@ export function character(stats: WrappedStats, profile: ReturnType<typeof behavi
   const preset = FALLBACK_ARCHETYPES[kind] ?? FALLBACK_ARCHETYPES[0];
   const [spread, alignment, contrast, echo] = attributes.map(a => a.value);
   const art = { spread, alignment, contrast, echo };
-  const digest = createHash("sha256").update("card-v3/" + stats.scopeLabel + JSON.stringify(art));
+  const digest = createHash("sha256").update("card-v4/" + stats.scopeLabel + JSON.stringify(art));
   for (const p of prompts) digest.update(`|${p.ts},${p.words},${p.calls}`);
   const edition = digest.digest("hex").slice(0, 8).toUpperCase();
   return {

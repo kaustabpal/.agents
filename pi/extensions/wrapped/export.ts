@@ -11,6 +11,24 @@ import type { Card, Hero, WrappedStats } from "./types.js";
 const CARD_W = 1080;
 const CARD_H = 1500;
 
+export function formatCompactTokens(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return String(n);
+}
+
+export function formatBorderStats(stats: WrappedStats): string {
+  const parts = [
+    `${stats.sessions.toLocaleString("en-US")} SESSIONS`,
+    `${stats.activeDays} DAYS`,
+    `${stats.prompts.length.toLocaleString("en-US")} PROMPTS`,
+  ];
+  const tok = stats.metadata?.tokens.total ?? 0;
+  if (tok > 0) parts.push(`${formatCompactTokens(tok)} TOK`);
+  return parts.join(" · ");
+}
+
 function chunk(name: string, data: Buffer) {
   const out = Buffer.alloc(12 + data.length);
   out.writeUInt32BE(data.length);
@@ -45,13 +63,13 @@ function clamp01(v: number): number {
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
 
+function clampByte(v: number): number {
+  return v <= 0 ? 0 : v >= 255 ? 255 : v;
+}
+
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = clamp01((x - e0) / (e1 - e0));
   return t * t * (3 - 2 * t);
-}
-
-function clampByte(v: number): number {
-  return v <= 0 ? 0 : v >= 255 ? 255 : v;
 }
 
 function blendPx(buf: Uint8Array, o: number, r: number, g: number, b: number, a: number): void {
@@ -83,12 +101,6 @@ function sdfChamferRect(px: number, py: number, cx: number, cy: number, hw: numb
   const dBox = Math.max(ax - hw, ay - hh);
   const dCut = (ax + ay - (hw + hh - ch)) * Math.SQRT1_2;
   return Math.max(dBox, dCut);
-}
-
-function sdfDiamond(px: number, py: number, cx: number, cy: number, rx: number, ry: number): number {
-  const nx = Math.abs(px - cx) / rx;
-  const ny = Math.abs(py - cy) / ry;
-  return (nx + ny - 1) * Math.min(rx, ry) * Math.SQRT1_2;
 }
 
 function upsampleArt(art: Uint32Array, srcW: number, srcH: number, dstW: number, dstH: number, rgb: Uint8Array): void {
@@ -126,123 +138,6 @@ function upsampleArt(art: Uint32Array, srcW: number, srcH: number, dstW: number,
   }
 }
 
-function drawWingedDiamond(
-  rgb: Uint8Array,
-  cx: number,
-  cy: number,
-  value: number,
-  tag: string,
-  wingAxis: "horizontal" | "vertical",
-  accent: RGB3,
-  highlight: RGB3,
-  ink: RGB3,
-): void {
-  const rx = 74;
-  const ry = 76;
-  const spanX = wingAxis === "horizontal" ? 154 : 112;
-  const spanY = wingAxis === "vertical" ? 154 : 112;
-  const x0 = Math.max(0, Math.floor(cx - spanX));
-  const x1 = Math.min(CARD_W - 1, Math.ceil(cx + spanX));
-  const y0 = Math.max(0, Math.floor(cy - spanY));
-  const y1 = Math.min(CARD_H - 1, Math.ceil(cy + spanY));
-
-  for (let y = y0; y <= y1; y++) {
-    const rowOff = y * CARD_W * 3;
-    for (let x = x0; x <= x1; x++) {
-      const dx = x - cx;
-      const dy = y - cy;
-      const o = rowOff + x * 3;
-
-      // Stylized tapered side wings (horizontal for top/bottom, vertical for left/right — echoing reference card)
-      let dWing = 1e9;
-      if (wingAxis === "horizontal") {
-        const ax = Math.abs(dx);
-        const wingHalfH = Math.max(0, (1 - smoothstep(42, 134, ax)) * 28);
-        const wingShiftY = (ax / 134) * 14; // sleek swept horizontal wings
-        if (ax >= 38 && ax <= 136) {
-          dWing = Math.abs(dy - wingShiftY) - wingHalfH;
-        }
-      } else {
-        const ay = Math.abs(dy);
-        const wingHalfW = Math.max(0, (1 - smoothstep(42, 134, ay)) * 24);
-        if (ay >= 38 && ay <= 136) {
-          dWing = Math.abs(dx) - wingHalfW;
-        }
-      }
-
-      const dOuter = sdfDiamond(x, y, cx, cy, rx, ry);
-      const dShadow = sdfDiamond(x, y, cx, cy + 8, rx + 7, ry + 7);
-      const dFrame = Math.min(dOuter, dWing);
-
-      // Soft ambient drop shadow
-      if (dShadow < 26) {
-        const sh = (1 - smoothstep(-2, 26, dShadow)) * 0.62;
-        blendPx(rgb, o, 2, 4, 10, sh);
-      }
-
-      // Wing dark obsidian fill + metallic edge
-      if (dWing < 2 && dOuter > -2) {
-        const wa = 1 - smoothstep(-1.2, 1.4, dWing);
-        const rim = 1 - smoothstep(0, 3.2, Math.abs(dWing));
-        blendPx(rgb, o, ink[0] + 10, ink[1] + 14, ink[2] + 24, wa * 0.9);
-        blendPx(rgb, o, accent[0], accent[1], accent[2], rim * 0.55);
-      }
-
-      // Outer obsidian outline -> metallic bevel -> faceted dark core
-      if (dOuter < 5) {
-        const outMask = 1 - smoothstep(2.5, 4.8, dOuter);
-        blendPx(rgb, o, 4, 7, 15, outMask * 0.96);
-
-        if (dOuter < 1.2) {
-          const metalMask = 1 - smoothstep(-0.8, 1.2, dOuter);
-          // Metallic top-left to bottom-right sheen gradient (clamped cleanly)
-          const sheen = clamp01(0.5 - (dx + dy) / 210);
-          const mr = accent[0] * (0.48 - sheen * 0.22) + highlight[0] * (0.52 + sheen * 0.22);
-          const mg = accent[1] * (0.48 - sheen * 0.22) + highlight[1] * (0.52 + sheen * 0.22);
-          const mb = accent[2] * (0.48 - sheen * 0.22) + highlight[2] * (0.52 + sheen * 0.22);
-          blendPx(rgb, o, mr, mg, mb, metalMask);
-        }
-
-        const dInner = sdfDiamond(x, y, cx, cy, rx - 11, ry - 11);
-        if (dInner < 1.2) {
-          const inMask = 1 - smoothstep(-0.8, 1.2, dInner);
-          // Subtle inner vertical gradient inside obsidian core
-          const gT = clamp01((dy + ry) / (ry * 2));
-          const ir = ink[0] + 18 * (1 - gT) + accent[0] * 0.08;
-          const ig = ink[1] + 22 * (1 - gT) + accent[1] * 0.08;
-          const ib = ink[2] + 34 * (1 - gT) + accent[2] * 0.10;
-          blendPx(rgb, o, ir, ig, ib, inMask * 0.96);
-
-          // Crisp hairline inner rim
-          const innerRim = 1 - smoothstep(0, 2.2, Math.abs(dInner + 5));
-          blendPx(rgb, o, accent[0], accent[1], accent[2], innerRim * 0.45);
-        }
-      }
-      void dFrame;
-    }
-  }
-
-  // Bold centered stat number + subtle 3-letter attribute tag
-  const numStr = String(value);
-  const numSize = numStr.length <= 2 ? 44 : 36;
-  drawVectorText(rgb, CARD_W, CARD_H, numStr, cx, cy - numSize * 0.56, {
-    size: numSize,
-    weight: 3.1,
-    tracking: 0.05,
-    color: highlight,
-    align: "center",
-    shadow: true,
-  });
-  drawVectorText(rgb, CARD_W, CARD_H, tag, cx, cy + 25, {
-    size: 15,
-    weight: 1.45,
-    tracking: 0.16,
-    color: accent,
-    alpha: 0.92,
-    align: "center",
-  });
-}
-
 function drawNameplate(
   rgb: Uint8Array,
   cx: number,
@@ -250,7 +145,6 @@ function drawNameplate(
   hw: number,
   hh: number,
   title: string,
-  tierColor: RGB3,
   accent: RGB3,
   highlight: RGB3,
   ink: RGB3,
@@ -258,18 +152,18 @@ function drawNameplate(
   const ch = 26;
   const x0 = Math.max(0, Math.floor(cx - hw - 36));
   const x1 = Math.min(CARD_W - 1, Math.ceil(cx + hw + 36));
-  const y0 = Math.max(0, Math.floor(cy - hh - 42));
-  const y1 = Math.min(CARD_H - 1, Math.ceil(cy + hh + 42));
+  const y0 = Math.max(0, Math.floor(cy - hh - 36));
+  const y1 = Math.min(CARD_H - 1, Math.ceil(cy + hh + 36));
 
   for (let y = y0; y <= y1; y++) {
     const rowOff = y * CARD_W * 3;
     for (let x = x0; x <= x1; x++) {
       const o = rowOff + x * 3;
       const d = sdfChamferRect(x, y, cx, cy, hw, hh, ch);
-      const dSh = sdfChamferRect(x, y, cx, cy + 10, hw + 4, hh + 4, ch + 2);
+      const dSh = sdfChamferRect(x, y, cx, cy + 12, hw + 5, hh + 5, ch + 2);
 
-      if (dSh < 30) {
-        const sh = (1 - smoothstep(-2, 30, dSh)) * 0.68;
+      if (dSh < 32) {
+        const sh = (1 - smoothstep(-2, 32, dSh)) * 0.72;
         blendPx(rgb, o, 2, 4, 10, sh);
       }
       if (d < 2) {
@@ -280,43 +174,71 @@ function drawNameplate(
         const bb = ink[2] + 24 * (1 - vT);
         blendPx(rgb, o, br, bg, bb, mask * 0.88);
 
-        // Glowing metallic hairline frame
-        const rim = 1 - smoothstep(0, 2.4, Math.abs(d + 1.2));
-        blendPx(rgb, o, accent[0], accent[1], accent[2], rim * 0.85);
+        const rim = 1 - smoothstep(0, 2.5, Math.abs(d + 1.2));
+        blendPx(rgb, o, accent[0], accent[1], accent[2], rim * 0.88);
         const innerRim = 1 - smoothstep(0, 1.5, Math.abs(d + 7));
         blendPx(rgb, o, highlight[0], highlight[1], highlight[2], innerRim * 0.25);
-      }
-
-      // Small top-center tier crest jewel perched on the nameplate (echoing reference emblem!)
-      const dGem = sdfDiamond(x, y, cx, cy - hh, 16, 16);
-      if (dGem < 4) {
-        const gm = 1 - smoothstep(1.5, 3.8, dGem);
-        blendPx(rgb, o, 4, 7, 15, gm * 0.95);
-        if (dGem < 0.8) {
-          const core = 1 - smoothstep(-0.8, 0.8, dGem);
-          blendPx(rgb, o, tierColor[0], tierColor[1], tierColor[2], core);
-        }
-        const dInnerGem = sdfDiamond(x, y, cx, cy - hh, 7, 7);
-        if (dInnerGem < 0.8) {
-          blendPx(rgb, o, highlight[0], highlight[1], highlight[2], (1 - smoothstep(-0.8, 0.8, dInnerGem)) * 0.85);
-        }
       }
     }
   }
 
-  // Auto-fit bold display title inside the nameplate with generous side margin
-  let titleSize = 48;
-  const maxTextW = hw * 2 - 92;
-  while (titleSize > 28 && measureVectorText(title, titleSize, 0.06) > maxTextW) {
+  // Big, bold, auto-fit engineering archetype title
+  let titleSize = 64;
+  const maxTextW = hw * 2 - 96;
+  while (titleSize > 34 && measureVectorText(title, titleSize, 0.055) > maxTextW) {
     titleSize -= 2;
   }
   drawVectorText(rgb, CARD_W, CARD_H, title, cx, cy - titleSize * 0.42, {
     size: titleSize,
-    weight: Math.max(2.6, titleSize * 0.072),
-    tracking: 0.06,
+    weight: Math.max(3.2, titleSize * 0.072),
+    tracking: 0.055,
     color: highlight,
     align: "center",
     shadow: true,
+  });
+}
+
+function drawBorderRailPill(
+  rgb: Uint8Array,
+  cx: number,
+  cy: number,
+  text: string,
+  size: number,
+  tracking: number,
+  textColor: RGB3,
+  ink: RGB3,
+  accent: RGB3,
+  alpha = 0.95,
+): void {
+  const tw = measureVectorText(text, size, tracking);
+  const hw = tw / 2 + 22;
+  const hh = size * 0.68;
+  const x0 = Math.max(0, Math.floor(cx - hw - 4));
+  const x1 = Math.min(CARD_W - 1, Math.ceil(cx + hw + 4));
+  const y0 = Math.max(0, Math.floor(cy - hh - 4));
+  const y1 = Math.min(CARD_H - 1, Math.ceil(cy + hh + 4));
+
+  for (let y = y0; y <= y1; y++) {
+    const rowOff = y * CARD_W * 3;
+    for (let x = x0; x <= x1; x++) {
+      const o = rowOff + x * 3;
+      const d = sdfRoundRect(x, y, cx, cy, hw, hh, hh);
+      if (d < 1.5) {
+        const mask = 1 - smoothstep(-0.8, 1.2, d);
+        blendPx(rgb, o, ink[0] + 2, ink[1] + 4, ink[2] + 10, mask * 0.96);
+        const rim = 1 - smoothstep(0, 1.8, Math.abs(d + 0.5));
+        blendPx(rgb, o, accent[0], accent[1], accent[2], rim * 0.52);
+      }
+    }
+  }
+
+  drawVectorText(rgb, CARD_W, CARD_H, text, cx, cy - size * 0.41, {
+    size,
+    weight: Math.max(1.5, size * 0.075),
+    tracking,
+    color: textColor,
+    alpha,
+    align: "center",
   });
 }
 
@@ -326,111 +248,101 @@ function renderFrontCard(stats: WrappedStats, hero: Hero): Uint8Array {
   const art = portrait(hero);
   upsampleArt(art, ART_W, ART_H, CARD_W, CARD_H, rgb);
 
-  const tierColor: RGB3 = hero.tier === "Legendary"
-    ? pal.accent
-    : hero.tier === "Epic"
-      ? pal.secondary
-      : hero.tier === "Rare"
-        ? pal.primary
-        : pal.highlight;
+  // Outer card frame border + full-bleed art interior + bottom vignette for paragraph legibility.
+  const outerR = 54;
+  const railInset = 36;
+  const railR = 36;
 
-  // Apply subtle diagonal holographic foil sheen, rounded card border, and lower reading gradient.
-  const cornerR = 54;
   for (let y = 0; y < CARD_H; y++) {
     const v = y / CARD_H;
     const rowOff = y * CARD_W * 3;
-    const bottomVignette = smoothstep(0.62, 0.90, v) * 0.62;
+    const bottomVignette = smoothstep(0.64, 0.92, v) * 0.72;
     for (let x = 0; x < CARD_W; x++) {
       const o = rowOff + x * 3;
-      const dCard = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 12, CARD_H / 2 - 12, cornerR);
-      if (dCard > 1.5) {
+      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 10, CARD_H / 2 - 10, outerR);
+      if (dOuter > 1.5) {
         rgb[o] = 4;
         rgb[o + 1] = 6;
         rgb[o + 2] = 14;
         continue;
       }
 
-      // Subtle foil shimmer sweep
-      const diag = (x / CARD_W) * 1.15 + v * 0.65;
-      const foil = Math.pow(0.5 + 0.5 * Math.sin(diag * 7.2 + (hero.seed % 17)), 6) * 0.07;
-      if (foil > 0.005) {
-        blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], foil);
-      }
-
-      // Soft lower darkening for effortless paragraph legibility
-      if (bottomVignette > 0.001) {
-        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], bottomVignette);
-      }
-
-      // Sleek outer metallic edge + subtle inner collector frame hairline
-      if (dCard > -3.5) {
-        const edgeA = 1 - smoothstep(-1.0, 1.5, dCard);
-        const rimGlow = 1 - smoothstep(0, 3.2, Math.abs(dCard + 1.2));
-        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], rimGlow * 0.65);
-        if (edgeA < 1) {
-          blendPx(rgb, o, 4, 6, 14, 1 - edgeA);
+      // Subtle dark outer collector frame between card edge and inner border rail
+      const dRail = sdfRoundRect(
+        x,
+        y,
+        CARD_W / 2,
+        CARD_H / 2,
+        CARD_W / 2 - railInset,
+        CARD_H / 2 - railInset,
+        railR,
+      );
+      if (dRail > 0) {
+        const matMask = smoothstep(-0.8, 1.2, dRail);
+        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], matMask * 0.88);
+      } else {
+        // Subtle foil shimmer sweep across artwork
+        const diag = (x / CARD_W) * 1.15 + v * 0.65;
+        const foil = Math.pow(0.5 + 0.5 * Math.sin(diag * 7.2 + (hero.seed % 17)), 6) * 0.065;
+        if (foil > 0.005) {
+          blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], foil);
+        }
+        // Soft lower darkening for clean text contrast
+        if (bottomVignette > 0.001) {
+          blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], bottomVignette);
         }
       }
-      const dInnerFrame = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 34, CARD_H / 2 - 34, cornerR - 18);
-      if (Math.abs(dInnerFrame) < 1.5) {
-        const frameA = (1 - Math.abs(dInnerFrame) / 1.5) * 0.24;
-        blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], frameA);
+
+      // Crisp glowing collector border rail
+      if (Math.abs(dRail) < 2.6) {
+        const railA = 1 - smoothstep(0.8, 2.6, Math.abs(dRail));
+        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], railA * 0.85);
+      }
+      // Subtle outer card edge highlight
+      if (dOuter > -2.5) {
+        const rimGlow = 1 - smoothstep(0, 2.5, Math.abs(dOuter + 0.8));
+        blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], rimGlow * 0.3);
+        const edgeA = 1 - smoothstep(-0.8, 1.5, dOuter);
+        if (edgeA < 1) blendPx(rgb, o, 4, 6, 14, 1 - edgeA);
       }
     }
   }
 
-  // Floating chamfered archetype nameplate (lower third — matching reference card silhouette)
-  drawNameplate(rgb, CARD_W / 2, 976, 405, 58, hero.personality || hero.name, tierColor, pal.primary, pal.highlight, pal.void);
+  // Border rail labels: top left/right identity + bottom real session stats
+  const topLeft = `PI WRAPPED · ${stats.scopeLabel}`;
+  const topRight = `#${hero.edition}`;
+  const bottomStats = formatBorderStats(stats);
 
-  // Archetype description paragraph right below the nameplate
+  const tlW = measureVectorText(topLeft, 20, 0.10);
+  const trW = measureVectorText(topRight, 20, 0.10);
+  drawBorderRailPill(rgb, 88 + tlW / 2, railInset, topLeft, 20, 0.10, pal.highlight, pal.void, pal.primary, 0.95);
+  drawBorderRailPill(rgb, CARD_W - 88 - trW / 2, railInset, topRight, 20, 0.10, pal.primary, pal.void, pal.primary, 0.92);
+
+  let statSize = 20;
+  while (statSize > 14 && measureVectorText(bottomStats, statSize, 0.09) > CARD_W - 220) {
+    statSize -= 1;
+  }
+  drawBorderRailPill(rgb, CARD_W / 2, CARD_H - railInset, bottomStats, statSize, 0.09, pal.highlight, pal.void, pal.primary, 0.92);
+
+  // Big bold Engineering Archetype Nameplate (unobstructed art sits grandly above y = 960!)
+  drawNameplate(rgb, CARD_W / 2, 1026, 444, 68, hero.personality || hero.name, pal.primary, pal.highlight, pal.void);
+
+  // Clean, readable archetype description paragraph directly below the title
   const desc = hero.description || hero.tagline;
-  const paraLines = wrapVectorText(desc, 790, 27, 0.05, 4);
-  const paraStartY = 1074;
-  const lineStep = 41;
+  const paraLines = wrapVectorText(desc, 840, 30, 0.048, 4);
+  const paraStartY = 1138;
+  const lineStep = 46;
   for (let i = 0; i < paraLines.length; i++) {
     drawVectorText(rgb, CARD_W, CARD_H, paraLines[i], CARD_W / 2, paraStartY + i * lineStep, {
-      size: 27,
-      weight: 1.8,
-      tracking: 0.05,
+      size: 30,
+      weight: 1.95,
+      tracking: 0.048,
       color: pal.highlight,
-      alpha: 0.94,
+      alpha: 0.95,
       align: "center",
       shadow: true,
     });
   }
-
-  // Collector micro-footer flanking the bottom diamond (like reference card's set code & imprint)
-  const leftMeta = `PI-${stats.scopeLabel} #${hero.edition} · LV.${hero.level}`;
-  const rightMeta = `${stats.sessions} SESS · ${stats.activeDays}D · ${hero.tier.toUpperCase()}`;
-  drawVectorText(rgb, CARD_W, CARD_H, leftMeta, 72, 1368, {
-    size: 18,
-    weight: 1.4,
-    tracking: 0.07,
-    color: pal.highlight,
-    alpha: 0.72,
-    align: "left",
-    shadow: true,
-  });
-  drawVectorText(rgb, CARD_W, CARD_H, rightMeta, CARD_W - 72, 1368, {
-    size: 18,
-    weight: 1.4,
-    tracking: 0.07,
-    color: pal.highlight,
-    alpha: 0.72,
-    align: "right",
-    shadow: true,
-  });
-
-  // 4 Winged Diamond Stat Badges (Top: Curiosity, Left: Precision, Right: Articulation, Bottom: Iteration)
-  const attrs = hero.attributes;
-  const v0 = attrs[0]?.value ?? 0;
-  const v1 = attrs[1]?.value ?? 0;
-  const v2 = attrs[2]?.value ?? 0;
-  const v3 = attrs[3]?.value ?? 0;
-  drawWingedDiamond(rgb, CARD_W / 2, 146, v0, "CUR", "horizontal", pal.primary, pal.highlight, pal.void);
-  drawWingedDiamond(rgb, 146, 668, v1, "PRC", "vertical", pal.secondary, pal.highlight, pal.void);
-  drawWingedDiamond(rgb, CARD_W - 146, 668, v2, "ART", "vertical", pal.accent, pal.highlight, pal.void);
-  drawWingedDiamond(rgb, CARD_W / 2, 1372, v3, "ITR", "horizontal", pal.primary, pal.highlight, pal.void);
 
   return rgb;
 }
@@ -440,85 +352,77 @@ function renderBackCard(stats: WrappedStats, hero: Hero, swotCard?: Card): Uint8
   const rgb = new Uint8Array(CARD_W * CARD_H * 3);
   const card = swotCard ?? behavior(stats).card;
 
-  // Deep matte obsidian back with subtle radial palette glow & rounded metallic frame
+  const railInset = 36;
   for (let y = 0; y < CARD_H; y++) {
     const v = y / CARD_H;
     const rowOff = y * CARD_W * 3;
     for (let x = 0; x < CARD_W; x++) {
       const u = x / CARD_W;
       const o = rowOff + x * 3;
-      const dCard = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 12, CARD_H / 2 - 12, 54);
-      if (dCard > 1.5) {
+      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 10, CARD_H / 2 - 10, 54);
+      if (dOuter > 1.5) {
         rgb[o] = 4; rgb[o + 1] = 6; rgb[o + 2] = 14;
         continue;
       }
       const glow = Math.exp(-Math.hypot((u - 0.5) * 1.4, v - 0.16) * 2.4) * 0.24;
-      rgb[o] = pal.void[0] + pal.deep[0] * 0.35 + pal.primary[0] * glow;
-      rgb[o + 1] = pal.void[1] + pal.deep[1] * 0.35 + pal.primary[1] * glow;
-      rgb[o + 2] = pal.void[2] + pal.deep[2] * 0.35 + pal.primary[2] * glow;
+      rgb[o] = clampByte(pal.void[0] + pal.deep[0] * 0.35 + pal.primary[0] * glow);
+      rgb[o + 1] = clampByte(pal.void[1] + pal.deep[1] * 0.35 + pal.primary[1] * glow);
+      rgb[o + 2] = clampByte(pal.void[2] + pal.deep[2] * 0.35 + pal.primary[2] * glow);
 
-      if (dCard > -3.5) {
-        const rimGlow = 1 - smoothstep(0, 3.2, Math.abs(dCard + 1.2));
-        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], rimGlow * 0.65);
+      const dRail = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - railInset, CARD_H / 2 - railInset, 36);
+      if (Math.abs(dRail) < 2.6) {
+        const railA = 1 - smoothstep(0.8, 2.6, Math.abs(dRail));
+        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], railA * 0.85);
       }
     }
   }
 
-  // Header
-  drawVectorText(rgb, CARD_W, CARD_H, `PI WRAPPED // ${stats.scopeLabel}`, 76, 68, {
-    size: 22, weight: 1.7, tracking: 0.12, color: pal.primary, align: "left",
-  });
-  drawVectorText(rgb, CARD_W, CARD_H, `#${hero.edition}`, CARD_W - 76, 68, {
-    size: 22, weight: 1.6, tracking: 0.10, color: pal.highlight, alpha: 0.65, align: "right",
-  });
-  drawVectorText(rgb, CARD_W, CARD_H, "SWOT", 76, 132, {
+  // Border rail pills matching front card
+  const topLeft = `PI WRAPPED · ${stats.scopeLabel}`;
+  const topRight = `#${hero.edition}`;
+  const bottomStats = formatBorderStats(stats);
+  const tlW = measureVectorText(topLeft, 20, 0.10);
+  const trW = measureVectorText(topRight, 20, 0.10);
+  drawBorderRailPill(rgb, 88 + tlW / 2, railInset, topLeft, 20, 0.10, pal.highlight, pal.void, pal.primary, 0.95);
+  drawBorderRailPill(rgb, CARD_W - 88 - trW / 2, railInset, topRight, 20, 0.10, pal.primary, pal.void, pal.primary, 0.92);
+  let statSize = 20;
+  while (statSize > 14 && measureVectorText(bottomStats, statSize, 0.09) > CARD_W - 220) statSize -= 1;
+  drawBorderRailPill(rgb, CARD_W / 2, CARD_H - railInset, bottomStats, statSize, 0.09, pal.highlight, pal.void, pal.primary, 0.92);
+
+  drawVectorText(rgb, CARD_W, CARD_H, "SWOT", 80, 118, {
     size: 56, weight: 3.6, tracking: 0.10, color: pal.highlight, align: "left",
   });
-  drawVectorText(rgb, CARD_W, CARD_H, hero.personality.toUpperCase(), CARD_W - 76, 152, {
+  drawVectorText(rgb, CARD_W, CARD_H, (hero.personality || hero.name).toUpperCase(), CARD_W - 80, 140, {
     size: 24, weight: 2.0, tracking: 0.08, color: pal.accent, align: "right",
   });
-  drawVectorText(rgb, CARD_W, CARD_H, `${hero.sample} SESSIONS · ${stats.prompts.length} PROMPTS`, 76, 206, {
-    size: 19, weight: 1.4, tracking: 0.09, color: pal.highlight, alpha: 0.6, align: "left",
-  });
 
-  // 4 SWOT Panels
   const colors: RGB3[] = [pal.primary, pal.secondary, pal.accent, pal.highlight];
   for (let i = 0; i < Math.min(4, card.rows.length); i++) {
     const row = card.rows[i];
     const accent = colors[i];
-    const py = 276 + i * 282;
-    const ph = 250;
+    const py = 232 + i * 288;
+    const ph = 256;
     for (let y = py; y < py + ph; y++) {
       const rowOff = y * CARD_W * 3;
-      for (let x = 72; x < CARD_W - 72; x++) {
+      for (let x = 76; x < CARD_W - 76; x++) {
         const o = rowOff + x * 3;
-        const d = sdfRoundRect(x, y, CARD_W / 2, py + ph / 2, (CARD_W - 144) / 2, ph / 2, 18);
+        const d = sdfRoundRect(x, y, CARD_W / 2, py + ph / 2, (CARD_W - 152) / 2, ph / 2, 18);
         if (d < 1) {
           blendPx(rgb, o, pal.deep[0] * 0.9, pal.deep[1] * 0.9, pal.deep[2] * 0.9, 0.72);
-          if (x < 80) blendPx(rgb, o, accent[0], accent[1], accent[2], 0.95);
+          if (x < 84) blendPx(rgb, o, accent[0], accent[1], accent[2], 0.95);
         }
       }
     }
-    drawVectorText(rgb, CARD_W, CARD_H, row.label.toUpperCase(), 112, py + 28, {
+    drawVectorText(rgb, CARD_W, CARD_H, row.label.toUpperCase(), 116, py + 28, {
       size: 26, weight: 2.2, tracking: 0.12, color: accent, align: "left",
     });
-    const lines = wrapVectorText(row.text, CARD_W - 224, 24, 0.05, 4);
+    const lines = wrapVectorText(row.text, CARD_W - 232, 25, 0.048, 4);
     for (let j = 0; j < lines.length; j++) {
-      drawVectorText(rgb, CARD_W, CARD_H, lines[j], 112, py + 76 + j * 38, {
-        size: 24, weight: 1.65, tracking: 0.04, color: pal.highlight, alpha: 0.92, align: "left",
+      drawVectorText(rgb, CARD_W, CARD_H, lines[j], 116, py + 78 + j * 39, {
+        size: 25, weight: 1.7, tracking: 0.045, color: pal.highlight, alpha: 0.93, align: "left",
       });
     }
   }
-
-  drawVectorText(
-    rgb,
-    CARD_W,
-    CARD_H,
-    hero.aiGenerated ? `SYNTHESIZED WITH ${hero.medium.toUpperCase()}` : "LOCAL PROMPT PATTERNS",
-    CARD_W / 2,
-    1422,
-    { size: 18, weight: 1.4, tracking: 0.10, color: pal.highlight, alpha: 0.55, align: "center" },
-  );
 
   return rgb;
 }

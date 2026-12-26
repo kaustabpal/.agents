@@ -1,14 +1,53 @@
 import { copyToClipboard, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { analyzePiSessions } from "./analyzer.js";
-import { saveCard } from "./export.js";
+import { getPalette, type RGB3 } from "./avatar.js";
+import { formatBorderStats, saveCard } from "./export.js";
 import { loadCachedCard, rollCard } from "./hybrid.js";
-import { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_TITLES, type StoryLoadState } from "./slides.js";
+import { buildShareCard, renderSlide, SLIDE_COUNT, type StoryLoadState } from "./slides.js";
 import { buildFallbackStory } from "./story.js";
 
 const FRAME_MS = 65; // ~15 FPS smooth shader animation
 const WIPE_MS = 320;
 const REVEAL_MS = 420;
+
+function tint(c: RGB3, s: string): string {
+  return `\x1b[38;2;${c[0]};${c[1]};${c[2]}m${s}\x1b[39m`;
+}
+
+function buildTopBorder(width: number, leftLabel: string, rightLabel: string, borderColor: RGB3, labelColor: RGB3): string {
+  const inner = Math.max(0, width - 2);
+  const left = ` ${leftLabel} `;
+  const right = rightLabel ? ` ${rightLabel} ` : "";
+  const minDashes = 3;
+  if (left.length + right.length + minDashes > inner) {
+    const compact = truncateToWidth(leftLabel, Math.max(4, inner - 4));
+    const fill = Math.max(0, inner - compact.length - 3);
+    return tint(borderColor, "╭─") + tint(labelColor, ` ${compact} `) + tint(borderColor, "─".repeat(fill) + "╮");
+  }
+  const mid = Math.max(1, inner - left.length - right.length - 2);
+  return (
+    tint(borderColor, "╭─") +
+    tint(labelColor, left) +
+    tint(borderColor, "─".repeat(mid)) +
+    (right ? tint(borderColor, right) : "") +
+    tint(borderColor, "─╮")
+  );
+}
+
+function buildBottomBorder(width: number, centerLabel: string, borderColor: RGB3, labelColor: RGB3): string {
+  const inner = Math.max(0, width - 2);
+  const clipped = truncateToWidth(centerLabel, Math.max(4, inner - 4));
+  const pill = ` ${clipped} `;
+  const rem = Math.max(0, inner - pill.length);
+  const left = Math.floor(rem / 2);
+  const right = rem - left;
+  return (
+    tint(borderColor, "╰" + "─".repeat(left)) +
+    tint(labelColor, pill) +
+    tint(borderColor, "─".repeat(right) + "╯")
+  );
+}
 
 async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
   ctx.ui.setStatus("wrapped", "Scanning Pi sessions…");
@@ -43,7 +82,6 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
     let slide = 0;
     let scrollOffset = 0;
     let maxScroll = 0;
-    let titleRow = 1;
     let footerRow = 0;
 
     let paused = false;
@@ -144,28 +182,25 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       invalidate() {},
       render(width) {
         const inner = Math.max(24, width - 4);
-        const maxRows = Math.max(16, Math.min(40, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
-        const bodyHeight = Math.max(10, maxRows - 6);
+        const maxRows = Math.max(18, Math.min(42, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
+        // 2 card border rows (top + bottom) + 1 quiet controls line outside the card
+        const bodyHeight = Math.max(12, maxRows - 3);
 
-        const edge = (s: string) => "\x1b[38;2;38;212;229m" + s + "\x1b[39m";
-        const rule = (l: string, r: string) => edge(l + "─".repeat(Math.max(0, width - 2)) + r);
+        const h = storyState.story.hero;
+        const pal = getPalette(h?.palette);
+        const isLoading = storyState.status === "loading";
+        const borderCol = pal.primary;
+        const labelCol = pal.highlight;
+
         const row = (content: string) => {
           const clipped = truncateToWidth(content, inner);
           const pad = " ".repeat(Math.max(0, inner - visibleWidth(clipped)));
-          return edge("│") + theme.bg("toolPendingBg", " " + clipped + pad + " ") + edge("│");
+          return tint(borderCol, "│") + theme.bg("toolPendingBg", " " + clipped + pad + " ") + tint(borderCol, "│");
         };
 
-        const h = storyState.story.hero;
-        const isLoading = storyState.status === "loading";
-        const title = isLoading || slide === 0 ? `PI WRAPPED  //  ${stats.scopeLabel}` : SLIDE_TITLES[slide].toUpperCase();
-        const tag = isLoading
-          ? "GENERATING…"
-          : slide === 0
-            ? (h ? "#" + h.edition : "")
-            : "BACK  ·  2/2";
-        const gap = inner - visibleWidth(title) - visibleWidth(tag);
-        const fullHeader = "\x1b[38;2;207;255;50m" + theme.bold(title) + "\x1b[39m" +
-          (gap > 0 ? " ".repeat(gap) + theme.fg("dim", tag) : "");
+        const topLeft = `PI WRAPPED · ${stats.scopeLabel}`;
+        const topRight = isLoading ? "GENERATING…" : (h ? `#${h.edition}` : "");
+        const bottomLabel = formatBorderStats(stats);
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
         const wipeProgress = paused ? 1 : Math.min(1, elapsedSinceEnter / WIPE_MS);
@@ -186,24 +221,20 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         maxScroll = Math.max(0, bodyLines.length - bodyHeight);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
-        const out: string[] = [rule("╭", "╮")];
-        titleRow = out.length;
-        out.push(row(fullHeader));
-        out.push(rule("├", "┤"));
-
+        const out: string[] = [buildTopBorder(width, topLeft, topRight, borderCol, labelCol)];
         for (let i = 0; i < bodyHeight; i++) {
           out.push(row(bodyLines[scrollOffset + i] ?? ""));
         }
+        out.push(buildBottomBorder(width, bottomLabel, borderCol, labelCol));
 
-        out.push(rule("├", "┤"));
         footerRow = out.length;
         const controls = isLoading
           ? `Generating with ${modelLabel || "active model"} · Esc cancel`
-          : (slide ? "Space card · E notes · S save" : "Space SWOT · E stats · S card · A art") + " · R remix";
-        const leftControls = notice
-          ? theme.fg("success", notice)
-          : theme.fg("muted", controls + (maxScroll ? " · ↑↓" : "") + (isLoading ? "" : " · Esc close"));
-        out.push(row(leftControls), rule("╰", "╯"));
+          : (slide ? "Space front · S save" : "Space back · S save · A art") + " · R remix · C copy · Esc close";
+        const statusLine = notice
+          ? "  " + theme.fg("success", notice)
+          : "  " + theme.fg("muted", controls + (maxScroll ? " · ↑↓" : ""));
+        out.push(statusLine);
 
         return out.map((l) => truncateToWidth(l, width, ""));
       },
@@ -245,13 +276,6 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         if (key === "1" || key === "2") {
           return goTo(Number(key) - 1);
         }
-        if (key === "e" || key === "E") {
-          if (!stats.sessions) return flash("No session data yet");
-          storyState.evidence = !storyState.evidence;
-          scrollOffset = 0;
-          tui.requestRender();
-          return;
-        }
         if (key === "p" || key === "P") {
           paused = !paused;
           lastTick = Date.now();
@@ -277,8 +301,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           return { handled: true, render: true };
         }
         if (event.type === "click" && event.button === "left") {
-          if (event.y === titleRow) { goTo(0); return { handled: true, render: true }; }
-          if (event.y > titleRow && event.y < footerRow) {
+          if (event.y > 0 && event.y < footerRow - 1) {
             goTo(slide + 1);
             return { handled: true, render: true };
           }

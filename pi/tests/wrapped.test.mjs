@@ -146,7 +146,7 @@ test("extracts dated user prompts and renders 2-sided trading card without width
       assert.equal(loadingLines.length, 24);
       const loadingPlain = loadingLines.map(l => plain(l)).join("\n");
       assert.match(loadingPlain, /GENERATING YOUR 2026 CARD/);
-      assert.doesNotMatch(loadingPlain, /Signal Logician|Systems Architect|Kinetic Explorer/);
+      assert.doesNotMatch(loadingPlain, /Systems Logician|Systems Architect|Iterative Tinkerer/);
       for (const l of loadingLines) {
         assert.ok(Array.from(plain(l)).length <= w, `loading overflow at ${w}: ${plain(l)}`);
       }
@@ -230,7 +230,7 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   const stats = await analyzePiSessions(opts);
   const local = buildFallbackStory(stats);
   assert.equal(local.cards.length, 2);
-  assert.equal(local.hero.personality, "Signal Logician");
+  assert.equal(local.hero.personality, "Systems Logician");
   assert.deepEqual(local.cards[1].rows.map(r => r.label), ["Strength", "Weakness", "Opportunity", "Threat"]);
 
   // Card prompt includes cached scrubbed user inputs + lightweight telemetry, never raw toolResult payloads
@@ -248,7 +248,7 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   });
 
   const modelCard = {
-    archetype: "Optics Alchemist",
+    archetype: "Optics Engineer",
     description: "You are intellectually curious and tune every focal plane until the signal shines. You pair sharp conceptual questions with fast iterative builds.",
     motif: "astrolabe",
     palette: "ultraviolet",
@@ -285,7 +285,7 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   const ai = await rollCard(ctx, stats, local, signal);
   assert.equal(calls, 1);
   assert.equal(ai.hero.aiGenerated, true);
-  assert.equal(ai.hero.personality, "Optics Alchemist");
+  assert.equal(ai.hero.personality, "Optics Engineer");
   assert.equal(ai.hero.description, modelCard.description);
   assert.equal(ai.hero.motif, "astrolabe");
   assert.equal(ai.hero.palette, "ultraviolet");
