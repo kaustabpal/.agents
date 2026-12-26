@@ -20,7 +20,8 @@
     "surface": "#191918",
     "rust": "#321e1a",
     "echo": "#a69dbb",
-    "ok": "#b5ccac"
+    "ok": "#b5ccac",
+    "mist": "#cad0d4"
   },
   "colors": {
     "accent": "phosphor",
@@ -32,7 +33,7 @@
     "warning": "gold",
     "muted": "silver",
     "dim": "gray",
-    "text": "paper",
+    "text": "mist",
     "thinkingText": "echo",
     "selectedBg": "selected",
     "scrollbarTrack": "panel",
