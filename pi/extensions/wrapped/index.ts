@@ -252,12 +252,13 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         for (let i = 0; i < bodyHeight; i++) {
           out.push(row(bodyLines[scrollOffset + i] ?? ""));
         }
+        const compactStats = formatBorderStats(stats).replace(" SESSIONS", " SESS").replace(" DAYS", "D");
         out.push(
           buildCyberBottomRail(
             width,
             stats.scopeLabel,
             isLoading ? "" : (h?.edition ?? ""),
-            formatBorderStats(stats),
+            compactStats,
             pal.primary,
             pal.accent,
             pal.highlight,

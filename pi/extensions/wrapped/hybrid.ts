@@ -18,7 +18,7 @@ You are given lightweight session metadata and scrubbed excerpts of their user p
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact shape:
 {
   "archetype": "Grounded 2-3 word software engineering archetype title (max 22 chars, inspired by 16Personalities adapted strictly to engineering — e.g. Systems Architect, Systems Logician, Rapid Prototyper, Iterative Tinkerer, Performance Engineer, Interface Craftsman, Infrastructure Builder, Edge-Case Auditor, Pragmatic Shipper, Tooling Engineer, First-Principles Dev, Debugging Strategist)",
-  "description": "A crisp, grounded 2-sentence paragraph in second person ('You are ...') explaining how this engineer thinks, builds, and collaborates with Pi based on their actual sessions (115 to 175 chars total, complete sentences)",
+  "description": "A crisp, grounded 2-sentence paragraph strictly in second person ('you' / 'your', never 'they' / 'their') explaining how this engineer thinks, builds, and collaborates with Pi based on their actual sessions (115 to 175 chars total, complete sentences)",
   "motif": "one of: cathedral | astrolabe | topography | lattice | vortex | horizon",
   "palette": "one of: cyberpunk | solar-noir | jade-circuit | ultraviolet | glacial-forge",
   "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 },
