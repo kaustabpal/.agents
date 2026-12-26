@@ -147,6 +147,76 @@ export interface WrappedStory {
   modelName?: string;
 }
 
+// Structural host interfaces compatible with Pi (@earendil-works / @mariozechner) and Oh My Pi (@oh-my-pi)
+export interface HostTheme {
+  fg: (token: string, text: string) => string;
+  bg?: (token: string, text: string) => string;
+  bold?: (text: string) => string;
+}
+
+export interface HostModel {
+  id: string;
+  provider: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+export interface HostModelResponse {
+  stopReason?: string;
+  content: Array<{ type: string; text?: string }>;
+}
+
+export interface HostModelRegistry {
+  hasConfiguredAuth?: (model: HostModel) => boolean;
+  getApiKey?: (model: HostModel) => Promise<string | undefined> | string | undefined;
+  getApiKeyAndHeaders?: (model: HostModel) => Promise<{ ok?: boolean; apiKey?: string; headers?: Record<string, string> }>;
+  complete?: (
+    model: HostModel,
+    request: { systemPrompt?: string; messages: Array<{ role: string; content: string; timestamp: number }> },
+    options?: Record<string, unknown>,
+  ) => Promise<HostModelResponse>;
+}
+
+export interface HostModelsFacade {
+  current?: () => HostModel | undefined;
+  complete?: HostModelRegistry["complete"];
+}
+
+export interface HostTui {
+  requestRender: () => void;
+  terminal?: { rows?: number; columns?: number };
+}
+
+export interface HostCustomComponent {
+  render: (width: number) => string[];
+  handleInput?: (key: string) => void;
+  handleMouse?: (event: { type: string; button?: string; wheelDelta?: number; x?: number; y?: number }) => { handled?: boolean; render?: boolean } | undefined;
+  invalidate?: () => void;
+  dispose?: () => void;
+}
+
+export interface HostCommandContext {
+  hasUI?: boolean;
+  model?: HostModel;
+  models?: HostModelsFacade;
+  modelRegistry?: HostModelRegistry;
+  ui: {
+    setStatus?: (key: string, text: string | undefined) => void;
+    notify: (message: string, level?: string) => void;
+    custom: <T>(
+      factory: (tui: HostTui, theme: HostTheme, keybindings: unknown, done: (value: T) => void) => HostCustomComponent,
+      options?: { overlay?: boolean; overlayOptions?: { width?: number; margin?: number } },
+    ) => Promise<T>;
+  };
+}
+
+export interface HostExtensionAPI {
+  registerCommand: (
+    name: string,
+    def: { description: string; handler: (args: string, ctx: HostCommandContext) => Promise<void> | void },
+  ) => void;
+}
+
 export type ArtMotif =
   | "cathedral"
   | "astrolabe"

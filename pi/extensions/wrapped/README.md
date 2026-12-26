@@ -1,21 +1,103 @@
-# Pi Wrapped
+# Pi Foil
 
-Run `/wrapped` for your 2-sided cyberpunk engineering trading card powered by your currently selected Pi model. No options or flags needed.
+**Your Pi sessions hold enough information about you to say what kind of engineer you are.**
 
-- **Space** flips between the front card and the procedural collector **back** side.
-- **S** opens the save picker to export either:
-  - **Video (recommended):** a 10-second 30 FPS HD H.264 MP4 showcase (`pi-wrapped-<edition>.mp4`) with separate calm front foil & rotating back prism-spiral animations ready for X (automatically falls back to GIF if `ffmpeg` is not installed).
-  - **PNG:** a single lossless 2280 × 1620 front + back spread (`pi-wrapped-<edition>.png`).
-  Files save to your Downloads folder (or Desktop / current directory if no Downloads folder exists; override with `PI_WRAPPED_OUT_DIR`).
-- **R** refreshes the card with a fresh motif and palette using your active model.
-- **P** pauses animation, **Esc** closes.
+Every late-night refactor, every `"wait, why does that work?"`, every tight test loop — it all adds up to a fingerprint. `/foil` reads your local Pi or Oh My Pi session history and lets you pull your **collectible 2-sided holographic engineering archetype trading card**, complete with unique procedural artwork, a symmetric collector back, and share-ready HD video & PNG exports.
+
+![Pi Foil holographic 2-sided trading card](assets/preview.webp)
+
+---
 
 ## Install
 
-Run `pi install .` from this directory and then `/reload` in Pi. For a one-off preview use `pi -e ./index.ts`.
+Works natively with both **Pi** and **Oh My Pi (`omp`)** — zero harness-specific forks or import rewrites required, and `/foil` won't collide with `omp`'s built-in `/wrapped`.
+
+### Pi
+
+```bash
+pi install https://github.com/caliperdynamics/pi-foil
+```
+
+Then reload Pi (or open a new session) and pull your card:
+
+```text
+/reload
+/foil
+```
+
+### Oh My Pi (`omp`)
+
+```bash
+omp plugin install github:caliperdynamics/pi-foil
+```
+
+Or run directly from a local clone:
+
+```bash
+git clone https://github.com/caliperdynamics/pi-foil.git
+cd pi-foil && npm install
+omp -e .
+```
+
+Then run `/foil` inside `omp`. Sessions are auto-detected from `~/.pi/agent/sessions` on Pi and `~/.omp/agent/sessions` on Oh My Pi (or `PI_CODING_AGENT_DIR` if set).
+
+No flags, no config, no separate API key — `/foil` uses whatever model you currently have selected.
+
+> **Optional (recommended for video export):** Install [`ffmpeg`](https://ffmpeg.org/) to save crisp 10-second 30 FPS HD MP4 videos with smooth holographic foil & rotating prism-spiral shaders. Without `ffmpeg`, video export falls back automatically to an animated GIF.
+>
+> ```bash
+> # macOS
+> brew install ffmpeg
+>
+> # Ubuntu / Debian
+> sudo apt install ffmpeg
+> ```
+
+---
+
+## Controls
+
+Inside the `/foil` overlay:
+
+| Key | Action |
+| --- | --- |
+| `Space` | Flip between the **Front** card and procedural **Back** |
+| `S` | Open the save picker — **Video (recommended)** (10s 30 FPS HD MP4) or **PNG** (lossless 2280 × 1620 front + back spread) |
+| `R` | Refresh the card with a new motif and palette from your active model |
+| `P` | Pause / resume the terminal shader animation |
+| `Esc` | Close |
+
+Exports (`pi-foil-<edition>.mp4` / `.png`) save automatically to your Downloads folder (respecting Linux `XDG_DOWNLOAD_DIR`), falling back to Desktop or your current working directory if Downloads does not exist. Set `PI_FOIL_OUT_DIR` to override the output folder.
+
+---
 
 ## How it works
 
-1. **Fast incremental scan & cache:** `/wrapped` streams your current-year Pi JSONL session files, skipping `toolResult`, `system`, and internal event payloads. It extracts only scrubbed user prompt excerpts (credentials, paths, URLs, emails, and code blocks stripped, max 240 chars) plus lightweight session metadata (sessions, active days, streaks, tokens, models, tool calls/errors, local hours) into an incremental local cache at `tmp/wrapped-cache.json` (`0600`), invalidated per file by `mtime` and `size`.
-2. **Active-model synthesis & dual procedural art:** From that cached digest (with project names omitted for share-safety), `/wrapped` calls your currently selected Pi model (showing a full-card animated glimmer loading screen while generating) to synthesize a grounded, project-agnostic engineering archetype, a share-safe portrait paragraph, and visual direction across **12 front motifs** and **12 curated palettes** with per-seed hue drift and seed-salted candidate shortlists so every user gets a genuinely distinct card. The reverse side renders one of **5 distinct 180° symmetric procedural collector card backs** in the matching palette with clean mirrored corner brackets.
-3. **Offline fallback:** If no model or auth is configured, `/wrapped` falls back to local prompt heuristics and the same deterministic procedural renderers.
+1. **Fast incremental local scan:** Streams your current-year Pi / Oh My Pi session JSONL logs while skipping bulky `toolResult`, `system`, and internal event payloads. Only scrubbed user prompt excerpts and lightweight telemetry (sessions, active days, streaks, tokens, models, tool calls/errors, peak hours) are cached locally under your agent's `tmp/foil-cache.json` (`0600`), invalidated per file by `mtime` and `size`.
+2. **Share-safe archetype synthesis:** Sends only the scrubbed, project-agnostic digest (no secrets, file paths, URLs, emails, code blocks, or repository names) to your currently selected model to generate a grounded engineering archetype and a publicly shareable portrait of how you think and build. If no model or auth is configured, it falls back cleanly to local heuristics.
+3. **Unique procedural front & back artwork:** Combines **12 procedural front motifs** (`cathedral`, `astrolabe`, `topography`, `lattice`, `vortex`, `horizon`, `circuit`, `wavefield`, `portal`, `constellation`, `monolith`, `prism`), **12 curated dark collector palettes** with per-seed hue drift, and **5 distinct 180°-symmetric card-back architectures** rendered natively at full resolution (`1080 × 1500` per card).
+
+---
+
+## Local development
+
+```bash
+git clone https://github.com/caliperdynamics/pi-foil.git
+cd pi-foil
+npm install
+npm test
+```
+
+Try it locally without installing globally:
+
+```bash
+pi -e ./index.ts
+# or with Oh My Pi:
+omp -e .
+```
+
+---
+
+## License
+
+MIT — bundled `Saira` and `Saira Condensed` fonts are licensed under the SIL Open Font License 1.1 (see `fonts/OFL.txt`).

@@ -175,7 +175,7 @@ test("extracts dated user prompts and renders 2-sided trading card without width
     }
 
     const card = buildShareCard(stats, story);
-    assert.match(card, /PI WRAPPED · 2026/);
+    assert.match(card, /PI FOIL · 2026/);
     assert.doesNotMatch(card, /caliper_web|tokenizer|revert|eko/);
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -11,7 +11,7 @@ export function buildFallbackStory(stats: WrappedStats): WrappedStory {
   const hero = character(stats, profile);
   const cards: Card[] = [
     { eyebrow: hero.medium, title: hero.personality, intro: hero.description, rows: [] },
-    { eyebrow: "Card back", title: `PI WRAPPED // ${hero.edition}`, intro: "", rows: [] },
+    { eyebrow: "Card back", title: `PI FOIL // ${hero.edition}`, intro: "", rows: [] },
   ];
   return { cards, hero };
 }

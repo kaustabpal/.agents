@@ -1,10 +1,9 @@
-import type { Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { getPalette, type RGB3 } from "./avatar.js";
 import { formatBorderStats } from "./export.js";
 import { backPortrait, H, portrait, W } from "./portrait.js";
 import { renderShaderCanvas, type RGB, type ShaderKind, shaderRule, shimmerText } from "./shaders.js";
-import type { Hero, WrappedStats, WrappedStory } from "./types.js";
+import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "./tui-utils.js";
+import type { Hero, HostTheme, WrappedStats, WrappedStory } from "./types.js";
 
 export const SLIDE_TITLES = ["Front", "Back"] as const;
 
@@ -23,12 +22,20 @@ export interface RenderSlideOptions {
   index: number;
   stats: WrappedStats;
   state: StoryLoadState;
-  theme: Theme;
+  theme: HostTheme;
   width: number;
   bodyHeight: number;
   timeSec: number;
   wipeProgress: number; // 0..1
   revealProgress: number; // 0..1
+}
+
+function safeFg(theme: HostTheme, token: string, text: string): string {
+  try {
+    return theme.fg(token, text);
+  } catch {
+    return text;
+  }
 }
 
 function centerLine(text: string, width: number): string {
@@ -91,9 +98,9 @@ function renderLoadingSlide(opts: RenderSlideOptions): string[] {
 
   const headline = centerLine(shimmerText(`GENERATING YOUR ${stats.scopeLabel} CARD`, timeSec * 1.35, true), width);
   const bar = centerLine(renderGlimmerBar(width - 12, timeSec), width);
-  const sub = centerLine(theme.fg("text", phases[phaseIdx] + dots), width);
+  const sub = centerLine(safeFg(theme, "text", phases[phaseIdx] + dots), width);
   const meta = centerLine(
-    theme.fg("dim", `${stats.activeDays} active days · ${stats.longestStreak}d streak · cached locally`),
+    safeFg(theme, "dim", `${stats.activeDays} active days · ${stats.longestStreak}d streak · cached locally`),
     width,
   );
 
@@ -163,12 +170,12 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
   const headerLines = [
     "",
     centerLine(shimmerText(title, timeSec, true), width),
-    centerLine(theme.fg("dim", `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`), width),
+    centerLine(safeFg(theme, "dim", `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`), width),
   ];
 
   const desc = h.description || h.tagline;
   const textWidth = Math.max(18, width - 6);
-  const wrappedDesc = wrapTextWithAnsi(theme.fg("text", desc), textWidth);
+  const wrappedDesc = wrapTextWithAnsi(safeFg(theme, "text", desc), textWidth);
   const tagLine = "  " + tintRgb(pal.primary, "▌") + bgPill(pal.deep, pal.primary, " PROFILE ");
   const footerLines = [
     tagLine,
@@ -239,8 +246,8 @@ export function renderSlide(opts: RenderSlideOptions): string[] {
       ...banner,
       shaderRule(width, timeSec, "foil"),
       "",
-      centerLine(theme.fg("text", `No Pi sessions found for ${stats.scopeLabel}.`), width),
-      centerLine(theme.fg("dim", "Code with Pi and come back for your card."), width),
+      centerLine(safeFg(theme, "text", `No Pi sessions found for ${stats.scopeLabel}.`), width),
+      centerLine(safeFg(theme, "dim", "Code with Pi and come back for your card."), width),
     ];
   }
 
@@ -249,7 +256,7 @@ export function renderSlide(opts: RenderSlideOptions): string[] {
 }
 
 export function buildShareCard(stats: WrappedStats, story: WrappedStory): string {
-  const heading = `PI WRAPPED · ${stats.scopeLabel.toUpperCase()}`;
+  const heading = `PI FOIL · ${stats.scopeLabel.toUpperCase()}`;
   const h = story.hero;
   if (!h) return heading + "\nNo prompts yet.";
   return [

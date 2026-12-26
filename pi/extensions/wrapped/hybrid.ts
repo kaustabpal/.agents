@@ -1,13 +1,20 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { uuidv7 } from "@earendil-works/pi-ai";
-import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { ALL_MOTIFS, ALL_PALETTES } from "./avatar.js";
-import { clean } from "./analyzer.js";
+import { clean, resolveAgentDir } from "./analyzer.js";
 import { buildLlmDigest } from "./digest.js";
-import type { ArtMotif, ArtPalette, Card, Hero, WrappedStats, WrappedStory } from "./types.js";
+import type {
+  ArtMotif,
+  ArtPalette,
+  Card,
+  Hero,
+  HostCommandContext,
+  HostModel,
+  HostModelResponse,
+  WrappedStats,
+  WrappedStory,
+} from "./types.js";
 
 const CACHE_SCHEMA = "card-v5";
 
@@ -260,7 +267,7 @@ export function applyCard(local: WrappedStory, raw: string, modelName?: string):
   };
   const backCard: Card = {
     eyebrow: "Card back",
-    title: `PI WRAPPED // ${hero.edition}`,
+    title: `PI FOIL // ${hero.edition}`,
     intro: "",
     rows: [],
   };
@@ -286,7 +293,7 @@ function digestFingerprint(stats: WrappedStats): string {
 }
 
 function cacheFile(stats: WrappedStats, provider: string, id: string) {
-  const dir = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "tmp", "wrapped-designs");
+  const dir = join(resolveAgentDir(), "tmp", "foil-designs");
   const key = createHash("sha256")
     .update(JSON.stringify([
       CACHE_SCHEMA,
@@ -325,15 +332,77 @@ export function keepCard(stats: WrappedStats, data: ValidatedCardData, provider:
   }
 }
 
+export function resolveActiveModel(ctx: HostCommandContext): HostModel | undefined {
+  return ctx.model ?? ctx.models?.current?.();
+}
+
+async function completeWithActiveModel(
+  ctx: HostCommandContext,
+  model: HostModel,
+  userContent: string,
+  signal: AbortSignal,
+): Promise<HostModelResponse> {
+  const request = {
+    systemPrompt: SYSTEM_PROMPT,
+    messages: [{ role: "user", content: userContent, timestamp: Date.now() }],
+  };
+  const baseOpts = { signal, cacheRetention: "none", sessionId: randomUUID(), maxTokens: 4096 };
+
+  // Path 1: Pi (@earendil-works/pi-coding-agent) modelRegistry.complete
+  const registry = ctx.modelRegistry;
+  if (typeof registry?.complete === "function") {
+    if (typeof registry.hasConfiguredAuth === "function" && !registry.hasConfiguredAuth(model)) {
+      throw new Error("No model auth configured");
+    }
+    return registry.complete(model, request, baseOpts);
+  }
+
+  // Path 2: Oh My Pi / facade ctx.models.complete
+  if (typeof ctx.models?.complete === "function") {
+    return ctx.models.complete(model, request, baseOpts);
+  }
+
+  // Path 3: Oh My Pi (@oh-my-pi/pi-ai) or upstream Pi (@mariozechner/pi-ai) dynamic SDK fallback
+  if (registry && (typeof registry.getApiKeyAndHeaders === "function" || typeof registry.getApiKey === "function")) {
+    if (typeof registry.hasConfiguredAuth === "function" && !registry.hasConfiguredAuth(model)) {
+      throw new Error("No model auth configured");
+    }
+    let apiKey: string | undefined;
+    let headers: Record<string, string> | undefined;
+    if (typeof registry.getApiKeyAndHeaders === "function") {
+      const auth = await registry.getApiKeyAndHeaders(model);
+      if (auth?.ok === false) throw new Error("No model auth configured");
+      apiKey = auth?.apiKey;
+      headers = auth?.headers;
+    } else if (typeof registry.getApiKey === "function") {
+      apiKey = await registry.getApiKey(model);
+    }
+
+    const aiPackages = ["@oh-my-pi/pi-ai", "@mariozechner/pi-ai", "@earendil-works/pi-ai"];
+    for (const pkg of aiPackages) {
+      try {
+        const mod = (await import(pkg)) as { complete?: (...args: unknown[]) => Promise<HostModelResponse> };
+        if (typeof mod.complete === "function") {
+          return mod.complete(model, request, { ...baseOpts, apiKey, headers });
+        }
+      } catch {
+        // Try next runtime package
+      }
+    }
+  }
+
+  throw new Error("Active runtime does not expose model completion");
+}
+
 export async function rollCard(
-  ctx: ExtensionCommandContext,
+  ctx: HostCommandContext,
   stats: WrappedStats,
   local: WrappedStory,
   signal: AbortSignal,
   fresh = false,
   remix: RemixOptions = {},
 ): Promise<WrappedStory> {
-  const { model, modelRegistry } = ctx;
+  const model = resolveActiveModel(ctx);
   if (!local.hero || !model) throw new Error("No active model");
   const modelName = model.name || model.id;
 
@@ -342,14 +411,11 @@ export async function rollCard(
     if (cached) return cached;
   }
 
-  if (!modelRegistry.hasConfiguredAuth(model)) throw new Error("No model auth configured");
-  const response = await modelRegistry.complete(
+  const response = await completeWithActiveModel(
+    ctx,
     model,
-    {
-      systemPrompt: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildCardPrompt(stats, local.hero, remix), timestamp: Date.now() }],
-    },
-    { signal, cacheRetention: "none", sessionId: uuidv7(), maxTokens: 4096 },
+    buildCardPrompt(stats, local.hero, remix),
+    signal,
   );
 
   if (signal.aborted || response.stopReason === "aborted") throw new Error("Cancelled");

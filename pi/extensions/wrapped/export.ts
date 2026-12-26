@@ -220,7 +220,7 @@ function buildFrontInnerGroup(stats: WrappedStats, hero: Hero, artDataUri: strin
   const titleSize = Math.max(46, Math.min(98, Math.floor(860 / (Math.max(1, title.length) * 0.505 + 0.55))));
   const titleLetterSpacing = titleSize >= 86 ? 4 : titleSize >= 70 ? 3 : 2;
   const subLabel = `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`;
-  const badgeText = `PI WRAPPED · ${stats.scopeLabel}`;
+  const badgeText = `PI FOIL · ${stats.scopeLabel}`;
   const badgeW = Math.max(244, badgeText.length * 14 + 54);
   const bx1 = CARD_W - 46;
   const bx0 = bx1 - badgeW;
@@ -466,7 +466,7 @@ function readXdgDownloadDir(home: string): string | null {
 
 /**
  * Resolves the best writable export directory without creating surprise folders:
- *   1. PI_WRAPPED_OUT_DIR env override (if set)
+ *   1. PI_FOIL_OUT_DIR (or PI_WRAPPED_OUT_DIR) env override (if set)
  *   2. Linux XDG_DOWNLOAD_DIR (from ~/.config/user-dirs.dirs, e.g. localized Downloads)
  *   3. ~/Downloads (macOS / Windows / standard Linux — only if it exists & is writable)
  *   4. ~/Desktop (if it exists & is writable)
@@ -474,7 +474,7 @@ function readXdgDownloadDir(home: string): string | null {
  *   6. Home directory fallback
  */
 export function resolveExportDir(opts?: { home?: string; cwd?: string; envDir?: string }): string {
-  const envDir = opts?.envDir ?? process.env.PI_WRAPPED_OUT_DIR;
+  const envDir = opts?.envDir ?? process.env.PI_FOIL_OUT_DIR ?? process.env.PI_WRAPPED_OUT_DIR;
   if (envDir && envDir.trim()) return envDir.trim();
 
   const home = opts?.home ?? homedir();
@@ -508,7 +508,7 @@ export function saveCard(
   dir = resolveExportDir(),
 ) {
   mkdirSync(dir, { recursive: true });
-  const name = `pi-wrapped-${hero.edition}.png`;
+  const name = `pi-foil-${hero.edition}.png`;
   const data = spreadPng(stats, hero);
   const path = join(dir, name);
   try {

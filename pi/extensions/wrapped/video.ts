@@ -423,7 +423,7 @@ export async function saveCardVideo(
     onProgress?.(100);
     return { path, format: "gif" };
   }
-  const path = uniquePath(dir, `pi-wrapped-${hero.edition}.mp4`);
+  const path = uniquePath(dir, `pi-foil-${hero.edition}.mp4`);
   await renderCardMp4(stats, hero, path, onProgress);
   return { path, format: "mp4" };
 }

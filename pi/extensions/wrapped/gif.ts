@@ -259,7 +259,7 @@ export function saveCardGif(
   dir = resolveExportDir(),
 ): string {
   mkdirSync(dir, { recursive: true });
-  const name = `pi-wrapped-${hero.edition}.gif`;
+  const name = `pi-foil-${hero.edition}.gif`;
   const data = cardGif(stats, hero);
   const path = join(dir, name);
   try {

@@ -626,8 +626,63 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
 // In-process cache keyed by resolved sessionsDir so repeated /wrapped calls don't re-read disk cache.
 const memoryCaches = new Map<string, Record<string, CachedSession>>();
 
+export interface AgentDirOptions {
+  home?: string;
+  env?: NodeJS.ProcessEnv;
+  argv?: string[];
+  moduleUrl?: string;
+}
+
+/**
+ * Resolves the active agent state directory for both Pi (~/.pi/agent)
+ * and Oh My Pi (~/.omp/agent), respecting PI_CODING_AGENT_DIR, OMP_CONFIG_DIR,
+ * and PI_CONFIG_DIR overrides.
+ */
+export function resolveAgentDir(opts: AgentDirOptions = {}): string {
+  const home = opts.home ?? homedir();
+  const env = opts.env ?? process.env;
+  const argv = opts.argv ?? process.argv;
+  const moduleUrl = opts.moduleUrl ?? import.meta.url;
+
+  const expand = (p: string) => p.replace(/^~(?=\/|$)/, home);
+
+  if (env.PI_CODING_AGENT_DIR?.trim()) {
+    return expand(env.PI_CODING_AGENT_DIR.trim());
+  }
+  if (env.OMP_CONFIG_DIR?.trim()) {
+    const base = expand(env.OMP_CONFIG_DIR.trim());
+    const nested = join(base, "agent");
+    return existsSync(nested) ? nested : base;
+  }
+  if (env.PI_CONFIG_DIR?.trim()) {
+    const raw = expand(env.PI_CONFIG_DIR.trim());
+    const base = raw.startsWith("/") || /^[A-Za-z]:[\\/]/.test(raw) ? raw : join(home, raw);
+    const nested = join(base, "agent");
+    return existsSync(nested) ? nested : base;
+  }
+
+  const piAgent = join(home, ".pi", "agent");
+  const ompAgent = join(home, ".omp", "agent");
+  const runningInOmp =
+    Boolean(env.OMP_SESSION_ID) ||
+    moduleUrl.includes("/.omp/") ||
+    moduleUrl.includes("\\.omp\\") ||
+    argv.some(a => /(?:^|[\\/])omp(?:\.exe)?$|oh-my-pi/i.test(a));
+
+  if (runningInOmp) {
+    if (existsSync(join(ompAgent, "sessions")) || existsSync(ompAgent) || !existsSync(join(piAgent, "sessions"))) {
+      return ompAgent;
+    }
+    return piAgent;
+  }
+
+  if (existsSync(join(piAgent, "sessions"))) return piAgent;
+  if (existsSync(join(ompAgent, "sessions"))) return ompAgent;
+  return piAgent;
+}
+
 function defaultAgentDir(): string {
-  return process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
+  return resolveAgentDir();
 }
 
 function defaultSessionsDir(): string {
@@ -647,10 +702,10 @@ export function resolveCachePath(options: Pick<AnalyzeOptions, "sessionsDir" | "
   const agent = defaultAgentDir().replace(/^~(?=\/|$)/, homedir());
   const defaultStandard = join(agent, "sessions");
   if (defSessions === defaultStandard) {
-    return join(agent, "tmp", "wrapped-cache.json");
+    return join(agent, "tmp", "foil-cache.json");
   }
   const suffix = createHash("sha256").update(defSessions).digest("hex").slice(0, 8);
-  return join(agent, "tmp", `wrapped-cache-${suffix}.json`);
+  return join(agent, "tmp", `foil-cache-${suffix}.json`);
 }
 
 function loadDiskCache(cachePath: string, sessionsDir: string): Record<string, CachedSession> {

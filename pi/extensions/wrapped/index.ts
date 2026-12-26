@@ -1,12 +1,12 @@
-import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { analyzePiSessions } from "./analyzer.js";
 import { getPalette, type RGB3 } from "./avatar.js";
 import { formatBorderStats, formatSavePath, saveCard } from "./export.js";
-import { saveCardVideo } from "./video.js";
-import { loadCachedCard, rollCard } from "./hybrid.js";
+import { loadCachedCard, resolveActiveModel, rollCard } from "./hybrid.js";
 import { buildShareCard, renderSlide, SLIDE_COUNT, type StoryLoadState } from "./slides.js";
 import { buildFallbackStory } from "./story.js";
+import { matchesKey, truncateToWidth, visibleWidth } from "./tui-utils.js";
+import type { HostCommandContext, HostExtensionAPI, HostTheme } from "./types.js";
+import { saveCardVideo } from "./video.js";
 
 const FRAME_MS = 65; // ~15 FPS smooth shader animation
 const WIPE_MS = 320;
@@ -71,17 +71,34 @@ function buildCyberBottomRail(
   );
 }
 
-async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
-  ctx.ui.setStatus("wrapped", "Scanning Pi sessions…");
+function safeFg(theme: HostTheme, token: string, text: string): string {
+  try {
+    return theme.fg(token, text);
+  } catch {
+    return text;
+  }
+}
+
+function safeBg(theme: HostTheme, token: string, text: string): string {
+  if (typeof theme.bg !== "function") return text;
+  try {
+    return theme.bg(token, text);
+  } catch {
+    return text;
+  }
+}
+
+async function openWrappedDeck(ctx: HostCommandContext): Promise<void> {
+  ctx.ui.setStatus?.("foil", "Scanning sessions…");
   let stats;
   try {
     stats = await analyzePiSessions();
   } finally {
-    ctx.ui.setStatus("wrapped", undefined);
+    ctx.ui.setStatus?.("foil", undefined);
   }
 
   const fallback = buildFallbackStory(stats);
-  const activeModel = ctx.model;
+  const activeModel = resolveActiveModel(ctx);
   const modelLabel = activeModel ? (activeModel.name || activeModel.id) : undefined;
   const cachedAi = activeModel
     ? loadCachedCard(stats, fallback, activeModel.provider, activeModel.id, modelLabel)
@@ -250,9 +267,13 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
 
     return {
       invalidate() {},
+      dispose() {
+        cleanup();
+      },
       render(width) {
         const inner = Math.max(24, width - 4);
-        const maxRows = Math.max(18, Math.min(42, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
+        const termRows = tui?.terminal?.rows ?? process.stdout.rows ?? 36;
+        const maxRows = Math.max(18, Math.min(42, termRows - (termRows > 16 ? 3 : 2)));
         const bodyHeight = Math.max(12, maxRows - 3);
 
         const h = storyState.story.hero;
@@ -265,9 +286,9 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           const pad = " ".repeat(Math.max(0, inner - visibleWidth(clipped)));
           return (
             tint(pal.primary, "│") +
-            theme.bg("toolPendingBg", " ") +
-            theme.bg("toolPendingBg", clipped) +
-            theme.bg("toolPendingBg", pad + " ") +
+            safeBg(theme, "toolPendingBg", " ") +
+            safeBg(theme, "toolPendingBg", clipped) +
+            safeBg(theme, "toolPendingBg", pad + " ") +
             tint(pal.primary, "│")
           );
         };
@@ -277,7 +298,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           : exportStatus
             ? exportStatus.toUpperCase()
             : slide === 0
-              ? `PI WRAPPED · ${stats.scopeLabel}`
+              ? `PI FOIL · ${stats.scopeLabel}`
               : `CARD BACK · ${stats.scopeLabel}`;
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
@@ -323,18 +344,18 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           : (slide ? "Space front" : "Space back") + " · S save · R refresh · Esc close";
         const videoOpt = saveChoice === 0
           ? solidTag(pal.primary, pal.void, " ▸ Video (recommended) ")
-          : theme.fg("muted", " Video (recommended) ");
+          : safeFg(theme, "muted", " Video (recommended) ");
         const pngOpt = saveChoice === 1
           ? solidTag(pal.primary, pal.void, " ▸ PNG ")
-          : theme.fg("muted", " PNG ");
-        const savePromptLine = "  " + theme.fg("text", "Save:") + " " + videoOpt + " " + pngOpt + theme.fg("dim", "  ←→ Enter · Esc");
+          : safeFg(theme, "muted", " PNG ");
+        const savePromptLine = "  " + safeFg(theme, "text", "Save:") + " " + videoOpt + " " + pngOpt + safeFg(theme, "dim", "  ←→ Enter · Esc");
         const statusLine = exportStatus
-          ? "  " + theme.fg("accent", `◆ ${exportStatus}`)
+          ? "  " + safeFg(theme, "accent", `◆ ${exportStatus}`)
           : saveMenuOpen
             ? savePromptLine
             : notice
-              ? "  " + theme.fg("success", notice)
-              : "  " + theme.fg("muted", controls + (maxScroll ? " · ↑↓" : ""));
+              ? "  " + safeFg(theme, "success", notice)
+              : "  " + safeFg(theme, "muted", controls + (maxScroll ? " · ↑↓" : ""));
         out.push(statusLine);
 
         return out.map((l) => truncateToWidth(l, width, ""));
@@ -524,9 +545,9 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
   }, { overlay: true, overlayOptions: { width: 72, margin: 1 } });
 }
 
-export default function wrapped(pi: ExtensionAPI) {
-  pi.registerCommand("wrapped", {
-    description: "2026 Pi trading card powered by your active model",
+export default function foil(pi: HostExtensionAPI) {
+  pi.registerCommand("foil", {
+    description: "2026 holographic engineering trading card powered by your active model",
     handler: (_args, ctx) => openWrappedDeck(ctx),
   });
 }
