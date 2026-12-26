@@ -181,11 +181,10 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
     "",
   ];
 
-  // Keep artwork compact enough (~52% max) so the description ALWAYS fits completely with generous bottom breathing room.
+  // Expand the artwork cleanly to fill available vertical space above PROFILE,
+  // while guaranteeing the full description and bottom breathing row always fit.
   const chromeRows = headerLines.length + footerLines.length + 2; // +2 gaps around artwork
-  const maxArtRows = Math.max(6, Math.floor(bodyHeight * 0.52));
-  const availArtRows = Math.max(5, bodyHeight - chromeRows);
-  const artRows = Math.min(maxArtRows, availArtRows);
+  const artRows = Math.max(6, bodyHeight - chromeRows);
 
   const artPad = width >= 44 ? 2 : 0;
   const artWidth = Math.max(16, width - artPad * 2);

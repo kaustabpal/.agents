@@ -23,7 +23,7 @@ function solidTag(bg: RGB3, fg: RGB3, text: string): string {
 function buildCyberTopRail(width: number, rightBadge: string, accent: RGB3, ink: RGB3): string {
   const inner = Math.max(4, width - 2);
   const badgeText = ` ${rightBadge} `;
-  const leftBracket = "◢━━";
+  const leftBracket = "━━━";
   const rightTail = "─";
   const fill = Math.max(1, inner - visibleWidth(leftBracket) - badgeText.length - rightTail.length);
   return (
