@@ -8,12 +8,14 @@ import { getPalette, type RGB3 } from "./avatar.js";
 import { backPortrait, H as ART_H, portrait, W as ART_W } from "./portrait.js";
 import type { Hero, WrappedStats } from "./types.js";
 
-const CARD_W = 1080;
-const CARD_H = 1500;
+export const CARD_W = 1080;
+export const CARD_H = 1500;
+export const SPREAD_W = 2280;
+export const SPREAD_H = 1620;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FONTS_DIR = join(HERE, "fonts");
-const FONT_FILES = [
+export const FONT_FILES = [
   "SairaCondensed-Bold.ttf",
   "SairaCondensed-SemiBold.ttf",
   "SairaCondensed-Medium.ttf",
@@ -55,7 +57,8 @@ function escXml(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
+// Wrap all words cleanly without ever truncating with ellipsis.
+function wrapAllLines(text: string, maxChars: number): string[] {
   const words = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[—–]/g, "-").split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const lines: string[] = [];
@@ -66,15 +69,20 @@ function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
       cur = next;
     } else {
       lines.push(cur);
-      if (lines.length >= maxLines) {
-        lines[maxLines - 1] = lines[maxLines - 1].replace(/[.,;:!?-]+$/, "") + "...";
-        return lines;
-      }
       cur = word;
     }
   }
   if (cur) lines.push(cur);
-  return lines.slice(0, maxLines);
+  return lines;
+}
+
+function fitDescription(desc: string): { lines: string[]; fontSize: number; lineStep: number } {
+  const four = wrapAllLines(desc, 56);
+  if (four.length <= 4) return { lines: four, fontSize: 32, lineStep: 44 };
+  const five = wrapAllLines(desc, 64);
+  if (five.length <= 5) return { lines: five, fontSize: 28, lineStep: 38 };
+  const six = wrapAllLines(desc, 72);
+  return { lines: six, fontSize: 25, lineStep: 34 };
 }
 
 function chunk(name: string, data: Buffer) {
@@ -142,7 +150,7 @@ function buildReticleSvg(cx: number, cy: number, size: number, color: string): s
   ].join("");
 }
 
-function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): string {
+function buildFrontInnerGroup(stats: WrappedStats, hero: Hero, artDataUri: string, idPrefix: string): string {
   const pal = getPalette(hero.palette);
   const cVoid = rgbCss(pal.void);
   const cPrimary = rgbCss(pal.primary);
@@ -158,10 +166,9 @@ function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): str
   const bx0 = bx1 - badgeW;
 
   const desc = hero.description || hero.tagline;
-  const paraLines = wrapLines(desc, 58, 4);
-  const paraLineStep = 44;
-  const paraTopY = 1326 - paraLines.length * paraLineStep;
-  const tagY = paraTopY - 84;
+  const fitted = fitDescription(desc);
+  const paraTopY = 1332 - fitted.lines.length * fitted.lineStep;
+  const tagY = paraTopY - 82;
 
   const footY = 1384;
   const edText = `#${hero.edition}`;
@@ -171,47 +178,44 @@ function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): str
   const statsStr = formatBorderStats(stats);
   const statSize = statsStr.length > 42 ? 17 : 20;
 
-  const paraTspans = paraLines
-    .map((line, i) => `<tspan x="86" y="${paraTopY + i * paraLineStep}">${escXml(line)}</tspan>`)
+  const paraTspans = fitted.lines
+    .map((line, i) => `<tspan x="86" y="${paraTopY + i * fitted.lineStep}">${escXml(line)}</tspan>`)
     .join("");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  return `
   <defs>
-    <clipPath id="cardClip">
+    <clipPath id="${idPrefix}Clip">
       <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54"/>
     </clipPath>
-    <linearGradient id="topScrim" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="${idPrefix}TopScrim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="${cVoid}" stop-opacity="0.76"/>
       <stop offset="55%" stop-color="${cVoid}" stop-opacity="0.34"/>
       <stop offset="100%" stop-color="${cVoid}" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="botScrim" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="${idPrefix}BotScrim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="${cVoid}" stop-opacity="0"/>
-      <stop offset="45%" stop-color="${cVoid}" stop-opacity="0.62"/>
-      <stop offset="100%" stop-color="${cVoid}" stop-opacity="0.92"/>
+      <stop offset="40%" stop-color="${cVoid}" stop-opacity="0.64"/>
+      <stop offset="100%" stop-color="${cVoid}" stop-opacity="0.93"/>
     </linearGradient>
-    <linearGradient id="foilSheen" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="${idPrefix}Foil" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="${cHighlight}" stop-opacity="0.0"/>
       <stop offset="38%" stop-color="${cHighlight}" stop-opacity="0.06"/>
       <stop offset="52%" stop-color="${cPrimary}" stop-opacity="0.03"/>
       <stop offset="100%" stop-color="${cHighlight}" stop-opacity="0.0"/>
     </linearGradient>
-    <filter id="titleShadow" x="-15%" y="-25%" width="130%" height="160%">
+    <filter id="${idPrefix}TitleSh" x="-15%" y="-25%" width="130%" height="160%">
       <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#02040a" flood-opacity="0.72"/>
     </filter>
-    <filter id="textShadow" x="-10%" y="-20%" width="120%" height="150%">
+    <filter id="${idPrefix}TextSh" x="-10%" y="-20%" width="120%" height="150%">
       <feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="#02040a" flood-opacity="0.82"/>
     </filter>
   </defs>
 
-  <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
-
-  <g clip-path="url(#cardClip)">
+  <g clip-path="url(#${idPrefix}Clip)">
     <image href="${artDataUri}" x="0" y="0" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/>
-    <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="url(#foilSheen)"/>
-    <rect x="0" y="0" width="${CARD_W}" height="380" fill="url(#topScrim)"/>
-    <rect x="0" y="920" width="${CARD_W}" height="580" fill="url(#botScrim)"/>
+    <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="url(#${idPrefix}Foil)"/>
+    <rect x="0" y="0" width="${CARD_W}" height="380" fill="url(#${idPrefix}TopScrim)"/>
+    <rect x="0" y="880" width="${CARD_W}" height="620" fill="url(#${idPrefix}BotScrim)"/>
 
     <!-- Top Cyberpunk TCG HUD rail -->
     <polygon points="54,236 54,152 154,52 294,52 280,66 160,66 70,156 70,220" fill="${cPrimary}" opacity="0.96"/>
@@ -226,8 +230,8 @@ function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): str
     <rect x="${CARD_W - 48}" y="602" width="2.5" height="750" fill="${cPrimary}" opacity="0.22"/>
 
     <!-- Condensed bold uppercase engineering archetype title -->
-    <text x="${CARD_W / 2}" y="${194}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="${titleSize}" letter-spacing="4" fill="#ffffff" filter="url(#titleShadow)">${escXml(title)}</text>
-    <text x="${CARD_W / 2}" y="238" text-anchor="middle" font-family="Saira" font-weight="500" font-size="21" letter-spacing="5.5" fill="${cHighlight}" opacity="0.80" filter="url(#textShadow)">${escXml(subLabel)}</text>
+    <text x="${CARD_W / 2}" y="194" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="${titleSize}" letter-spacing="4" fill="#ffffff" filter="url(#${idPrefix}TitleSh)">${escXml(title)}</text>
+    <text x="${CARD_W / 2}" y="238" text-anchor="middle" font-family="Saira" font-weight="500" font-size="21" letter-spacing="5.5" fill="${cHighlight}" opacity="0.80" filter="url(#${idPrefix}TextSh)">${escXml(subLabel)}</text>
 
     <!-- Lower-left editorial profile tag & description paragraph -->
     <polygon points="86,${tagY} 214,${tagY} 228,${tagY + 14} 228,${tagY + 38} 86,${tagY + 38}" fill="${cVoid}" opacity="0.86"/>
@@ -236,7 +240,7 @@ function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): str
     <line x1="92" y1="${tagY + 37}" x2="228" y2="${tagY + 37}" stroke="${cPrimary}" stroke-width="1.5" opacity="0.35"/>
     <text x="108" y="${tagY + 26}" font-family="Saira" font-weight="600" font-size="19" letter-spacing="3.5" fill="${cPrimary}">PROFILE</text>
 
-    <text font-family="Saira" font-weight="400" font-size="32" fill="#f3f8ff" opacity="0.96" filter="url(#textShadow)">${paraTspans}</text>
+    <text font-family="Saira" font-weight="400" font-size="${fitted.fontSize}" fill="#f3f8ff" opacity="0.96" filter="url(#${idPrefix}TextSh)">${paraTspans}</text>
 
     <!-- Bottom Cyberpunk TCG collector strip -->
     <polygon points="54,${footY - 12} 126,${footY - 12} 162,${footY + 42} 90,${footY + 42}" fill="${cAccent}"/>
@@ -248,87 +252,97 @@ function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): str
     ${buildBarcodeSvg(hero.seed, edX0 + 20, footY + 31, edW - 24, cPrimary)}
     ${buildReticleSvg(CARD_W * 0.415, footY + 15, 26, cPrimary)}
 
-    <text x="${CARD_W - 54}" y="${footY + 22}" text-anchor="end" font-family="Saira" font-weight="500" font-size="${statSize}" letter-spacing="1.8" fill="${cHighlight}" opacity="0.90" filter="url(#textShadow)">${escXml(statsStr)}</text>
+    <text x="${CARD_W - 54}" y="${footY + 22}" text-anchor="end" font-family="Saira" font-weight="500" font-size="${statSize}" letter-spacing="1.8" fill="${cHighlight}" opacity="0.90" filter="url(#${idPrefix}TextSh)">${escXml(statsStr)}</text>
   </g>
-
-  <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>
-</svg>`;
+  <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>`;
 }
 
-function buildBackSvg(stats: WrappedStats, hero: Hero, backArtDataUri: string): string {
+// Clean collector card back: unobstructed symmetric procedural art + 4 corner brackets + @caliperdynamics on lower rail.
+function buildBackInnerGroup(hero: Hero, backArtDataUri: string, idPrefix: string): string {
   const pal = getPalette(hero.palette);
   const cVoid = rgbCss(pal.void);
   const cPrimary = rgbCss(pal.primary);
-  const cSecondary = rgbCss(pal.secondary);
-  const cAccent = rgbCss(pal.accent);
   const cHighlight = rgbCss(pal.highlight);
   const cx = CARD_W / 2;
-  const cy = CARD_H / 2;
-  const edText = `#${hero.edition}`;
+  const brand = "@CALIPERDYNAMICS";
+  const pillHalfW = 166;
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  return `
   <defs>
-    <clipPath id="cardClip">
+    <clipPath id="${idPrefix}Clip">
       <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54"/>
     </clipPath>
-    <linearGradient id="backFoil" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="${idPrefix}Foil" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="${cHighlight}" stop-opacity="0.0"/>
       <stop offset="42%" stop-color="${cHighlight}" stop-opacity="0.06"/>
       <stop offset="56%" stop-color="${cPrimary}" stop-opacity="0.04"/>
       <stop offset="100%" stop-color="${cHighlight}" stop-opacity="0.0"/>
     </linearGradient>
-    <filter id="crestShadow" x="-25%" y="-25%" width="150%" height="150%">
-      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#02040a" flood-opacity="0.82"/>
-    </filter>
   </defs>
 
-  <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
-
-  <g clip-path="url(#cardClip)">
-    <!-- Full-bleed symmetric procedural card-back art -->
+  <g clip-path="url(#${idPrefix}Clip)">
     <image href="${backArtDataUri}" x="0" y="0" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/>
-    <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="url(#backFoil)"/>
+    <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="url(#${idPrefix}Foil)"/>
 
-    <!-- 4 Symmetric mirrored Cyberpunk TCG corner brackets -->
+    <!-- 4 Symmetric mirrored Cyberpunk corner brackets -->
     <polygon points="52,216 52,138 138,52 248,52 234,66 144,66 66,144 66,202" fill="${cPrimary}" opacity="0.94"/>
     <polygon points="${CARD_W - 52},216 ${CARD_W - 52},138 ${CARD_W - 138},52 ${CARD_W - 248},52 ${CARD_W - 234},66 ${CARD_W - 144},66 ${CARD_W - 66},144 ${CARD_W - 66},202" fill="${cPrimary}" opacity="0.94"/>
     <polygon points="52,${CARD_H - 216} 52,${CARD_H - 138} 138,${CARD_H - 52} 248,${CARD_H - 52} 234,${CARD_H - 66} 144,${CARD_H - 66} 66,${CARD_H - 144} 66,${CARD_H - 202}" fill="${cPrimary}" opacity="0.94"/>
     <polygon points="${CARD_W - 52},${CARD_H - 216} ${CARD_W - 52},${CARD_H - 138} ${CARD_W - 138},${CARD_H - 52} ${CARD_W - 248},${CARD_H - 52} ${CARD_W - 234},${CARD_H - 66} ${CARD_W - 144},${CARD_H - 66} ${CARD_W - 66},${CARD_H - 144} ${CARD_W - 66},${CARD_H - 202}" fill="${cPrimary}" opacity="0.94"/>
 
-    <!-- Symmetric hairline perimeter rails -->
-    <rect x="260" y="58" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.52"/>
-    <rect x="260" y="${CARD_H - 60.5}" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.52"/>
+    <!-- Continuous perimeter hairlines -->
+    <rect x="260" y="58" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
+    <rect x="260" y="${CARD_H - 60.5}" width="${cx - pillHalfW - 274}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
+    <rect x="${cx + pillHalfW + 14}" y="${CARD_H - 60.5}" width="${CARD_W - 260 - (cx + pillHalfW + 14)}" height="2.5" fill="${cPrimary}" opacity="0.55"/>
     <rect x="58" y="232" width="2.5" height="${CARD_H - 464}" fill="${cPrimary}" opacity="0.34"/>
     <rect x="${CARD_W - 60.5}" y="232" width="2.5" height="${CARD_H - 464}" fill="${cPrimary}" opacity="0.34"/>
 
-    <!-- Mirrored top & bottom micro collector edition pills -->
-    <polygon points="${cx - 104},44 ${cx + 104},44 ${cx + 118},59 ${cx + 104},74 ${cx - 104},74 ${cx - 118},59" fill="${cVoid}" stroke="${cPrimary}" stroke-width="1.8" opacity="0.94"/>
-    <text x="${cx}" y="66" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="3.5" fill="${cHighlight}">${escXml(edText)}</text>
-
-    <polygon points="${cx - 104},${CARD_H - 74} ${cx + 104},${CARD_H - 74} ${cx + 118},${CARD_H - 59} ${cx + 104},${CARD_H - 44} ${cx - 104},${CARD_H - 44} ${cx - 118},${CARD_H - 59}" fill="${cVoid}" stroke="${cPrimary}" stroke-width="1.8" opacity="0.94"/>
-    <text x="${cx}" y="${CARD_H - 52}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="3.5" fill="${cHighlight}">${escXml(edText)}</text>
-
-    <!-- Central geometric collector crest medallion -->
-    <g filter="url(#crestShadow)">
-      <polygon points="${cx},${cy - 178} ${cx + 148},${cy - 84} ${cx + 148},${cy + 84} ${cx},${cy + 178} ${cx - 148},${cy + 84} ${cx - 148},${cy - 84}" fill="${cVoid}" fill-opacity="0.88" stroke="${cPrimary}" stroke-width="3"/>
-      <polygon points="${cx},${cy - 156} ${cx + 130},${cy - 73} ${cx + 130},${cy + 73} ${cx},${cy + 156} ${cx - 130},${cy + 73} ${cx - 130},${cy - 73}" fill="none" stroke="${cAccent}" stroke-width="1.5" opacity="0.65"/>
-      <line x1="${cx - 82}" y1="${cy - 54}" x2="${cx + 82}" y2="${cy - 54}" stroke="${cPrimary}" stroke-width="1.5" opacity="0.45"/>
-      <line x1="${cx - 82}" y1="${cy + 58}" x2="${cx + 82}" y2="${cy + 58}" stroke="${cSecondary}" stroke-width="1.5" opacity="0.55"/>
-    </g>
-
-    <text x="${cx}" y="${cy + 34}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="112" letter-spacing="10" fill="#ffffff">PI</text>
-    <text x="${cx}" y="${cy - 72}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="5" fill="${cPrimary}">WRAPPED</text>
-    <text x="${cx}" y="${cy + 94}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="22" letter-spacing="6" fill="${cAccent}">${escXml(stats.scopeLabel)}</text>
+    <!-- Subtle lower @caliperdynamics pill on the bottom border rail -->
+    <polygon points="${cx - pillHalfW},${CARD_H - 75} ${cx + pillHalfW},${CARD_H - 75} ${cx + pillHalfW + 14},${CARD_H - 59} ${cx + pillHalfW},${CARD_H - 43} ${cx - pillHalfW},${CARD_H - 43} ${cx - pillHalfW - 14},${CARD_H - 59}" fill="${cVoid}" stroke="${cPrimary}" stroke-width="1.8" opacity="0.94"/>
+    <text x="${cx}" y="${CARD_H - 52}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="3.2" fill="${cHighlight}">${brand}</text>
   </g>
+  <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>`;
+}
 
-  <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>
+export function buildSpreadSvg(stats: WrappedStats, hero: Hero): string {
+  const pal = getPalette(hero.palette);
+  const cPrimary = rgbCss(pal.primary);
+  const cSecondary = rgbCss(pal.secondary);
+  const frontUri = `data:image/png;base64,${encodeRawArtPng(portrait(hero), ART_W, ART_H).toString("base64")}`;
+  const backUri = `data:image/png;base64,${encodeRawArtPng(backPortrait(hero), ART_W, ART_H).toString("base64")}`;
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${SPREAD_W}" height="${SPREAD_H}" viewBox="0 0 ${SPREAD_W} ${SPREAD_H}">
+  <defs>
+    <radialGradient id="glowLeft" cx="27%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="${cPrimary}" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#05070e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="73%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="${cSecondary}" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#05070e" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="cardDrop" x="-8%" y="-8%" width="116%" height="116%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.72"/>
+    </filter>
+  </defs>
+
+  <rect width="${SPREAD_W}" height="${SPREAD_H}" fill="#05070e"/>
+  <rect width="${SPREAD_W}" height="${SPREAD_H}" fill="url(#glowLeft)"/>
+  <rect width="${SPREAD_W}" height="${SPREAD_H}" fill="url(#glowRight)"/>
+
+  <g transform="translate(44, 60)" filter="url(#cardDrop)">
+    ${buildFrontInnerGroup(stats, hero, frontUri, "f")}
+  </g>
+  <g transform="translate(1156, 60)" filter="url(#cardDrop)">
+    ${buildBackInnerGroup(hero, backUri, "b")}
+  </g>
 </svg>`;
 }
 
-function rasterizeSvg(svg: string): Buffer {
+function rasterizeSvg(svg: string, width: number): Buffer {
   const resvg = new Resvg(svg, {
-    fitTo: { mode: "width", value: CARD_W },
+    fitTo: { mode: "width", value: width },
     font: {
       fontFiles: FONT_FILES,
       loadSystemFonts: FONT_FILES.length === 0,
@@ -340,34 +354,45 @@ function rasterizeSvg(svg: string): Buffer {
 
 export function cardPng(stats: WrappedStats, hero: Hero, back = false): Buffer {
   if (back) {
-    const art = backPortrait(hero);
-    const artPng = encodeRawArtPng(art, ART_W, ART_H);
-    const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
-    return rasterizeSvg(buildBackSvg(stats, hero, artDataUri));
+    const backUri = `data:image/png;base64,${encodeRawArtPng(backPortrait(hero), ART_W, ART_H).toString("base64")}`;
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
+  ${buildBackInnerGroup(hero, backUri, "b")}
+</svg>`;
+    return rasterizeSvg(svg, CARD_W);
   }
-  const art = portrait(hero);
-  const artPng = encodeRawArtPng(art, ART_W, ART_H);
-  const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
-  return rasterizeSvg(buildFrontSvg(stats, hero, artDataUri));
+  const frontUri = `data:image/png;base64,${encodeRawArtPng(portrait(hero), ART_W, ART_H).toString("base64")}`;
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
+  ${buildFrontInnerGroup(stats, hero, frontUri, "f")}
+</svg>`;
+  return rasterizeSvg(svg, CARD_W);
+}
+
+/**
+ * Renders both the Front and Back trading card side-by-side in a single 2280x1620 showcase PNG.
+ */
+export function spreadPng(stats: WrappedStats, hero: Hero): Buffer {
+  return rasterizeSvg(buildSpreadSvg(stats, hero), SPREAD_W);
 }
 
 export function printPng(hero: Hero, back = false): Buffer {
   const art = back ? backPortrait(hero) : portrait(hero);
-  const artPng = encodeRawArtPng(art, ART_W, ART_H);
-  const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><image href="${artDataUri}" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/></svg>`;
-  return rasterizeSvg(svg);
+  const artUri = `data:image/png;base64,${encodeRawArtPng(art, ART_W, ART_H).toString("base64")}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><image href="${artUri}" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/></svg>`;
+  return rasterizeSvg(svg, CARD_W);
 }
 
 export function saveCard(
   stats: WrappedStats,
   hero: Hero,
   dir = join(homedir(), "Downloads"),
-  back: boolean | "art" = false,
 ) {
   mkdirSync(dir, { recursive: true });
-  const name = `pi-wrapped-${hero.edition}${back === "art" ? "-art" : back ? "-back" : ""}.png`;
-  const data = back === "art" ? printPng(hero) : cardPng(stats, hero, back);
+  const name = `pi-wrapped-${hero.edition}.png`;
+  const data = spreadPng(stats, hero);
   const path = join(dir, name);
   try {
     writeFileSync(path, data, { flag: "wx" });

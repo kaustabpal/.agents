@@ -8,7 +8,8 @@
   "files": ["*.ts", "fonts/*", "README.md"],
   "pi": { "extensions": ["./index.ts"] },
   "dependencies": {
-    "@resvg/resvg-js": "^2.6.2"
+    "@resvg/resvg-js": "^2.6.2",
+    "gifenc": "^1.0.3"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",

@@ -202,11 +202,11 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
 }
 
 function renderBackSlide(opts: RenderSlideOptions): string[] {
-  const { stats, state, theme, width, bodyHeight, timeSec, wipeProgress } = opts;
+  const { state, width, bodyHeight, timeSec, wipeProgress } = opts;
   const h = state.story.hero!;
   const pal = getPalette(h.palette);
 
-  // Full procedural collector card back (distinct symmetric art + subtle centered PI crest caption)
+  // Full procedural collector card back (distinct symmetric art + subtle @caliperdynamics credit)
   const artPad = width >= 44 ? 2 : 0;
   const artWidth = Math.max(16, width - artPad * 2);
   const artRows = Math.max(8, bodyHeight - 4);
@@ -220,11 +220,10 @@ function renderBackSlide(opts: RenderSlideOptions): string[] {
   );
   const artBanner = rawBanner.map(line => " ".repeat(artPad) + line);
 
-  const crestLine = centerLine(
+  const brandLine = centerLine(
     tintRgb(pal.primary, "◇ ") +
-    shimmerText(`PI WRAPPED // ${stats.scopeLabel}`, timeSec, true) +
-    tintRgb(pal.primary, " ◇") +
-    theme.fg("dim", `  #${h.edition}`),
+    tintRgb(pal.highlight, "@CALIPERDYNAMICS") +
+    tintRgb(pal.primary, " ◇"),
     width,
   );
 
@@ -232,7 +231,7 @@ function renderBackSlide(opts: RenderSlideOptions): string[] {
     "",
     ...artBanner,
     "",
-    crestLine,
+    brandLine,
     "",
   ].map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
 }

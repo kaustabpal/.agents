@@ -47,7 +47,8 @@ const { buildLlmDigest } = await import("../extensions/wrapped/digest.ts");
 const { renderShaderCanvas, shaderRule, shimmerText } = await import("../extensions/wrapped/shaders.ts");
 const { buildFallbackStory } = await import("../extensions/wrapped/story.ts");
 const { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_SHADERS } = await import("../extensions/wrapped/slides.ts");
-const { cardPng } = await import("../extensions/wrapped/export.ts");
+const { cardPng, spreadPng } = await import("../extensions/wrapped/export.ts");
+const { cardGif } = await import("../extensions/wrapped/gif.ts");
 const { applyCard, buildCardPrompt, loadCachedCard, rollCard } = await import("../extensions/wrapped/hybrid.ts");
 hooks.deregister();
 
@@ -306,14 +307,20 @@ test("rollCard synthesizes 2-sided trading card from cached digest, caches by fi
   assert.equal(seenMotifs.size, 12);
   assert.equal(seenPalettes.size, 12);
 
-  // PNG export front & procedural back both render 1080x1500 and are visually distinct
+  // PNG export front, procedural back, side-by-side spread, and holographic foil GIF all render cleanly
   const frontPng = cardPng(stats, ai.hero, false);
   const backPng = cardPng(stats, ai.hero, true);
+  const spread = spreadPng(stats, ai.hero);
+  const gif = cardGif(stats, ai.hero);
   assert.equal(frontPng.readUInt32BE(16), 1080);
   assert.equal(frontPng.readUInt32BE(20), 1500);
   assert.equal(backPng.readUInt32BE(16), 1080);
   assert.equal(backPng.readUInt32BE(20), 1500);
+  assert.equal(spread.readUInt32BE(16), 2280);
+  assert.equal(spread.readUInt32BE(20), 1620);
   assert.notDeepEqual(frontPng, backPng);
+  assert.equal(gif.subarray(0, 6).toString("ascii"), "GIF89a");
+  assert.ok(gif.length > 50_000);
 
   // Invalid art score throws cleanly
   for (const key of ["spread", "alignment", "contrast", "echo"]) {

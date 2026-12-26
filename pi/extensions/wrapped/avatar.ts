@@ -1551,22 +1551,18 @@ export function renderBackField(hero: Hero, width = W, height = H): Uint32Array 
       const hexB = Math.abs(Math.sin((dx * 16 - dy * 9) * Math.PI));
       addRgb(col, pal.primary, Math.max(Math.pow(1 - hexA, 24), Math.pow(1 - hexB, 24)) * smoothstep(0.18, 0.45, r) * 0.14);
 
-      // Central precision orbital dial framing the SVG hexagon crest
+      // Central precision orbital dial + luminous faceted geometric core (no text overlay needed)
       const ringA = Math.exp(-Math.pow((r - 0.195) * 160, 2));
       const ringB = Math.exp(-Math.pow((r - 0.235) * 200, 2));
+      const ringC = Math.exp(-Math.pow((r - 0.115) * 190, 2));
       const ticks = Math.abs(r - 0.215) < 0.011 ? Math.pow(0.5 + 0.5 * Math.cos(ang * symmetryOrder * 4), 18) : 0;
-      addRgb(col, pal.primary, ringA * 0.88 + ticks * 0.62);
+      const octCore = Math.max(ax * 1.1 + ay * 0.9, Math.max(ax, ay) * 1.32);
+      const octEdge = Math.exp(-Math.pow((octCore - 0.088) * 210, 2));
+      addRgb(col, pal.primary, ringA * 0.88 + ringC * 0.72 + ticks * 0.62);
       addRgb(col, pal.secondary, ringB * 0.62);
-
-      // Dark velvet core behind central emblem
-      const coreMask = 1 - smoothstep(0.115, 0.145, r);
-      if (coreMask > 0.001) {
-        const coreCol = mixRgb(pal.void, pal.deep, r * 3.5);
-        col[0] = lerp(col[0], coreCol[0], coreMask * 0.94);
-        col[1] = lerp(col[1], coreCol[1], coreMask * 0.94);
-        col[2] = lerp(col[2], coreCol[2], coreMask * 0.94);
-      }
-      addRgb(col, pal.primary, Math.exp(-Math.pow((r - 0.145) * 14, 2)) * 0.24);
+      addRgb(col, pal.accent, octEdge * 0.95);
+      addRgb(col, pal.highlight, Math.exp(-r * r * 420) * 1.15);
+      addRgb(col, pal.primary, Math.exp(-r * 11) * 0.55);
 
       const vig = smoothstep(0.46, 0.76, r) * 0.45;
       col[0] = lerp(col[0], pal.void[0], vig);

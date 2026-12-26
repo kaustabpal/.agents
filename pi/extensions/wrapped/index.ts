@@ -3,6 +3,7 @@ import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tu
 import { analyzePiSessions } from "./analyzer.js";
 import { getPalette, type RGB3 } from "./avatar.js";
 import { formatBorderStats, saveCard } from "./export.js";
+import { saveCardGif } from "./gif.js";
 import { loadCachedCard, rollCard } from "./hybrid.js";
 import { buildShareCard, renderSlide, SLIDE_COUNT, type StoryLoadState } from "./slides.js";
 import { buildFallbackStory } from "./story.js";
@@ -232,7 +233,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           ? "GENERATING…"
           : slide === 0
             ? `PI WRAPPED · ${stats.scopeLabel}`
-            : `CARD BACK · ${stats.scopeLabel}`;
+            : "@CALIPERDYNAMICS";
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
         const wipeProgress = paused ? 1 : Math.min(1, elapsedSinceEnter / WIPE_MS);
@@ -274,7 +275,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         footerRow = out.length;
         const controls = isLoading
           ? `Generating with ${modelLabel || "active model"} · Esc cancel`
-          : (slide ? "Space front · S save" : "Space back · S save · A art") + " · R remix · C copy · Esc close";
+          : (slide ? "Space front" : "Space back") + " · S save · G gif · R remix · C copy · Esc close";
         const statusLine = notice
           ? "  " + theme.fg("success", notice)
           : "  " + theme.fg("muted", controls + (maxScroll ? " · ↑↓" : ""));
@@ -289,16 +290,29 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         }
         if (storyState.status === "loading") return;
         if (matchesKey(key, "space") || key === " ") return goTo(slide ? 0 : 1);
-        if (["s", "S", "a", "A"].includes(key)) {
+        if (key === "s" || key === "S") {
           const shown = storyState.story.hero;
           if (!shown) return;
           try {
-            const target = key.toLowerCase() === "a" ? "art" : slide === 1;
-            const saved = saveCard(stats, shown, undefined, target);
-            flash("Saved · " + saved.split(/[\\/]/).slice(-2).join("/"));
+            const saved = saveCard(stats, shown);
+            flash("Saved PNG · " + saved.split(/[\\/]/).slice(-2).join("/"));
           } catch {
             flash("Could not write to Downloads");
           }
+          return;
+        }
+        if (key === "g" || key === "G") {
+          const shown = storyState.story.hero;
+          if (!shown) return;
+          flash("Rendering holographic GIF…");
+          setTimeout(() => {
+            try {
+              const saved = saveCardGif(stats, shown);
+              flash("Saved GIF · " + saved.split(/[\\/]/).slice(-2).join("/"));
+            } catch {
+              flash("Could not write GIF to Downloads");
+            }
+          }, 20);
           return;
         }
         if (matchesKey(key, "right") || matchesKey(key, "enter") || key === "l") {
