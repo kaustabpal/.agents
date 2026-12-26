@@ -159,6 +159,7 @@ export function renderShaderCanvas(
   rows: number,
   t: number,
   wipeProgress = 1,
+  artwork?: (u: number, v: number) => RGB,
 ): string[] {
   const safeW = Math.max(1, width);
   const safeRows = Math.max(1, rows);
@@ -175,6 +176,11 @@ export function renderShaderCanvas(
       let top = sampleShader(kind, u, vTop, t);
       let bot = sampleShader(kind, u, vBot, t);
 
+      if (artwork) {
+        const gleam = 0.08 + 0.3 * Math.pow(Math.max(0, Math.cos(u * 4 - t * 1.5)), 18);
+        top = mix(artwork(u, vTop), top, gleam);
+        bot = mix(artwork(u, vBot), bot, gleam);
+      }
       if (wipeProgress < 1) {
         const edge = wipeProgress * 1.25 - 0.1;
         const dist = Math.abs(u - edge);

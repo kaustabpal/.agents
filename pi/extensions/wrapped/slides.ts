@@ -1,21 +1,17 @@
+import { portrait, W, H } from "./portrait.js";
+import type { Hero } from "./types.js";
+import type { RGB } from "./shaders.js";
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
-import { plate } from "../orbit.js";
+import { day, quote } from "./insights.js";
 import { renderShaderCanvas, type ShaderKind, shaderRule, shimmerText } from "./shaders.js";
 import type { WrappedStats, WrappedStory } from "./types.js";
 
-export const SLIDE_TITLES = [
-  "Cover",
-  "Archetype",
-  "Eras",
-  "Fun Facts",
-  "Alter Ego",
-  "Finale",
-] as const;
+export const SLIDE_TITLES = ["Print", "SWOT", "Review", "Museum", "Iceberg", "Letter"] as const;
 
 export const SLIDE_SHADERS: readonly ShaderKind[] = [
-  "plasma",
   "foil",
+  "plasma",
   "contours",
   "nebula",
   "harmonics",
@@ -24,17 +20,10 @@ export const SLIDE_SHADERS: readonly ShaderKind[] = [
 
 export const SLIDE_COUNT = SLIDE_TITLES.length;
 
-const LOADING_QUIPS = [
-  "Reading your midnight terminal energy…",
-  "Decoding hundreds of sessions into pure personality…",
-  "Forging your holographic coding archetype…",
-  "Curating affectionate roasts from your real habits…",
-];
-
 export interface StoryLoadState {
   status: "loading" | "ready" | "fallback";
   story: WrappedStory;
-  note?: string;
+  evidence?: boolean;
 }
 
 export interface RenderSlideOptions {
@@ -47,14 +36,6 @@ export interface RenderSlideOptions {
   timeSec: number;
   wipeProgress: number; // 0..1
   revealProgress: number; // 0..1
-}
-
-function formatHour(h: number): string {
-  const mod = ((h % 24) + 24) % 24;
-  if (mod === 0) return "12 AM";
-  if (mod < 12) return `${mod} AM`;
-  if (mod === 12) return "12 PM";
-  return `${mod - 12} PM`;
 }
 
 function centerLine(text: string, width: number): string {
@@ -71,216 +52,122 @@ function wrapIndented(text: string, width: number, indent = 2, colorFn?: (s: str
   return wrapped.map((l) => pad + l);
 }
 
-function chipRow(theme: Theme, items: string[], width: number, tones: ThemeColor[] = ["accent", "warning", "thinkingText"]): string[] {
-  const rendered = items.map((item, i) =>
-    theme.fg(tones[i % tones.length], "◆ ") + theme.fg("text", item),
-  );
-  const joined = rendered.join(theme.fg("borderMuted", "   ·   "));
-  if (visibleWidth(joined) <= width) return [centerLine(joined, width)];
-  return rendered.map((r) => "  " + truncateToWidth(r, Math.max(10, width - 2)));
+// Average the light in each half-cell to preserve fine strands at terminal scale.
+const previews = new WeakMap<Hero, { cols: number; rows: number; colors: RGB[] }>();
+function art(hero: Hero, cols: number, rows: number) {
+  const saved = previews.get(hero);
+  const colors: RGB[] = [];
+  if (saved?.cols === cols && saved.rows === rows) {
+    return (u:number,v:number) => saved.colors[Math.floor(v*rows)*cols+Math.floor(u*cols)];
+  }
+  const pixels = portrait(hero);
+  for (let y=0;y<rows;y++) for(let x=0;x<cols;x++) {
+    const x0=Math.floor(x*W/cols), y0=Math.floor(y*H/rows);
+    const x1=Math.max(x0+1,Math.floor((x+1)*W/cols));
+    const y1=Math.max(y0+1,Math.floor((y+1)*H/rows));
+    let r=0,g=0,b=0;
+    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
+      const c=pixels[j*W+i];
+      r+=(c>>16)**2; g+=((c>>8)&255)**2; b+=(c&255)**2;
+    }
+    const n=(x1-x0)*(y1-y0);
+    colors.push([Math.sqrt(r/n),Math.sqrt(g/n),Math.sqrt(b/n)]);
+  }
+  previews.set(hero,{cols,rows,colors});
+  return (u:number,v:number) => colors[Math.floor(v*rows)*cols+Math.floor(u*cols)];
 }
 
-// ─── Card 1: Cover ────────────────────────────────────────────────────────
-
-function cardCover(stats: WrappedStats, state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
-  const s = state.story;
+function cardBody(opts: RenderSlideOptions, index: number) {
+  const { stats, state, width, theme, timeSec } = opts;
+  const card = state.story.cards[index];
   const lines: string[] = [];
-  const badge = plate((x) => theme.fg("accent", x), `PI WRAPPED · ${stats.scopeLabel.toUpperCase()}`);
-  lines.push(centerLine(badge, width));
-  lines.push("");
-  lines.push(centerLine(shimmerText(s.headline.toUpperCase(), t), width));
-  lines.push("");
-  for (const l of wrapTextWithAnsi(theme.fg("text", s.subhead), Math.max(16, Math.min(width - 4, 68)))) {
-    lines.push(centerLine(l, width));
-  }
-  lines.push("");
-
-  const moodChips = [
-    `${stats.sessions} sessions`,
-    `${stats.longestStreak}-day streak`,
-    `peak ${formatHour(stats.peakHour)}`,
-  ];
-  lines.push(...chipRow(theme, moodChips, width));
-
-  if (state.status === "loading") {
-    const quip = LOADING_QUIPS[Math.floor(t / 1.8) % LOADING_QUIPS.length];
+  const centered = (text: string) => lines.push(centerLine(text, width));
+  const paragraph = (text: string, tone: ThemeColor) => {
+    for (const line of wrapTextWithAnsi(theme.fg(tone, text), Math.min(68, width - 4))) centered(line);
+  };
+  if (index === 0 && state.story.hero) {
+    const h = state.story.hero;
+    const tint = (rgb: string, text: string) => "\x1b[38;2;" + rgb + "m" + text + "\x1b[39m";
+    centered(tint("207;255;50", theme.bold(h.name.toUpperCase())));
+    paragraph(`${h.tier}  //  ${h.medium}  /  LV. ${h.level}`, "text");
     lines.push("");
-    lines.push(centerLine(theme.fg("accent", "⬡ ") + theme.fg("dim", quip), width));
-  } else if (s.modelName) {
+    if (state.evidence) {
+      paragraph(state.story.modelName ? "Model art scores · 0 to 100" : "Local art scores · 0 to 100", "dim");
+      const labels = ["Spread", "Alignment", "Contrast", "Echo"];
+      const weights = [h.art.spread, h.art.alignment, h.art.contrast, h.art.echo];
+      for(const [i,a] of h.attributes.entries()){
+        centered(theme.fg("muted", a.name.padEnd(13)) + " → " +
+          theme.fg("accent", labels[i].padEnd(10) + String(weights[i]).padStart(3)));
+      }
+      lines.push("");
+      paragraph("The scores control path width, line spacing, color separation and repetition.", "text");
+      return lines;
+    }
+    paragraph(`Share of ${h.sample} readable sessions`, "dim");
+    const colors = ["42;247;252", "255;73;149", "181;147;255", "207;255;50"];
+    for (const [i,a] of h.attributes.entries()) {
+      const bars = Math.max(5,Math.min(22,width-21));
+      const filled = Math.round(a.value*bars/100);
+      centered(theme.fg("text", a.name.padEnd(14)) + tint(colors[i], "▰".repeat(filled)) +
+        theme.fg("borderMuted", "▱".repeat(bars-filled)) + tint(colors[i], h.sample ? String(a.value).padStart(4)+"%" : "    -"));
+    }
     lines.push("");
-    lines.push(centerLine(theme.fg("dim", `crafted with ${s.modelName}  ·  press → to enter`), width));
-  } else {
+    centered(tint("42;247;252", "TYPE  //  " + h.personality.toUpperCase()));
+    paragraph(h.tagline, "text");
     lines.push("");
-    lines.push(centerLine(theme.fg("dim", "press → or Space to begin your story"), width));
+    paragraph(`${stats.sessions} sessions · ${stats.activeDays} days · ${stats.prompts.length} prompts`, "dim");
+    return lines;
+  }
+  if (index === 1 && state.evidence && state.story.hero) {
+    const h = state.story.hero;
+    centered(theme.fg("accent", "HOW TO READ YOUR STATS"));
+    paragraph("Share of readable sessions with at least one matching prompt.", "muted");
+    for (const a of h.attributes) {
+      lines.push("", "  " + theme.bold(a.name) + "  ·  " + a.hits + " / " + h.sample);
+      lines.push(...wrapIndented(a.meaning, width, 4));
+    }
+    lines.push("");
+  }
+  if (index !== 5 && !state.evidence) centered(theme.fg("dim", card.eyebrow.toUpperCase()));
+  lines.push("");
+  if (index === 5) lines.push("  " + theme.fg("warning", theme.bold(card.title)));
+  else for (const line of wrapTextWithAnsi(card.title.toUpperCase(), width - 4)) centered(shimmerText(line, timeSec));
+  if (card.intro) {
+    lines.push("");
+    paragraph(card.intro, "text");
+  }
+  const tones: ThemeColor[] = ["accent", "thinkingText", "warning"];
+  for (const [i, row] of card.rows.entries()) {
+    lines.push("");
+    const tone = tones[i % tones.length];
+    const p = row.example;
+    if (state.evidence && p) {
+      lines.push("  " + theme.fg(tone, theme.bold(`◆ ${row.label} · ${day(p)} · ${p.project}`)));
+      lines.push(...wrapIndented(p.text ? quote(p, 240) : "No excerpt available.", width, 4, t => theme.fg("text", t)));
+    } else if (index === 5) {
+      for (const part of row.text.split("\n")) lines.push(...wrapIndented(part, width, 2, t => theme.fg("text", t)));
+    } else if (index === 4) {
+      const depth = ["▴", "≈", "▼", "◆"][i];
+      centered(theme.fg(tone, depth + "  " + row.label.toUpperCase() + "  " + depth));
+      paragraph(row.text, "text");
+    } else {
+      lines.push("  " + theme.fg(tone, theme.bold("◆ " + row.label.toUpperCase())));
+      lines.push(...wrapIndented(row.text, width, 4, t => theme.fg("text", t)));
+    }
   }
   return lines;
 }
-
-function spectrumRow(
-  leftLabel: string,
-  rightLabel: string,
-  pos: number, // 0..1
-  tone: ThemeColor,
-  trackW: number,
-  theme: Theme,
-): string {
-  const clamped = Math.max(0, Math.min(1, pos));
-  const idx = Math.round(clamped * Math.max(1, trackW - 1));
-  const before = theme.fg("borderMuted", "─".repeat(idx));
-  const marker = theme.fg(tone, "⬢");
-  const after = theme.fg("borderMuted", "─".repeat(Math.max(0, trackW - 1 - idx)));
-
-  const leftText = leftLabel.padStart(11);
-  const rightText = rightLabel.padEnd(11);
-  const leftStyled = clamped < 0.42 ? theme.fg("text", theme.bold(leftText)) : theme.fg("dim", leftText);
-  const rightStyled = clamped > 0.58 ? theme.fg("text", theme.bold(rightText)) : theme.fg("dim", rightText);
-  return `${leftStyled}   ${before}${marker}${after}   ${rightStyled}`;
-}
-
-// ─── Card 2: Coding Archetype (Direction 3 — Personality Spectrums) ───────
-
-function cardArchetype(stats: WrappedStats, state: StoryLoadState, theme: Theme, width: number, bodyHeight: number, t: number): string[] {
-  const s = state.story;
-  const lines: string[] = [];
-  lines.push(centerLine(theme.fg("dim", "YOUR CODING ARCHETYPE"), width));
-  lines.push("");
-  lines.push(centerLine(shimmerText(s.archetypeTitle.toUpperCase(), t), width));
-  lines.push("");
-
-  const readWidth = Math.max(20, Math.min(width - 8, 60));
-  for (const l of wrapTextWithAnsi(theme.fg("text", s.archetypeTagline), readWidth)) {
-    lines.push(centerLine(l, width));
-  }
-
-  lines.push("");
-
-  // Compute 3 universal 0..1 personality axes from any user's logs
-  const totalH = stats.hourlyActivity.reduce((a, b) => a + b, 0) || 1;
-  const dawnTurns = [5, 6, 7, 8, 9, 10, 11].reduce((sum, h) => sum + stats.hourlyActivity[h], 0);
-  const nightTurns = [20, 21, 22, 23, 0, 1, 2, 3].reduce((sum, h) => sum + stats.hourlyActivity[h], 0);
-  const clockPos = Math.max(0.06, Math.min(0.94, 0.5 + ((nightTurns - dawnTurns) / totalH) * 0.85));
-
-  const breadthPos = Math.max(0.06, Math.min(0.94, (stats.topProjects.length - 1) / 9 + stats.habits.multiProjectDays * 0.02));
-
-  const prompts = Math.max(1, stats.userMessages);
-  const polishRate = (stats.habits.revertMentions + stats.habits.refactorMentions) / prompts;
-  const thinkRate = stats.assistantTurns > 0 ? stats.thinkingBlocks / stats.assistantTurns : 0.4;
-  const craftPos = Math.max(0.06, Math.min(0.94, 0.25 + Math.min(0.45, polishRate * 4.5) + thinkRate * 0.28));
-
-  const trackW = Math.max(10, Math.min(22, width - 32));
-  lines.push(centerLine(spectrumRow("DAWN", "NIGHT", clockPos, "thinkingText", trackW, theme), width));
-  lines.push(centerLine(spectrumRow("SINGLE-APP", "POLYGLOT", breadthPos, "warning", trackW, theme), width));
-  lines.push(centerLine(spectrumRow("SHIP-FAST", "CRAFT-FIRST", craftPos, "accent", trackW, theme), width));
-
-  const avail = Math.max(lines.length, bodyHeight - 8);
-  const topPad = Math.max(0, Math.floor((avail - lines.length) / 2));
-  return [...Array.from({ length: topPad }, () => ""), ...lines];
-}
-
-// ─── Card 3: Your Eras ────────────────────────────────────────────────────
-
-function cardEras(state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
-  const s = state.story;
-  const lines: string[] = [];
-  lines.push("  " + shimmerText("YOUR CODING ERAS", t) + "   " + theme.fg("dim", "the chapters that defined your year"));
-  lines.push("");
-
-  const tones: ThemeColor[] = ["accent", "warning", "thinkingText"];
-  for (let i = 0; i < s.eras.length; i++) {
-    const era = s.eras[i];
-    const num = theme.fg(tones[i % tones.length], theme.bold(`0${i + 1}`));
-    const title = theme.fg("text", theme.bold(era.name));
-    const vibe = theme.fg("dim", `  ·  ${era.vibe}`);
-    lines.push(`  ${num}  ${title}${vibe}`);
-    lines.push(...wrapIndented(era.blurb, width, 6, (x) => theme.fg("muted", x)));
-    if (i < s.eras.length - 1) lines.push("");
-  }
-  return lines;
-}
-
-// ─── Card 4: Fun Facts About You ──────────────────────────────────────────
-
-function cardFunFacts(state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
-  const s = state.story;
-  const lines: string[] = [];
-  lines.push("  " + shimmerText("FUN FACTS ABOUT YOU", t) + "   " + theme.fg("dim", "unfiltered truths from your logs"));
-  lines.push("");
-
-  const tones: ThemeColor[] = ["accent", "thinkingText", "warning", "success"];
-  for (let i = 0; i < s.funFacts.length; i++) {
-    const item = s.funFacts[i];
-    const badge = theme.fg(tones[i % tones.length], theme.bold(`⬢ ${item.label.toUpperCase()}`));
-    lines.push(`  ${badge}`);
-    lines.push(...wrapIndented(item.fact, width, 4, (x) => theme.fg("text", x)));
-    if (i < s.funFacts.length - 1) lines.push("");
-  }
-  return lines;
-}
-
-// ─── Card 5: Alter Ego & Vibe ─────────────────────────────────────────────
-
-function cardAlterEgo(state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
-  const s = state.story;
-  const lines: string[] = [];
-  lines.push("  " + shimmerText("YOUR CODING ALTER EGO", t) + "   " + theme.fg("dim", "mood, moves & guilty pleasures"));
-  lines.push("");
-
-  const rows: Array<{ k: string; v: string; tone: ThemeColor }> = [
-    { k: "SOUNDTRACK VIBE", v: s.codingVibe, tone: "thinkingText" },
-    { k: "SIGNATURE MOVE", v: s.signatureMove, tone: "accent" },
-    { k: "GUILTY PLEASURE", v: s.guiltyPleasure, tone: "warning" },
-    { k: "SPIRIT TOOL", v: s.spiritTool, tone: "success" },
-  ];
-
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    lines.push("  " + theme.fg(r.tone, theme.bold(`◆ ${r.k}`)));
-    lines.push(...wrapIndented(r.v, width, 4, (x) => theme.fg("text", x)));
-    if (i < rows.length - 1) lines.push("");
-  }
-  return lines;
-}
-
-// ─── Card 6: Finale / Collector Share Card ────────────────────────────────
-
-function cardFinale(stats: WrappedStats, state: StoryLoadState, theme: Theme, width: number, t: number): string[] {
-  const s = state.story;
-  const lines: string[] = [];
-  lines.push(centerLine(theme.fg("dim", `${stats.scopeLabel.toUpperCase()} COLLECTOR CARD`), width));
-  lines.push("");
-  lines.push(centerLine(shimmerText(s.archetypeTitle.toUpperCase(), t), width));
-  lines.push(centerLine(theme.fg("thinkingText", s.codingVibe), width));
-  lines.push("");
-  lines.push(centerLine(theme.fg("accent", theme.bold("SUPERPOWER")), width));
-  for (const l of wrapTextWithAnsi(theme.fg("text", s.superpower), Math.max(16, Math.min(width - 4, 68)))) {
-    lines.push(centerLine(l, width));
-  }
-  lines.push("");
-  for (const l of wrapTextWithAnsi(theme.fg("muted", `"${s.closingManifesto}"`), Math.max(16, Math.min(width - 4, 68)))) {
-    lines.push(centerLine(l, width));
-  }
-  lines.push("");
-  lines.push(centerLine(
-    theme.fg("dim", "Press ") + theme.fg("accent", theme.bold("c")) +
-    theme.fg("dim", " to copy share card  ·  ") +
-    theme.fg("accent", theme.bold("r")) +
-    theme.fg("dim", " for a fresh LLM spin"),
-    width,
-  ));
-  return lines;
-}
-
-// ─── Public Deck Renderer & Share Card ────────────────────────────────────
 
 export function renderSlide(opts: RenderSlideOptions): string[] {
   const { index, stats, state, theme, width, bodyHeight, timeSec, wipeProgress, revealProgress } = opts;
   const safeIdx = ((index % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
   const shaderKind = SLIDE_SHADERS[safeIdx];
 
-  // Dynamic shader banner height — bigger on Cover/Archetype/Finale, balanced on content cards
-  const desiredBanner = safeIdx === 0 || safeIdx === 1 || safeIdx === 5 ? 6 : 4;
-  const bannerRows = Math.max(2, Math.min(desiredBanner, Math.floor(bodyHeight * 0.34)));
-  const banner = renderShaderCanvas(shaderKind, width, bannerRows, timeSec, wipeProgress);
+  const bannerRows = safeIdx === 0 ? Math.max(4, Math.min(bodyHeight - 11, Math.round(width * .255))) :
+    Math.max(2, Math.min(5, Math.floor(bodyHeight * .18)));
+  const hero = state.story.hero;
+  const banner = renderShaderCanvas(shaderKind, width, bannerRows, timeSec + (hero?.seed ?? 0) % 20, wipeProgress,
+    safeIdx === 0 && hero ? art(hero,width,2*bannerRows) : undefined);
   const divider = shaderRule(width, timeSec, shaderKind);
 
   if (stats.sessions === 0) {
@@ -295,14 +182,10 @@ export function renderSlide(opts: RenderSlideOptions): string[] {
     ];
   }
 
-  let content: string[];
-  switch (safeIdx) {
-    case 0: content = cardCover(stats, state, theme, width, timeSec); break;
-    case 1: content = cardArchetype(stats, state, theme, width, bodyHeight, timeSec); break;
-    case 2: content = cardEras(state, theme, width, timeSec); break;
-    case 3: content = cardFunFacts(state, theme, width, timeSec); break;
-    case 4: content = cardAlterEgo(state, theme, width, timeSec); break;
-    default: content = cardFinale(stats, state, theme, width, timeSec); break;
+  const content = cardBody(opts, safeIdx);
+  // Keep the shader intact. Spend spare paragraph gaps before requiring scroll.
+  for (let i = content.length - 1; i >= 0 && content.length + bannerRows + 2 > bodyHeight; i--) {
+    if (content[i] === "") content.splice(i, 1);
   }
 
   // Smooth staggered reveal of content lines when entering a new card
@@ -321,20 +204,14 @@ export function renderSlide(opts: RenderSlideOptions): string[] {
 }
 
 export function buildShareCard(stats: WrappedStats, story: WrappedStory): string {
-  const lines = [
-    `PI WRAPPED · ${stats.scopeLabel.toUpperCase()}`,
-    `${story.headline}`,
-    "",
-    `Archetype:      ${story.archetypeTitle} (${story.archetypeRarity})`,
-    `Vibe:           ${story.codingVibe}`,
-    `Signature Move: ${story.signatureMove}`,
-    `Spirit Tool:    ${story.spiritTool}`,
-    `Superpower:     ${story.superpower}`,
-    "",
-    "Fun Facts:",
-    ...story.funFacts.map((f) => `- ${f.label}: ${f.fact}`),
-    "",
-    `"${story.closingManifesto}"`,
-  ];
-  return lines.join("\n");
+  const heading = `PI WRAPPED · ${stats.scopeLabel.toUpperCase()}`;
+  const h = story.hero;
+  if (!h) return heading + "\nNo prompts yet.";
+  return [
+    heading + " · #" + h.edition,
+    h.name + " · " + h.tier + " " + h.medium + " · LV " + h.level,
+    ...h.attributes.map(a => a.name.padEnd(14) + (h.sample ? a.value + "%" : "n/a")),
+    "Interaction type · " + h.personality + " — " + h.tagline,
+    `${stats.sessions} sessions · ${stats.activeDays} days · ${stats.prompts.length} prompts`,
+  ].join("\n");
 }

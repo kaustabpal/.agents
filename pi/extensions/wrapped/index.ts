@@ -1,8 +1,10 @@
+import { saveCard } from "./export.js";
 import { copyToClipboard, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { analyzePiSessions } from "./analyzer.js";
 import { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_TITLES, type StoryLoadState } from "./slides.js";
-import { buildFallbackStory, generateWrappedStory, loadCachedStory } from "./story.js";
+import { rollHero } from "./hybrid.js";
+import { buildFallbackStory } from "./story.js";
 
 const FRAME_MS = 65; // ~15 FPS smooth shader animation
 const WIPE_MS = 320;
@@ -12,18 +14,24 @@ interface ParsedArgs {
   year: number | null | undefined;
   noAi: boolean;
   fresh: boolean;
+  extras?: boolean;
   invalid?: string;
 }
 
 export function parseWrappedArgs(raw: string): ParsedArgs {
   const tokens = raw.trim().split(/\s+/).filter(Boolean);
   let year: number | null | undefined = undefined;
-  let noAi = false;
+  let noAi = true;
   let fresh = false;
+  let extras = false;
 
   for (const tok of tokens) {
     const low = tok.toLowerCase();
-    if (low === "--no-ai") {
+    if (low === "--extras") {
+      extras = true;
+    } else if (low === "--ai" || low === "--hybrid") {
+      noAi = false;
+    } else if (low === "--no-ai") {
       noAi = true;
     } else if (low === "--fresh" || low === "--refresh") {
       fresh = true;
@@ -35,13 +43,13 @@ export function parseWrappedArgs(raw: string): ParsedArgs {
       return { year, noAi, fresh, invalid: tok };
     }
   }
-  return { year, noAi, fresh };
+  return extras ? { year, noAi, fresh, extras } : { year, noAi, fresh };
 }
 
 async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Promise<void> {
   const parsed = parseWrappedArgs(args);
   if (parsed.invalid) {
-    ctx.ui.notify(`Unknown option "${parsed.invalid}". Usage: /wrapped [year|all] [--no-ai] [--fresh]`, "warning");
+    ctx.ui.notify(`Unknown option "${parsed.invalid}". Usage: /wrapped [year|all] [--hybrid] [--fresh] [--extras]`, "warning");
     return;
   }
 
@@ -53,13 +61,10 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
     ctx.ui.setStatus("wrapped", undefined);
   }
 
-  const fallback = buildFallbackStory(stats);
-  const cached = !parsed.fresh && !parsed.noAi
-    ? loadCachedStory(stats.scopeLabel, stats.sessions)
-    : null;
-
+  const fallback = buildFallbackStory(stats, !!parsed.extras);
+  const pages = parsed.extras ? SLIDE_COUNT : 2;
   if (!ctx.hasUI) {
-    ctx.ui.notify(buildShareCard(stats, cached ?? fallback), "info");
+    ctx.ui.notify(buildShareCard(stats, fallback), "info");
     return;
   }
 
@@ -67,9 +72,10 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
     let slide = 0;
     let scrollOffset = 0;
     let maxScroll = 0;
-    let tabRow = 1;
+    let titleRow = 1;
     let footerRow = 0;
-    let tabSpans: Array<{ start: number; end: number; index: number }> = [];
+    let wideFooter = false;
+
 
     let paused = false;
     let timeSec = 0;
@@ -79,9 +85,7 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
     let notice = "";
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const storyState: StoryLoadState = cached
-      ? { status: "ready", story: cached }
-      : { status: parsed.noAi || stats.sessions === 0 ? "fallback" : "loading", story: fallback };
+    const storyState: StoryLoadState = { status: "fallback", story: fallback };
 
     const flash = (msg: string) => {
       notice = msg;
@@ -95,25 +99,26 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
 
     const runStoryGeneration = (fresh: boolean) => {
       if (stats.sessions === 0) return;
+      if (parsed.noAi) return flash("Use /wrapped --hybrid for model-guided artwork");
       aiAbort?.abort();
       const controller = new AbortController();
       aiAbort = controller;
       storyState.status = "loading";
       tui.requestRender();
 
-      void generateWrappedStory(ctx, stats, controller.signal, { fresh })
+      void rollHero(ctx, stats, fallback, controller.signal, fresh)
         .then((story) => {
           if (controller.signal.aborted) return;
           storyState.story = story;
           storyState.status = "ready";
           slideEnteredAt = Date.now();
-          flash(fresh ? "Fresh AI story unlocked" : "AI story ready");
+          flash(fresh ? "New composition ready" : "Artwork ready · E shows the art scores");
         })
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
-          storyState.status = "fallback";
+          storyState.status = storyState.story.modelName ? "ready" : "fallback";
           const msg = err instanceof Error ? err.message : String(err);
-          flash(`Using local story (${msg})`);
+          flash(`Keeping current card (${msg})`);
         })
         .finally(() => {
           if (aiAbort === controller) aiAbort = undefined;
@@ -121,8 +126,8 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
         });
     };
 
-    // Kick off LLM synthesis immediately in the background if not cached and not --no-ai.
-    if (!cached && !parsed.noAi && stats.sessions > 0) {
+    // Kick off LLM synthesis immediately in the background only when the user opts in.
+    if (!parsed.noAi && stats.sessions > 0) {
       runStoryGeneration(parsed.fresh);
     }
 
@@ -146,7 +151,8 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
     };
 
     const goTo = (next: number) => {
-      slide = ((next % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
+      slide = ((next % pages) + pages) % pages;
+      storyState.evidence = false;
       scrollOffset = 0;
       slideEnteredAt = Date.now();
       tui.requestRender();
@@ -163,10 +169,10 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
       invalidate() {},
       render(width) {
         const inner = Math.max(24, width - 4);
-        const maxRows = Math.max(14, Math.min(28, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
-        const bodyHeight = Math.max(8, maxRows - 6);
+        const maxRows = Math.max(14, Math.min(38, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
+        const bodyHeight = Math.max(8, maxRows - (parsed.extras ? 7 : 6));
 
-        const edge = (s: string) => theme.fg("border", s);
+        const edge = (s: string) => "\x1b[38;2;38;212;229m" + s + "\x1b[39m";
         const rule = (l: string, r: string) => edge(l + "─".repeat(Math.max(0, width - 2)) + r);
         const row = (content: string) => {
           const clipped = truncateToWidth(content, inner);
@@ -174,31 +180,12 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
           return edge("│") + theme.bg("toolPendingBg", " " + clipped + pad + " ") + edge("│");
         };
 
-        // Top slide strip with clickable tabs
-        tabSpans = [];
-        let cursorX = 2;
-        const tabParts: string[] = [];
-        for (let i = 0; i < SLIDE_TITLES.length; i++) {
-          const label = `${i + 1} ${SLIDE_TITLES[i]}`;
-          const rendered = i === slide
-            ? theme.fg("accent", theme.bold(label))
-            : theme.fg("dim", label);
-          const w = visibleWidth(label);
-          tabSpans.push({ start: cursorX, end: cursorX + w, index: i });
-          tabParts.push(rendered);
-          cursorX += w + 2;
-        }
-        const tabLine = tabParts.join("  ");
-        const statusDot = storyState.status === "loading"
-          ? theme.fg("accent", "⬡ AI…")
-          : storyState.status === "ready"
-            ? theme.fg("success", "✦ AI")
-            : theme.fg("dim", "local");
-        const rightTag = `${statusDot}  ${theme.fg("dim", `${slide + 1}/${SLIDE_COUNT}`)}`;
-        const headerGap = Math.max(1, inner - visibleWidth(tabLine) - visibleWidth(rightTag));
-        const fullHeader = visibleWidth(tabLine) + visibleWidth(rightTag) + 1 <= inner
-          ? tabLine + " ".repeat(headerGap) + rightTag
-          : tabLine;
+        const h = storyState.story.hero;
+        const title = slide === 0 ? `PI WRAPPED  //  ${stats.scopeLabel}` : SLIDE_TITLES[slide].toUpperCase();
+        const tag = storyState.status === "loading" ? "Composing…" : slide === 0 ? (h ? "#" + h.edition : "") : "PRIVATE  ·  " + (slide + 1) + "/" + pages;
+        const gap = inner - visibleWidth(title) - visibleWidth(tag);
+        const fullHeader = "\x1b[38;2;207;255;50m" + theme.bold(title) + "\x1b[39m" +
+          (gap > 0 ? " ".repeat(gap) + theme.fg("dim", tag) : "");
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
         const wipeProgress = paused ? 1 : Math.min(1, elapsedSinceEnter / WIPE_MS);
@@ -220,7 +207,7 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
         const out: string[] = [rule("╭", "╮")];
-        tabRow = out.length;
+        titleRow = out.length;
         out.push(row(fullHeader));
         out.push(rule("├", "┤"));
 
@@ -230,14 +217,15 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
 
         out.push(rule("├", "┤"));
         footerRow = out.length;
-        const leftControls = notice
-          ? theme.fg("success", notice)
-          : theme.fg("muted", "←/→") + theme.fg("dim", " cards  ·  ") +
-            theme.fg("muted", "1–6") + theme.fg("dim", " jump  ·  ") +
-            theme.fg("muted", "r") + theme.fg("dim", " remix AI  ·  ") +
-            theme.fg("muted", "c") + theme.fg("dim", " copy  ·  ") +
-            theme.fg("muted", "p") + theme.fg("dim", paused ? " play  ·  " : " pause  ·  ") +
-            theme.fg("muted", "Esc") + theme.fg("dim", " close");
+        const controls = storyState.status === "loading" ? "Designing with your model · Esc close" :
+          (slide ? "Space card · E evidence" + (slide === 1 ? " · S save" : "") : "Space SWOT · E scores · S card · A art") +
+          (parsed.noAi ? "" : " · R remix");
+        const leftControls = notice ? theme.fg("success", notice) :
+          theme.fg("muted", controls + (maxScroll ? " · ↑↓" : "") + " · Esc close");
+        wideFooter = !!parsed.extras && inner >= 56;
+        if (parsed.extras) out.push(row(theme.fg("dim", wideFooter
+          ? "1 Print  2 Flip  3 Review  4 Museum  5 Iceberg  6 Letter"
+          : "1–6 browse · S save · P pause")));
         const outFooter = row(leftControls);
         out.push(outFooter, rule("╰", "╯"));
 
@@ -248,7 +236,16 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
           cleanup();
           return done(undefined);
         }
-        if (matchesKey(key, "right") || matchesKey(key, "space") || matchesKey(key, "enter") || key === "l") {
+        if (matchesKey(key, "space") || key === " ") return goTo(slide ? 0 : 1);
+        if (["s","S","a","A"].includes(key)) {
+          const shown = storyState.story.hero;
+          if (!shown) return;
+          if (storyState.status === "loading") return flash("Still composing…");
+          try { flash("Saved · " + saveCard(stats, shown, undefined, key.toLowerCase() === "a" ? "art" : slide === 1).split(/[\\/]/).slice(-2).join("/")); }
+          catch { flash("Could not write to Downloads"); }
+          return;
+        }
+        if (matchesKey(key, "right") || matchesKey(key, "enter") || key === "l") {
           return goTo(slide + 1);
         }
         if (matchesKey(key, "left") || matchesKey(key, "backspace") || key === "h") {
@@ -264,8 +261,15 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
           tui.requestRender();
           return;
         }
-        if (key >= "1" && key <= String(SLIDE_COUNT)) {
+        if (key.length === 1 && key >= "1" && key <= String(pages)) {
           return goTo(Number(key) - 1);
+        }
+        if (key === "e" || key === "E") {
+          if (!stats.sessions) return flash("Open a story card to see its source prompts");
+          storyState.evidence = !storyState.evidence;
+          scrollOffset = 0;
+          tui.requestRender();
+          return;
         }
         if (key === "p" || key === "P") {
           paused = !paused;
@@ -274,6 +278,7 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
           return;
         }
         if (key === "c" || key === "C") {
+          if (storyState.status === "loading") return flash("Still composing…");
           return doCopy();
         }
         if (key === "r" || key === "R") {
@@ -291,14 +296,14 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
           return { handled: true, render: true };
         }
         if (event.type === "click" && event.button === "left") {
-          if (event.y === tabRow) {
-            const hit = tabSpans.find((s) => event.x >= s.start && event.x < s.end);
-            if (hit) {
-              goTo(hit.index);
-              return { handled: true, render: true };
-            }
+          if (event.y === footerRow + 1 && event.x >= 2) {
+            const x = event.x - 2;
+            const starts = [0, 9, 17, 27, 37, 48];
+            if (wideFooter) goTo(starts.filter(pos => pos <= x).length - 1);
+            return { handled: true, render: true };
           }
-          if (event.y > tabRow && event.y < footerRow) {
+          if (event.y === titleRow) { goTo(0); return { handled: true, render: true }; }
+          if (event.y > titleRow && event.y < footerRow) {
             goTo(slide + 1);
             return { handled: true, render: true };
           }
@@ -306,12 +311,12 @@ async function openWrappedDeck(args: string, ctx: ExtensionCommandContext): Prom
         return undefined;
       },
     };
-  }, { overlay: true, overlayOptions: { width: "88%" } });
+  }, { overlay: true, overlayOptions: { width: 68, margin: 1 } });
 }
 
 export default function wrapped(pi: ExtensionAPI) {
   pi.registerCommand("wrapped", {
-    description: "Animated shader & AI-crafted Wrapped story deck for your Pi sessions (/wrapped [year|all] [--no-ai] [--fresh])",
+    description: "Generative art card · /wrapped [year|all] [--hybrid uses your model with aggregate stats] [--fresh] [--extras]",
     handler: (args, ctx) => openWrappedDeck(args, ctx),
   });
 }
