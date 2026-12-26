@@ -158,6 +158,7 @@ export interface Hero {
   personality: string;
   sample: number;
   tagline: string;
+  aiGenerated?: boolean;
   attributes: { name: string; value: number; hits: number; meaning: string }[];
 }
 

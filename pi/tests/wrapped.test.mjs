@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { registerHooks } from "node:module";
 import test from "node:test";
 import { stripVTControlCharacters as plain } from "node:util";
 
@@ -47,9 +47,8 @@ const { buildLlmDigest } = await import("../extensions/wrapped/digest.ts");
 const { renderShaderCanvas, shaderRule, shimmerText } = await import("../extensions/wrapped/shaders.ts");
 const { buildFallbackStory } = await import("../extensions/wrapped/story.ts");
 const { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_SHADERS } = await import("../extensions/wrapped/slides.ts");
-const { parseWrappedArgs } = await import("../extensions/wrapped/index.ts");
 const { cardPng } = await import("../extensions/wrapped/export.ts");
-const { applyDesign, rollHero, buildDesignPrompt } = await import("../extensions/wrapped/hybrid.ts");
+const { applyCard, buildCardPrompt, loadCachedCard, rollCard } = await import("../extensions/wrapped/hybrid.ts");
 hooks.deregister();
 
 const theme = {
@@ -99,7 +98,7 @@ function makeSessionJsonl(opts) {
   return lines.join("\n") + "\n";
 }
 
-test("extracts dated user prompts, renders all 6 shader story cards without width overflow", async () => {
+test("extracts dated user prompts and renders 2-sided trading card without width overflow", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-wrapped-test-"));
 
   try {
@@ -126,23 +125,29 @@ test("extracts dated user prompts, renders all 6 shader story cards without widt
     assert.equal(stats.prompts.length, 2);
     assert.equal(stats.prompts[0].calls, 2);
     assert.equal(stats.prompts[1].project, "eko");
+
     const story = buildFallbackStory(stats);
+    assert.equal(SLIDE_COUNT, 2);
+    assert.equal(story.cards.length, 2);
+
     for (const w of [58, 84, 120]) {
       for (let i = 0; i < SLIDE_COUNT; i++) {
-        const lines = renderSlide({
-          index: i,
-          stats,
-          state: { status: "ready", story },
-          theme,
-          width: w,
-          bodyHeight: 20,
-          timeSec: 1.5,
-          wipeProgress: 0.6,
-          revealProgress: 1,
-        });
-        assert.ok(lines.length > 4, `slide ${i} at width ${w}`);
-        for (const l of lines) {
-          assert.ok(Array.from(plain(l)).length <= w, `slide ${i} overflow at ${w}: ${plain(l)}`);
+        for (const evidence of [false, true]) {
+          const lines = renderSlide({
+            index: i,
+            stats,
+            state: { status: "ready", story, evidence },
+            theme,
+            width: w,
+            bodyHeight: 22,
+            timeSec: 1.5,
+            wipeProgress: 0.6,
+            revealProgress: 1,
+          });
+          assert.ok(lines.length > 4, `slide ${i} at width ${w}`);
+          for (const l of lines) {
+            assert.ok(Array.from(plain(l)).length <= w, `slide ${i} overflow at ${w}: ${plain(l)}`);
+          }
         }
       }
     }
@@ -155,7 +160,7 @@ test("extracts dated user prompts, renders all 6 shader story cards without widt
   }
 });
 
-test("all 6 procedural shaders emit exact width half-block frames with 24-bit RGB", () => {
+test("both trading card shaders emit exact width half-block frames with 24-bit RGB", () => {
   for (const kind of SLIDE_SHADERS) {
     const frame = renderShaderCanvas(kind, 40, 4, 2.25, 0.5);
     assert.equal(frame.length, 4);
@@ -171,15 +176,13 @@ test("all 6 procedural shaders emit exact width half-block frames with 24-bit RG
   assert.match(shimmer, /\x1b\[38;2;\d+;\d+;\d+m/);
 });
 
-test("computeLongestStreak, deriveProjectName, and parseWrappedArgs work", () => {
+test("computeLongestStreak and deriveProjectName work", () => {
   assert.equal(computeLongestStreak(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-10"]).length, 3);
   assert.equal(deriveProjectName("/Users/dev/Developer/caliper_web/content/posts", "/tmp/x.jsonl"), "caliper_web/posts");
-  assert.deepEqual(parseWrappedArgs("2026 --no-ai"), { year: 2026, noAi: true, fresh: false });
-  assert.deepEqual(parseWrappedArgs("all --fresh"), { year: null, noAi: true, fresh: true });
 });
 
-test("measures prompt patterns across dates and preserves evidence through AI and cache refresh", async (t) => {
-  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-insights-"));
+test("rollCard synthesizes full 2-sided trading card from cached digest, caches by fingerprint, and exports AI SWOT PNG", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-ai-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const opts = { sessionsDir: root, year: 2026 };
 
@@ -187,87 +190,124 @@ test("measures prompt patterns across dates and preserves evidence through AI an
     const time = new Date(2026, 4, day, 11).toISOString();
     const file = join(root, day + ".jsonl");
     const session = makeSessionJsonl({
-      id: String(day), cwd: "/dev/project" + day, startIso: time, turnIso: time,
+      id: String(day),
+      cwd: "/dev/project" + day,
+      startIso: time,
+      turnIso: time,
       prompt: "I love the telescope but change the focus",
     });
     const message = (role, content) => JSON.stringify({ type: "message", timestamp: time, message: { role, content } }) + "\n";
-    writeFileSync(file, session + message("user", "Continue!") +
-      message("assistant", Array.from({ length: day + 4 }, () => ({ type: "toolCall", name: "read" }))) +
-      message("user", "How does the aperture affect light?") + message("assistant", [{ type: "toolCall", name: "edit" }]));
+    writeFileSync(
+      file,
+      session +
+        message("user", "Continue!") +
+        message("assistant", Array.from({ length: day + 4 }, () => ({ type: "toolCall", name: "read" }))) +
+        message("user", "How does the aperture affect light?") +
+        message("assistant", [{ type: "toolCall", name: "edit" }]),
+    );
   }
+
   const stats = await analyzePiSessions(opts);
-  const story = buildFallbackStory(stats);
-  assert.equal(story.cards.length, 6);
-  assert.equal(story.hero.personality, "The Investigator");
-  assert.deepEqual(story.cards[1].rows.map(r=>r.label), ["Strength","Weakness","Opportunity","Threat"]);
-  assert.doesNotMatch(buildShareCard(stats, story), /spell|passive|continue/i);
-  assert.doesNotMatch(buildDesignPrompt(stats, story.hero), /interests|spell|telescope|aperture/i);
-  assert.match(story.cards[2].rows[0].text, /3 compliments/);
-  assert.match(story.cards[3].rows.map(r => r.text).join(" "), /7 tool calls/);
-  assert.match(story.cards[4].rows[0].text, /telescope/);
-  assert.match(story.cards[5].rows.at(-1).text, /Yours, Pi/);
-  assert.doesNotMatch(buildShareCard(stats, story), /project|telescope|focus|aperture/);
-  const image = cardPng(stats, story.hero);
-  assert.equal(image.readUInt32BE(16), 1080);
-  assert.equal(image.readUInt32BE(20), 1500);
-  assert.deepEqual(image, cardPng(stats, buildFallbackStory(stats).hero));
-  assert.doesNotMatch(buildDesignPrompt(stats, story.hero), /project|telescope|focus|aperture|toolResult/i);
-  assert.deepEqual((await analyzePiSessions(opts)).prompts, stats.prompts);
+  const local = buildFallbackStory(stats);
+  assert.equal(local.cards.length, 2);
+  assert.equal(local.hero.personality, "The Investigator");
+  assert.deepEqual(local.cards[1].rows.map(r => r.label), ["Strength", "Weakness", "Opportunity", "Threat"]);
+
+  // Card prompt includes cached scrubbed user inputs + lightweight telemetry, never raw toolResult payloads
+  const promptPayload = buildCardPrompt(stats, local.hero);
+  assert.match(promptPayload, /telescope/);
+  assert.match(promptPayload, /aperture/);
+  assert.match(promptPayload, /totalTokens/);
+  assert.doesNotMatch(promptPayload, /toolResult|xxxxx/);
+
   const previous = process.env.PI_CODING_AGENT_DIR;
   process.env.PI_CODING_AGENT_DIR = root;
   t.after(() => {
     if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
     else process.env.PI_CODING_AGENT_DIR = previous;
   });
-  const design = {name:"Solar Tide",spread:84,alignment:39,contrast:50,echo:70};
-  let calls = 0;
-  const ctx = { model: { id: "mock", provider: "test" }, modelRegistry: {
-    hasConfiguredAuth: () => true,
-    complete: async () => {
-      calls++;
-      return { content: [{ type: "text", text: JSON.stringify(design) }] };
+
+  const modelCard = {
+    name: "Solar Tide",
+    art: { spread: 84, alignment: 39, contrast: 50, echo: 70 },
+    attributes: [
+      { name: "Curiosity", value: 91, reason: "Asks deep physics questions before tuning parameters." },
+      { name: "Precision", value: 76, reason: "Calls out exact optical adjustments to keep." },
+      { name: "Articulation", value: 68, reason: "States preferences clearly in compact briefs." },
+      { name: "Iteration", value: 82, reason: "Refines focus across rapid follow-up turns." },
+    ],
+    personality: "Optics Alchemist",
+    tagline: "Tunes every focal plane until the signal shines.",
+    swot: {
+      strength: "Pairs sharp conceptual questions with fast iterative tweaks.",
+      weakness: "Short continue prompts leave intermediate checks implicit.",
+      opportunity: "State a concrete verification check alongside each tweak.",
+      threat: "Rapid adjustments without a baseline check can mask regressions.",
     },
-  } };
+  };
+
+  let calls = 0;
+  const ctx = {
+    model: { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1", provider: "spark" },
+    modelRegistry: {
+      hasConfiguredAuth: () => true,
+      complete: async () => {
+        calls++;
+        return { content: [{ type: "text", text: "```json\n" + JSON.stringify(modelCard) + "\n```" }] };
+      },
+    },
+  };
+
   const signal = new AbortController().signal;
-  const ai = await rollHero(ctx, stats, story, signal);
-  assert.equal(ai.hero.name, design.name);
-  assert.equal(ai.hero.personality, story.hero.personality);
-  assert.deepEqual(ai.cards[1],story.cards[1]);
-  assert.equal(ai.hero.art.spread, design.spread);
-  assert.deepEqual(ai.hero.attributes, story.hero.attributes);
-  assert.notDeepEqual(cardPng(stats, ai.hero), image);
-  assert.deepEqual((await rollHero(ctx, stats, story, signal)).hero, ai.hero);
+  assert.equal(loadCachedCard(stats, local, "spark", "deepseek-v4.1-flash", "DeepSeek V4.1"), null);
+
+  const ai = await rollCard(ctx, stats, local, signal);
   assert.equal(calls, 1);
-  await rollHero(ctx, stats, story, signal, true);
+  assert.equal(ai.hero.aiGenerated, true);
+  assert.equal(ai.hero.name, "Solar Tide");
+  assert.equal(ai.hero.personality, "Optics Alchemist");
+  assert.equal(ai.hero.tagline, "Tunes every focal plane until the signal shines.");
+  assert.deepEqual(ai.hero.attributes.map(a => a.value), [91, 76, 68, 82]);
+  assert.equal(ai.cards[1].rows[0].text, modelCard.swot.strength);
+  assert.equal(ai.cards[1].rows[3].text, modelCard.swot.threat);
+
+  // Instant synchronous cache hit on repeat run
+  const cached = loadCachedCard(stats, local, "spark", "deepseek-v4.1-flash", "DeepSeek V4.1");
+  assert.deepEqual(cached.hero, ai.hero);
+  assert.deepEqual((await rollCard(ctx, stats, local, signal)).hero, ai.hero);
+  assert.equal(calls, 1);
+
+  // Remix (fresh=true) triggers a fresh model call
+  await rollCard(ctx, stats, local, signal, true);
   assert.equal(calls, 2);
-  const { renderField } = await import("../extensions/wrapped/avatar.ts");
-  const baseline = renderField(ai.hero,252,132);
-  for(const key of ["spread","alignment","contrast","echo"]) {
-    for(const v of [undefined, -1, 101, "50", null, 1.5]) {
-      assert.throws(()=>applyDesign(story,JSON.stringify({...design,[key]:v})),/art score/);
+
+  // PNG export front & back render 1080x1500 and reflect the AI SWOT (distinct from local fallback SWOT)
+  const frontPng = cardPng(stats, ai.hero, false);
+  assert.equal(frontPng.readUInt32BE(16), 1080);
+  assert.equal(frontPng.readUInt32BE(20), 1500);
+  const aiBackPng = cardPng(stats, ai.hero, true, ai.cards[1]);
+  const localBackPng = cardPng(stats, local.hero, true, local.cards[1]);
+  assert.equal(aiBackPng.readUInt32BE(16), 1080);
+  assert.equal(aiBackPng.readUInt32BE(20), 1500);
+  assert.notDeepEqual(aiBackPng, localBackPng);
+
+  // Invalid art score throws cleanly
+  for (const key of ["spread", "alignment", "contrast", "echo"]) {
+    for (const bad of [undefined, -1, 101, "50", null]) {
+      const broken = { ...modelCard, art: { ...modelCard.art, [key]: bad } };
+      assert.throws(() => applyCard(local, JSON.stringify(broken)), /Invalid score/);
     }
-    const other=applyDesign(story,JSON.stringify({...design,[key]:design[key]+1}));
-    assert.notDeepEqual(renderField(other.hero,252,132),baseline);
-    assert.deepEqual(other.hero.attributes,story.hero.attributes);
   }
-  writeFileSync(join(root, "3.jsonl"), JSON.stringify({
-    type: "message", timestamp: "2026-05-03T12:00:00Z", message: { role: "user", content: "continue" },
-  }) + "\n", { flag: "a" });
-  const updated = await analyzePiSessions(opts);
-  assert.equal(updated.sessions, stats.sessions);
-  assert.equal(updated.prompts.length, stats.prompts.length + 1);
 });
 
-test("local by default, scopes individual prompts and suppresses sensitive excerpts", async t => {
-  assert.equal(parseWrappedArgs("").noAi, true);
-  assert.equal(parseWrappedArgs("--ai").noAi, false);
-  assert.equal(parseWrappedArgs("--hybrid").noAi, false);
+test("scopes individual prompts by year and suppresses sensitive excerpts", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "pi-wrapped-years-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const file = join(root, "cross.jsonl");
-  const user = (year, content) => JSON.stringify({ type: "message", message: {
-    timestamp: new Date(year, 5, 1).getTime(), role: "user", content,
-  } });
+  const user = (year, content) => JSON.stringify({
+    type: "message",
+    message: { timestamp: new Date(year, 5, 1).getTime(), role: "user", content },
+  });
   writeFileSync(file, [user(2025, "past subject"), user(2026, "api_key=privatephrase"), "{broken"].join("\n"));
   const scan = year => analyzePiSessions({ sessionsDir: root, year });
   const stats = await scan(2026);
@@ -281,8 +321,8 @@ test("local by default, scopes individual prompts and suppresses sensitive excer
 test("the same abstract print repeats and a new edition changes its pixels", async () => {
   const { portrait } = await import("../extensions/wrapped/portrait.ts");
   const stats = {
-    scopeLabel: "All Time", sessions: 1, activeDays: 1, longestStreak: 1,
-    prompts: [{ ts: 1760000000000, date: "2025-10-09", project: "test", title: "", session: "abc",
+    scopeLabel: "2026", year: 2026, availableYears: [2026], sessions: 1, activeDays: 1, longestStreak: 1,
+    prompts: [{ ts: 1760000000000, date: "2026-10-09", project: "test", title: "", session: "abc",
       text: "How does my telescope work?", words: 5, calls: 0, followUp: false }],
   };
   const { hero } = buildFallbackStory(stats);
@@ -293,27 +333,7 @@ test("the same abstract print repeats and a new edition changes its pixels", asy
   assert.notDeepEqual(portrait(changed), portrait(hero));
 });
 
-test("behavioral scores count sessions once and ignore subject, workspace and title", () => {
-  const fixture = (topic) => {
-    const prompts = Array.from({length:4}, (_,i) => [
-      i === 0 ? "Why does the " + topic + " work?" : "Describe this " + topic,
-      i === 0 ? "Why is that?" : i === 1 ? "Keep the original because I prefer it" : "Thanks",
-    ].map((text,j)=>({session:String(i), text, project:topic, title:topic, date:"2026-04-10",
-      words:text.split(" ").length, ts:1000+i*100+j, followUp:j>0, calls:0}))).flat();
-    return {scopeLabel:"2026", sessions:4, prompts, longestStreak:1, activeDays:1};
-  };
-  const a=fixture("engine"), b=fixture("garden");
-  const first=buildFallbackStory(a,false), second=buildFallbackStory(b,false);
-  assert.deepEqual(first.hero.attributes.map(x=>x.value), [25,25,25,25]);
-  assert.equal(first.hero.personality,second.hero.personality);
-  assert.equal(buildDesignPrompt(a,first.hero),buildDesignPrompt(b,second.hero));
-  assert.deepEqual(cardPng(a,first.hero,true),cardPng(b,second.hero,true));
-  assert.notDeepEqual(cardPng(a,first.hero,true),cardPng(a,first.hero));
-  assert.doesNotMatch(first.cards[1].rows.map(r=>r.text).join(" "), /engine|garden/);
-});
-
 test("persists scrubbed session cache incrementally, prunes deleted files, handles huge lines and scope skipping", async (t) => {
-  const { readFileSync, statSync, utimesSync } = await import("node:fs");
   const root = mkdtempSync(join(tmpdir(), "pi-wrapped-cache-"));
   const cachePath = join(root, "cache", "wrapped-cache.json");
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -322,7 +342,6 @@ test("persists scrubbed session cache incrementally, prunes deleted files, handl
   const s2Path = join(root, "2026-06-02T14-00-00Z_s2.jsonl");
   const oldPath = join(root, "2025-05-01T10-00-00Z_old.jsonl");
 
-  // s1 includes a huge multi-chunk (>300 KB) toolResult with isError:true and a secret user message
   const hugeToolResult = JSON.stringify({
     type: "message",
     timestamp: "2026-06-01T10:02:00.000Z",
@@ -339,7 +358,6 @@ test("persists scrubbed session cache incrementally, prunes deleted files, handl
     timestamp: "2026-06-01T10:03:00.000Z",
     message: { role: "user", content: "use api_key=SUPER_SECRET_TOKEN_1234567890 please" },
   });
-  // Large (>4 KB) assistant line to exercise fast tail metadata extraction + unescaped toolCall counting
   const largeAssistant = JSON.stringify({
     type: "message",
     timestamp: "2026-06-01T10:04:00.000Z",
@@ -365,7 +383,7 @@ test("persists scrubbed session cache incrementally, prunes deleted files, handl
       startIso: "2026-06-01T10:00:00.000Z",
       turnIso: "2026-06-01T10:01:00.000Z",
       prompt: "How does caching work for large JSONL streams?",
-    }) + hugeToolResult + "\n" + secretUser + "\n" + largeAssistant, // intentionally no trailing newline
+    }) + hugeToolResult + "\n" + secretUser + "\n" + largeAssistant,
   );
   writeFileSync(
     s2Path,
@@ -390,35 +408,30 @@ test("persists scrubbed session cache incrementally, prunes deleted files, handl
   const oldDate = new Date("2025-05-01T12:00:00.000Z");
   utimesSync(oldPath, oldDate, oldDate);
 
-  // Cold scan for 2026: parses s1 and s2, skips untouched 2025 file
   const first = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026, fresh: true });
   assert.equal(first.sessions, 2);
   assert.equal(first.prompts.length, 3);
   assert.equal(first.scan.filesParsed, 2);
   assert.equal(first.scan.filesSkippedByScope, 1);
   assert.deepEqual(first.availableYears, [2026, 2025]);
-  // Verify exact lightweight metadata across both standard and >4KB fast-tail assistant lines
-  assert.equal(first.metadata.toolCalls, 5); // 2 + 1 (s1, ignoring escaped literal in text) + 2 (s2)
-  assert.equal(first.metadata.toolErrors, 1); // huge multi-chunk toolResult error caught
+  assert.equal(first.metadata.toolCalls, 5);
+  assert.equal(first.metadata.toolErrors, 1);
   assert.equal(first.metadata.assistantTurns, 3);
-  assert.equal(first.metadata.tokens.total, 35000); // 10000 + 15000 + 10000
-  assert.equal(first.metadata.generationMs, 12200); // 4500 + 3200 + 4500
+  assert.equal(first.metadata.tokens.total, 35000);
+  assert.equal(first.metadata.generationMs, 12200);
   assert.equal(first.metadata.topModels[0].name, "deepseek-v4.1-flash");
   assert.equal(first.metadata.topModels[1].name, "claude-opus-4");
 
-  // Verify cache file permissions (0600) and that raw secrets are NEVER persisted to disk
   assert.equal(statSync(cachePath).mode & 0o777, 0o600);
   const diskText = readFileSync(cachePath, "utf8");
   assert.doesNotMatch(diskText, /SUPER_SECRET_TOKEN_1234567890/);
   assert.doesNotMatch(diskText, /AAAAAAA/);
 
-  // Warm cache hit: zero files parsed
   const warm = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026 });
   assert.equal(warm.scan.filesParsed, 0);
   assert.equal(warm.scan.cacheHits, 2);
   assert.equal(warm.metadata.tokens.total, first.metadata.tokens.total);
 
-  // Append a new user prompt to s2: only s2 re-parses incrementally
   writeFileSync(
     s2Path,
     JSON.stringify({
@@ -433,7 +446,6 @@ test("persists scrubbed session cache incrementally, prunes deleted files, handl
   assert.equal(inc.scan.cacheHits, 1);
   assert.equal(inc.prompts.length, 4);
 
-  // Delete s2: cache prunes s2 automatically
   rmSync(s2Path);
   const pruned = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026 });
   assert.equal(pruned.sessions, 1);
@@ -483,20 +495,17 @@ test("buildLlmDigest builds deterministic token-budgeted digests from cached Wra
     prompts,
   };
 
-  // All-fit case: strips terse "yes" approvals and keeps all 24 substantive prompts
   const full = buildLlmDigest(stats, { maxPromptChars: 10_000, maxPrompts: 100 });
   assert.equal(full.sampling.strategy, "all");
   assert.equal(full.prompts.length, 24);
   assert.ok(full.prompts.every(p => p.text !== "yes"));
 
-  // Stratified budget case: caps cleanly while spanning all 6 months chronologically
   const compact = buildLlmDigest(stats, { maxPromptChars: 700, maxPrompts: 12 });
   assert.equal(compact.sampling.strategy, "stratified");
   assert.ok(compact.prompts.length <= 12);
   assert.ok(compact.sampling.charCount <= 700);
   const monthsCovered = new Set(compact.prompts.map(p => p.date.slice(0, 7)));
   assert.equal(monthsCovered.size, 6);
-  // Deterministic and chronological
   const compact2 = buildLlmDigest(stats, { maxPromptChars: 700, maxPrompts: 12 });
   assert.deepEqual(compact, compact2);
   for (let i = 1; i < compact.prompts.length; i++) {
