@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,8 +47,9 @@ const { buildLlmDigest } = await import("../extensions/wrapped/digest.ts");
 const { renderShaderCanvas, shaderRule, shimmerText } = await import("../extensions/wrapped/shaders.ts");
 const { buildFallbackStory } = await import("../extensions/wrapped/story.ts");
 const { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_SHADERS } = await import("../extensions/wrapped/slides.ts");
-const { buildSpreadSvg, cardPng, spreadPng } = await import("../extensions/wrapped/export.ts");
+const { buildSpreadSvg, cardPng, formatSavePath, resolveExportDir, spreadPng } = await import("../extensions/wrapped/export.ts");
 const { cardGif } = await import("../extensions/wrapped/gif.ts");
+const { hasFfmpeg, saveCardVideo } = await import("../extensions/wrapped/video.ts");
 const { applyCard, buildCardPrompt, loadCachedCard, parseCardJson, rollCard } = await import("../extensions/wrapped/hybrid.ts");
 hooks.deregister();
 
@@ -340,6 +341,14 @@ test("rollCard synthesizes 2-sided trading card from cached digest, caches by fi
   assert.equal(gif.subarray(0, 6).toString("ascii"), "GIF89a");
   assert.ok(gif.length > 50_000);
 
+  if (hasFfmpeg()) {
+    const vid = await saveCardVideo(stats, ai.hero, root);
+    assert.equal(vid.format, "mp4");
+    const mp4Bytes = readFileSync(vid.path);
+    assert.equal(mp4Bytes.subarray(4, 8).toString("ascii"), "ftyp");
+    assert.ok(mp4Bytes.length > 50_000);
+  }
+
   // Invalid art score throws cleanly
   for (const key of ["spread", "alignment", "contrast", "echo"]) {
     for (const bad of [undefined, -1, 101, "50", null]) {
@@ -560,4 +569,39 @@ test("buildLlmDigest builds deterministic token-budgeted digests from cached Wra
   for (let i = 1; i < compact.prompts.length; i++) {
     assert.ok(compact.prompts[i].date >= compact.prompts[i - 1].date);
   }
+});
+
+test("resolveExportDir handles XDG Downloads, ~/Downloads, ~/Desktop, headless cwd, and env override", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-exportdir-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, "home");
+  const cwd = join(root, "work");
+  mkdirSync(home, { recursive: true });
+  mkdirSync(cwd, { recursive: true });
+
+  // Headless / no Downloads or Desktop -> falls back to cwd without creating ~/Downloads
+  assert.equal(resolveExportDir({ home, cwd, envDir: "" }), cwd);
+  assert.equal(formatSavePath(join(cwd, "pi-wrapped-ABCD1234.mp4"), home, cwd), "./pi-wrapped-ABCD1234.mp4");
+
+  // Desktop exists when Downloads does not
+  const desktop = join(home, "Desktop");
+  mkdirSync(desktop);
+  assert.equal(resolveExportDir({ home, cwd, envDir: "" }), desktop);
+
+  // ~/Downloads wins over Desktop when present
+  const downloads = join(home, "Downloads");
+  mkdirSync(downloads);
+  assert.equal(resolveExportDir({ home, cwd, envDir: "" }), downloads);
+  assert.equal(formatSavePath(join(downloads, "pi-wrapped-ABCD1234.png"), home, cwd), "~/Downloads/pi-wrapped-ABCD1234.png");
+
+  // Linux XDG_DOWNLOAD_DIR (e.g. localized folder) wins over default ~/Downloads when it exists
+  const xdgDl = join(home, "Telechargements");
+  mkdirSync(xdgDl);
+  mkdirSync(join(home, ".config"));
+  writeFileSync(join(home, ".config", "user-dirs.dirs"), 'XDG_DOWNLOAD_DIR="$HOME/Telechargements"\n');
+  assert.equal(resolveExportDir({ home, cwd, envDir: "" }), xdgDl);
+
+  // Explicit PI_WRAPPED_OUT_DIR override always wins
+  const custom = join(root, "custom-out");
+  assert.equal(resolveExportDir({ home, cwd, envDir: custom }), custom);
 });

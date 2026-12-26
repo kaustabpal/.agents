@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { getPalette, type RGB3 } from "./avatar.js";
@@ -442,10 +442,70 @@ export function printPng(hero: Hero, back = false): Buffer {
   return rasterizeSvg(svg, CARD_W);
 }
 
+function isWritableDir(dir: string): boolean {
+  try {
+    if (!statSync(dir).isDirectory()) return false;
+    accessSync(dir, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readXdgDownloadDir(home: string): string | null {
+  try {
+    const cfg = readFileSync(join(home, ".config", "user-dirs.dirs"), "utf8");
+    const match = cfg.match(/^\s*XDG_DOWNLOAD_DIR=(?:"([^"]+)"|'([^']+)'|(\S+))/m);
+    const raw = match?.[1] ?? match?.[2] ?? match?.[3];
+    if (!raw) return null;
+    return raw.replace(/^\$HOME(?=\/|$)/, home);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the best writable export directory without creating surprise folders:
+ *   1. PI_WRAPPED_OUT_DIR env override (if set)
+ *   2. Linux XDG_DOWNLOAD_DIR (from ~/.config/user-dirs.dirs, e.g. localized Downloads)
+ *   3. ~/Downloads (macOS / Windows / standard Linux — only if it exists & is writable)
+ *   4. ~/Desktop (if it exists & is writable)
+ *   5. Current working directory (ideal for headless Linux / SSH / containers)
+ *   6. Home directory fallback
+ */
+export function resolveExportDir(opts?: { home?: string; cwd?: string; envDir?: string }): string {
+  const envDir = opts?.envDir ?? process.env.PI_WRAPPED_OUT_DIR;
+  if (envDir && envDir.trim()) return envDir.trim();
+
+  const home = opts?.home ?? homedir();
+  const cwd = opts?.cwd ?? process.cwd();
+  const candidates: string[] = [];
+
+  const xdg = readXdgDownloadDir(home);
+  if (xdg) candidates.push(xdg);
+  candidates.push(join(home, "Downloads"), join(home, "Desktop"), cwd, home);
+
+  for (const dir of candidates) {
+    if (isWritableDir(dir)) return dir;
+  }
+  return cwd || home;
+}
+
+export function formatSavePath(filePath: string, home = homedir(), cwd = process.cwd()): string {
+  const relCwd = relative(cwd, filePath);
+  if (relCwd && !relCwd.startsWith("..") && !relCwd.startsWith("/") && !relCwd.includes("/")) {
+    return `./${relCwd}`;
+  }
+  if (filePath.startsWith(home + "/") || filePath.startsWith(home + "\\")) {
+    return "~" + filePath.slice(home.length).replace(/\\/g, "/");
+  }
+  return filePath;
+}
+
 export function saveCard(
   stats: WrappedStats,
   hero: Hero,
-  dir = join(homedir(), "Downloads"),
+  dir = resolveExportDir(),
 ) {
   mkdirSync(dir, { recursive: true });
   const name = `pi-wrapped-${hero.edition}.png`;

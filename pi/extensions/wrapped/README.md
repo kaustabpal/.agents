@@ -3,8 +3,8 @@
 Run `/wrapped` for your 2-sided cyberpunk engineering trading card powered by your currently selected Pi model. No options or flags needed.
 
 - **Space** flips between the front card and the procedural collector **back** side.
-- **S** saves both the front and back side-by-side as a single 2280 × 1620 PNG in Downloads (`pi-wrapped-<edition>.png`).
-- **G** saves a looping holographic foil showcase GIF of both sides (`pi-wrapped-<edition>.gif`) ready to share on X.
+- **S** saves both the front and back side-by-side as a single lossless 2280 × 1620 PNG (`pi-wrapped-<edition>.png`) to your Downloads folder (or Desktop / current directory if no Downloads folder exists; override with `PI_WRAPPED_OUT_DIR`).
+- **V** saves a 6-second 30 FPS HD H.264 MP4 showcase video of both sides (`pi-wrapped-<edition>.mp4`) with separate subtle front foil & rotating back prism-spiral animations ready for X (automatically falls back to GIF if `ffmpeg` is not installed).
 - **R** remixes the card with a fresh motif and palette using your active model.
 - **C** copies the card as text, **P** pauses animation, **Esc** closes.
 

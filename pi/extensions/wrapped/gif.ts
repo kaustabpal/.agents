@@ -1,10 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import gifenc from "gifenc";
 import { getPalette } from "./avatar.js";
-import { buildSpreadSvg, CARD_H, CARD_W, FONT_FILES, SPREAD_H, SPREAD_W } from "./export.js";
+import { buildSpreadSvg, CARD_H, CARD_W, FONT_FILES, resolveExportDir, SPREAD_H, SPREAD_W } from "./export.js";
 import type { Hero, WrappedStats } from "./types.js";
 
 const { applyPalette, GIFEncoder, quantize } = gifenc;
@@ -23,6 +22,11 @@ const VIOLET: RGB = [166, 148, 214];
 const CORAL: RGB = [242, 118, 108];
 const CYAN: RGB = [110, 204, 212];
 const SAGE: RGB = [166, 214, 168];
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
 
 function clamp255(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
@@ -149,52 +153,54 @@ export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
         const u = localU[i];
         const v = localV[i];
         const diag = u * 1.35 + v * 0.65;
-        const hue = 0.5 + 0.5 * Math.sin(diag * 4.4 - theta + Math.sin(v * 5.0 + theta) * 0.25);
+        const hue = 0.5 + 0.5 * Math.sin(diag * 4.6 - theta + Math.sin(v * 5.0 + theta) * 0.28);
         palette3Channel(VIOLET, CYAN, GOLD, CORAL, hue, shadeTmp);
 
-        // Soft drifting wave band — calm, subtle, never harsh white flash
-        const wave = Math.max(0, Math.cos(u * 3.6 + v * 1.1 - theta));
-        const sheen = Math.pow(wave, 10);
-        // Slightly stronger in the artwork band, extra subtle over header/profile text for crisp readability
-        const artWeight = v > 0.16 && v < 0.78 ? 1.0 : 0.45;
-        const mixAmt = (0.025 + sheen * 0.17) * artWeight;
+        const wave1 = Math.pow(Math.max(0, Math.cos(u * 4.2 + v * 1.5 - theta)), 6);
+        const wave2 = Math.pow(Math.max(0, Math.cos(u * 2.6 - v * 1.1 - theta + 1.8)), 9);
+        const artBand = smoothstep(0.11, 0.23, v) * (1 - smoothstep(0.69, 0.81, v));
+        const artWeight = 0.34 + 0.66 * artBand;
+        const mixAmt = (0.045 + wave1 * 0.25 + wave2 * 0.12) * artWeight;
+        const lift = (wave1 * 22 + wave2 * 12) * artWeight / 255;
 
-        r = mix1(r, shadeTmp[0], mixAmt);
-        g = mix1(g, shadeTmp[1], mixAmt);
-        b = mix1(b, shadeTmp[2], mixAmt);
+        r = mix1(r, shadeTmp[0], mixAmt) + (shadeTmp[0] * 0.45 + pal.highlight[0] * 0.55) * lift;
+        g = mix1(g, shadeTmp[1], mixAmt) + (shadeTmp[1] * 0.45 + pal.highlight[1] * 0.55) * lift;
+        b = mix1(b, shadeTmp[2], mixAmt) + (shadeTmp[2] * 0.45 + pal.highlight[2] * 0.55) * lift;
 
         const bm = borderMask[i];
         if (bm > 0.02) {
-          const edge = bm * (0.06 + 0.14 * frontPulse + sheen * 0.22);
-          r += pal.primary[0] * edge * 0.65 + pal.highlight[0] * edge * 0.35;
-          g += pal.primary[1] * edge * 0.65 + pal.highlight[1] * edge * 0.35;
-          b += pal.primary[2] * edge * 0.65 + pal.highlight[2] * edge * 0.35;
+          const edge = bm * (0.08 + 0.16 * frontPulse + wave1 * 0.24);
+          r += pal.primary[0] * edge * 0.6 + pal.highlight[0] * edge * 0.4;
+          g += pal.primary[1] * edge * 0.6 + pal.highlight[1] * edge * 0.4;
+          b += pal.primary[2] * edge * 0.6 + pal.highlight[2] * edge * 0.4;
         }
       } else if (cid === 2) {
-        // BACK: separate subtle TUI "prism" rotating radial aura + breathing ring (matches shaders.ts samplePrism)
+        // BACK: separate rotating 3-arm holographic "prism" spirals + breathing concentric ring
         const ang = backAngle[i];
         const rad = backRadius[i];
-        const swirl = 0.5 + 0.5 * Math.sin(ang * 3 - theta + rad * 4.5);
-        const ring = Math.pow(0.5 + 0.5 * Math.cos(rad * 7.2 - theta), 4);
-        palette3Channel(DUSK, VIOLET, PHOSPHOR, GOLD, swirl, shadeTmp);
+        const spiral = Math.pow(0.5 + 0.5 * Math.sin(ang * 3 - theta + rad * 10.5), 2.8);
+        const ring = Math.pow(0.5 + 0.5 * Math.cos(rad * 9.0 - theta), 4.0);
+        const colorSwirl = 0.5 + 0.5 * Math.sin(ang * 2 - theta + rad * 4.5);
+        palette3Channel(VIOLET, CYAN, GOLD, PHOSPHOR, colorSwirl, shadeTmp);
 
-        const sr = mix1(shadeTmp[0], SAGE[0], ring * 0.32);
-        const sg = mix1(shadeTmp[1], SAGE[1], ring * 0.32);
-        const sb = mix1(shadeTmp[2], SAGE[2], ring * 0.32);
+        const sr = mix1(shadeTmp[0], SAGE[0], ring * 0.35);
+        const sg = mix1(shadeTmp[1], SAGE[1], ring * 0.35);
+        const sb = mix1(shadeTmp[2], SAGE[2], ring * 0.35);
 
-        const vignette = Math.max(0.18, 1 - rad * 0.62);
-        const mixAmt = (0.03 + ring * 0.15 + swirl * 0.04) * vignette;
+        const env = Math.max(0.22, 1 - rad * 0.52);
+        const mixAmt = (0.05 + spiral * 0.28 + ring * 0.20) * env;
+        const glow = (spiral * 30 + ring * 22) * env / 255;
 
-        r = mix1(r, sr, mixAmt);
-        g = mix1(g, sg, mixAmt);
-        b = mix1(b, sb, mixAmt);
+        r = mix1(r, sr, mixAmt) + (sr * 0.6 + pal.highlight[0] * 0.4) * glow;
+        g = mix1(g, sg, mixAmt) + (sg * 0.6 + pal.highlight[1] * 0.4) * glow;
+        b = mix1(b, sb, mixAmt) + (sb * 0.6 + pal.highlight[2] * 0.4) * glow;
 
         const bm = borderMask[i];
         if (bm > 0.02) {
-          const edge = bm * (0.06 + 0.15 * backPulse);
-          r += pal.secondary[0] * edge * 0.6 + pal.highlight[0] * edge * 0.4;
-          g += pal.secondary[1] * edge * 0.6 + pal.highlight[1] * edge * 0.4;
-          b += pal.secondary[2] * edge * 0.6 + pal.highlight[2] * edge * 0.4;
+          const edge = bm * (0.08 + 0.18 * backPulse + ring * 0.14);
+          r += pal.secondary[0] * edge * 0.55 + pal.highlight[0] * edge * 0.45;
+          g += pal.secondary[1] * edge * 0.55 + pal.highlight[1] * edge * 0.45;
+          b += pal.secondary[2] * edge * 0.55 + pal.highlight[2] * edge * 0.45;
         }
       }
 
@@ -250,7 +256,7 @@ export function cardGif(stats: WrappedStats, hero: Hero): Buffer {
 export function saveCardGif(
   stats: WrappedStats,
   hero: Hero,
-  dir = join(homedir(), "Downloads"),
+  dir = resolveExportDir(),
 ): string {
   mkdirSync(dir, { recursive: true });
   const name = `pi-wrapped-${hero.edition}.gif`;
