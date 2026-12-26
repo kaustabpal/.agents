@@ -10,6 +10,81 @@ export interface Prompt {
   followUp: boolean;
 }
 
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  total: number;
+}
+
+export interface ModelUsage {
+  name: string;
+  turns: number;
+  tokens: number;
+  outputTokens: number;
+}
+
+export interface ProjectSummary {
+  name: string;
+  sessions: number;
+  prompts: number;
+  toolCalls: number;
+  tokens: number;
+}
+
+export interface CachedPrompt {
+  ts: number;
+  text: string;
+  words: number;
+  calls: number;
+  followUp: boolean;
+}
+
+export interface CachedSession {
+  id: string;
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  project: string;
+  title: string;
+  firstTs: number;
+  lastTs: number;
+  years: number[];
+  assistantTurns: number;
+  toolCalls: number;
+  toolErrors: number;
+  compactions: number;
+  generationMs: number;
+  tokens: TokenUsage;
+  models: Record<string, { turns: number; tokens: number; outputTokens: number }>;
+  prompts: CachedPrompt[];
+}
+
+export interface SessionMetadataSummary {
+  assistantTurns: number;
+  toolCalls: number;
+  toolErrors: number;
+  toolSuccessRate: number;
+  compactions: number;
+  generationMs: number;
+  tokens: TokenUsage;
+  topModels: ModelUsage[];
+  topProjects: ProjectSummary[];
+  hourHistogram: number[];
+  weekdayHistogram: number[];
+  longestStreakRange: [string, string] | null;
+}
+
+export interface ScanMetrics {
+  scanMs: number;
+  totalFiles: number;
+  filesParsed: number;
+  cacheHits: number;
+  filesSkippedByScope: number;
+  cachePath?: string;
+}
+
 export interface WrappedStats {
   scopeLabel: string;
   year: number | null;
@@ -18,6 +93,39 @@ export interface WrappedStats {
   activeDays: number;
   longestStreak: number;
   prompts: Prompt[];
+  metadata?: SessionMetadataSummary;
+  scan?: ScanMetrics;
+}
+
+export interface LlmDigestPrompt {
+  date: string;
+  hour: number;
+  project: string;
+  text: string;
+  words: number;
+  calls: number;
+  followUp: boolean;
+}
+
+export interface LlmDigest {
+  scopeLabel: string;
+  year: number | null;
+  counts: {
+    sessions: number;
+    activeDays: number;
+    longestStreak: number;
+    totalPrompts: number;
+    readablePrompts: number;
+  };
+  metadata: SessionMetadataSummary;
+  sampling: {
+    included: number;
+    totalReadable: number;
+    truncated: boolean;
+    strategy: "all" | "stratified";
+    charCount: number;
+  };
+  prompts: LlmDigestPrompt[];
 }
 
 export interface Finding {

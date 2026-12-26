@@ -31,6 +31,6 @@ Level is the square root of prompt count rounded up, capped at 99. Streaks of 3,
 
 ## Scope and privacy
 
-The default is the current calendar year in local time. Use `/wrapped 2025` or `/wrapped all` to change it. Wrapped reads local Pi JSONL files and respects `PI_CODING_AGENT_DIR` and `PI_CODING_AGENT_SESSION_DIR`. Prompt summaries stay in process memory. **E** may show sensitive excerpts in the terminal. PNG export never includes these excerpts, even in evidence mode.
+The default is the current calendar year in local time. Use `/wrapped 2025` or `/wrapped all` to change it. Wrapped reads local Pi JSONL files and respects `PI_CODING_AGENT_DIR` and `PI_CODING_AGENT_SESSION_DIR`. Scanned session metadata and scrubbed prompt excerpts (with credentials, paths, URLs and code blocks stripped) are cached locally in `tmp/wrapped-cache.json` (`0600`) keyed by file `mtime` and `size` so repeat runs and downstream model calls skip re-scanning JSONL logs. Use `--fresh` to rebuild the cache. **E** may show sensitive excerpts in the terminal. PNG export never includes these excerpts, even in evidence mode.
 
 The older review, museum, iceberg and letter are available separately through `--extras` on keys **3–6**. Those views can include project topics and prompt excerpts.

@@ -43,6 +43,7 @@ const hooks = registerHooks({
 });
 
 const { analyzePiSessions, computeLongestStreak, deriveProjectName } = await import("../extensions/wrapped/analyzer.ts");
+const { buildLlmDigest } = await import("../extensions/wrapped/digest.ts");
 const { renderShaderCanvas, shaderRule, shimmerText } = await import("../extensions/wrapped/shaders.ts");
 const { buildFallbackStory } = await import("../extensions/wrapped/story.ts");
 const { buildShareCard, renderSlide, SLIDE_COUNT, SLIDE_SHADERS } = await import("../extensions/wrapped/slides.ts");
@@ -309,4 +310,196 @@ test("behavioral scores count sessions once and ignore subject, workspace and ti
   assert.deepEqual(cardPng(a,first.hero,true),cardPng(b,second.hero,true));
   assert.notDeepEqual(cardPng(a,first.hero,true),cardPng(a,first.hero));
   assert.doesNotMatch(first.cards[1].rows.map(r=>r.text).join(" "), /engine|garden/);
+});
+
+test("persists scrubbed session cache incrementally, prunes deleted files, handles huge lines and scope skipping", async (t) => {
+  const { readFileSync, statSync, utimesSync } = await import("node:fs");
+  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-cache-"));
+  const cachePath = join(root, "cache", "wrapped-cache.json");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const s1Path = join(root, "2026-06-01T10-00-00Z_s1.jsonl");
+  const s2Path = join(root, "2026-06-02T14-00-00Z_s2.jsonl");
+  const oldPath = join(root, "2025-05-01T10-00-00Z_old.jsonl");
+
+  // s1 includes a huge multi-chunk (>300 KB) toolResult with isError:true and a secret user message
+  const hugeToolResult = JSON.stringify({
+    type: "message",
+    timestamp: "2026-06-01T10:02:00.000Z",
+    message: {
+      role: "toolResult",
+      toolName: "bash",
+      content: [{ type: "text", text: "A".repeat(320 * 1024) }],
+      isError: true,
+      nestedCalls: [{ tool: "sub", payload: "B".repeat(4000) }],
+    },
+  });
+  const secretUser = JSON.stringify({
+    type: "message",
+    timestamp: "2026-06-01T10:03:00.000Z",
+    message: { role: "user", content: "use api_key=SUPER_SECRET_TOKEN_1234567890 please" },
+  });
+  // Large (>4 KB) assistant line to exercise fast tail metadata extraction + unescaped toolCall counting
+  const largeAssistant = JSON.stringify({
+    type: "message",
+    timestamp: "2026-06-01T10:04:00.000Z",
+    message: {
+      role: "assistant",
+      content: [
+        { type: "text", text: 'Here is code with literal {"type":"toolCall"} inside text: ' + "x".repeat(5000) },
+        { type: "toolCall", name: "edit", arguments: { path: "app.ts" } },
+      ],
+      model: "claude-opus-4",
+      usage: { input: 2000, output: 800, cacheRead: 12000, cacheWrite: 200, totalTokens: 15000 },
+      stopReason: "toolUse",
+      timestamp: Date.parse("2026-06-01T10:04:00.000Z"),
+      durationMs: 3200,
+    },
+  });
+
+  writeFileSync(
+    s1Path,
+    makeSessionJsonl({
+      id: "s1",
+      cwd: "/Users/dev/alpha",
+      startIso: "2026-06-01T10:00:00.000Z",
+      turnIso: "2026-06-01T10:01:00.000Z",
+      prompt: "How does caching work for large JSONL streams?",
+    }) + hugeToolResult + "\n" + secretUser + "\n" + largeAssistant, // intentionally no trailing newline
+  );
+  writeFileSync(
+    s2Path,
+    makeSessionJsonl({
+      id: "s2",
+      cwd: "/Users/dev/beta",
+      startIso: "2026-06-02T14:00:00.000Z",
+      turnIso: "2026-06-02T14:01:00.000Z",
+      prompt: "Keep the layout clean without adding extra borders",
+    }),
+  );
+  writeFileSync(
+    oldPath,
+    makeSessionJsonl({
+      id: "old",
+      cwd: "/Users/dev/legacy",
+      startIso: "2025-05-01T10:00:00.000Z",
+      turnIso: "2025-05-01T10:01:00.000Z",
+      prompt: "Old 2025 work that should be skipped when scanning 2026",
+    }),
+  );
+  const oldDate = new Date("2025-05-01T12:00:00.000Z");
+  utimesSync(oldPath, oldDate, oldDate);
+
+  // Cold scan for 2026: parses s1 and s2, skips untouched 2025 file
+  const first = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026, fresh: true });
+  assert.equal(first.sessions, 2);
+  assert.equal(first.prompts.length, 3);
+  assert.equal(first.scan.filesParsed, 2);
+  assert.equal(first.scan.filesSkippedByScope, 1);
+  assert.deepEqual(first.availableYears, [2026, 2025]);
+  // Verify exact lightweight metadata across both standard and >4KB fast-tail assistant lines
+  assert.equal(first.metadata.toolCalls, 5); // 2 + 1 (s1, ignoring escaped literal in text) + 2 (s2)
+  assert.equal(first.metadata.toolErrors, 1); // huge multi-chunk toolResult error caught
+  assert.equal(first.metadata.assistantTurns, 3);
+  assert.equal(first.metadata.tokens.total, 35000); // 10000 + 15000 + 10000
+  assert.equal(first.metadata.generationMs, 12200); // 4500 + 3200 + 4500
+  assert.equal(first.metadata.topModels[0].name, "deepseek-v4.1-flash");
+  assert.equal(first.metadata.topModels[1].name, "claude-opus-4");
+
+  // Verify cache file permissions (0600) and that raw secrets are NEVER persisted to disk
+  assert.equal(statSync(cachePath).mode & 0o777, 0o600);
+  const diskText = readFileSync(cachePath, "utf8");
+  assert.doesNotMatch(diskText, /SUPER_SECRET_TOKEN_1234567890/);
+  assert.doesNotMatch(diskText, /AAAAAAA/);
+
+  // Warm cache hit: zero files parsed
+  const warm = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026 });
+  assert.equal(warm.scan.filesParsed, 0);
+  assert.equal(warm.scan.cacheHits, 2);
+  assert.equal(warm.metadata.tokens.total, first.metadata.tokens.total);
+
+  // Append a new user prompt to s2: only s2 re-parses incrementally
+  writeFileSync(
+    s2Path,
+    JSON.stringify({
+      type: "message",
+      timestamp: "2026-06-02T14:05:00.000Z",
+      message: { role: "user", content: "Actually let us also add a compact benchmark script" },
+    }) + "\n",
+    { flag: "a" },
+  );
+  const inc = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026 });
+  assert.equal(inc.scan.filesParsed, 1);
+  assert.equal(inc.scan.cacheHits, 1);
+  assert.equal(inc.prompts.length, 4);
+
+  // Delete s2: cache prunes s2 automatically
+  rmSync(s2Path);
+  const pruned = await analyzePiSessions({ sessionsDir: root, cachePath, year: 2026 });
+  assert.equal(pruned.sessions, 1);
+  assert.equal(pruned.scan.filesParsed, 0);
+  assert.equal(pruned.scan.cacheHits, 1);
+  const prunedDisk = JSON.parse(readFileSync(cachePath, "utf8"));
+  assert.equal(s2Path in prunedDisk.entries, false);
+});
+
+test("buildLlmDigest builds deterministic token-budgeted digests from cached WrappedStats", () => {
+  const prompts = [];
+  for (let month = 1; month <= 6; month++) {
+    for (let s = 0; s < 4; s++) {
+      const date = `2026-0${month}-1${s}`;
+      const ts = Date.parse(`${date}T12:00:00.000Z`);
+      prompts.push({
+        ts,
+        date,
+        session: `m${month}-s${s}`,
+        project: s % 2 === 0 ? "caliper" : "pi-wrapped",
+        title: "",
+        text: `Build feature ${s} for month ${month} with strict latency bounds`,
+        words: 10,
+        calls: s + 2,
+        followUp: false,
+      });
+      prompts.push({
+        ts: ts + 60_000,
+        date,
+        session: `m${month}-s${s}`,
+        project: s % 2 === 0 ? "caliper" : "pi-wrapped",
+        title: "",
+        text: "yes",
+        words: 1,
+        calls: 1,
+        followUp: true,
+      });
+    }
+  }
+  const stats = {
+    scopeLabel: "2026",
+    year: 2026,
+    availableYears: [2026],
+    sessions: 24,
+    activeDays: 24,
+    longestStreak: 4,
+    prompts,
+  };
+
+  // All-fit case: strips terse "yes" approvals and keeps all 24 substantive prompts
+  const full = buildLlmDigest(stats, { maxPromptChars: 10_000, maxPrompts: 100 });
+  assert.equal(full.sampling.strategy, "all");
+  assert.equal(full.prompts.length, 24);
+  assert.ok(full.prompts.every(p => p.text !== "yes"));
+
+  // Stratified budget case: caps cleanly while spanning all 6 months chronologically
+  const compact = buildLlmDigest(stats, { maxPromptChars: 700, maxPrompts: 12 });
+  assert.equal(compact.sampling.strategy, "stratified");
+  assert.ok(compact.prompts.length <= 12);
+  assert.ok(compact.sampling.charCount <= 700);
+  const monthsCovered = new Set(compact.prompts.map(p => p.date.slice(0, 7)));
+  assert.equal(monthsCovered.size, 6);
+  // Deterministic and chronological
+  const compact2 = buildLlmDigest(stats, { maxPromptChars: 700, maxPrompts: 12 });
+  assert.deepEqual(compact, compact2);
+  for (let i = 1; i < compact.prompts.length; i++) {
+    assert.ok(compact.prompts[i].date >= compact.prompts[i - 1].date);
+  }
 });
