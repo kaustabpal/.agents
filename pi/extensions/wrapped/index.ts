@@ -110,6 +110,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
     let lastTick = Date.now();
     let slideEnteredAt = Date.now();
     let aiAbort: AbortController | undefined;
+    let remixNonce = 0;
     let notice = "";
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -135,12 +136,16 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       aiAbort?.abort();
       const controller = new AbortController();
       aiAbort = controller;
+      const prevHero = storyState.story.hero;
+      const remixOpts = fresh
+        ? { avoidMotif: prevHero?.motif, avoidPalette: prevHero?.palette, remixNonce: ++remixNonce }
+        : {};
       storyState.status = "loading";
       storyState.evidence = false;
       scrollOffset = 0;
       tui.requestRender();
 
-      void rollCard(ctx, stats, fallback, controller.signal, fresh)
+      void rollCard(ctx, stats, fallback, controller.signal, fresh, remixOpts)
         .then((story) => {
           if (controller.signal.aborted) return;
           storyState.story = story;

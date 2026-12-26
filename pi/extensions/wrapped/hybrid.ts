@@ -4,37 +4,41 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import { ALL_MOTIFS, ALL_PALETTES } from "./avatar.js";
 import { clean } from "./analyzer.js";
 import { buildLlmDigest } from "./digest.js";
 import type { ArtMotif, ArtPalette, Card, Hero, WrappedStats, WrappedStory } from "./types.js";
 
 const CACHE_SCHEMA = "card-v5";
 
-const VALID_MOTIFS: readonly ArtMotif[] = ["cathedral", "astrolabe", "topography", "lattice", "vortex", "horizon"];
-const VALID_PALETTES: readonly ArtPalette[] = ["cyberpunk", "solar-noir", "jade-circuit", "ultraviolet", "glacial-forge"];
-
 const SYSTEM_PROMPT = `You are designing a collectible, publicly shareable 2-sided trading card summarizing a software engineer's year working with Pi (a coding agent).
-You are given lightweight session metadata and scrubbed excerpts of their user prompts from the year.
+You are given lightweight session metadata, scrubbed excerpts of their user prompts from the year, and a curated shortlist of visual motifs and palettes seeded uniquely for this user.
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact shape:
 {
   "archetype": "Grounded 2-3 word software engineering archetype title (max 22 chars, inspired by 16Personalities adapted strictly to engineering — e.g. Systems Architect, Systems Logician, Rapid Prototyper, Iterative Tinkerer, Performance Engineer, Interface Craftsman, Infrastructure Builder, Edge-Case Auditor, Pragmatic Shipper, First-Principles Dev, Debugging Strategist)",
   "description": "A crisp, publicly shareable 2-sentence portrait strictly in second person ('you' / 'your', never 'they' / 'their') describing WHO this engineer is: how they think, how they work, their core engineering strengths, and what makes their approach distinctive (115 to 175 chars total, complete sentences). NEVER mention specific projects, products, repos, posts, extensions, tools, or topics they worked on.",
-  "motif": "one of: cathedral | astrolabe | topography | lattice | vortex | horizon",
-  "palette": "one of: cyberpunk | solar-noir | jade-circuit | ultraviolet | glacial-forge",
+  "motif": "choose one from candidateMotifs in the user payload",
+  "palette": "choose one from candidatePalettes in the user payload",
   "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 }
 }
 
 Strict rules:
 - Stay 100% grounded in software engineering. NEVER use fantasy, mystical, or gaming titles like Alchemist, Wizard, Mage, Sorcerer, Oracle, Weaver, Ninja, Samurai, Paladin, Hero, or Sage.
 - Keep ALL card text strictly share-safe and project-agnostic: describe the engineer's mindset, habits, strengths, and working style — NEVER mention specific projects, repos, products, companies, blog posts, extensions, file names, or subject domains that could reveal what they are working on.
-- Choose "motif" to match the archetype's visual character:
-  - "cathedral": towering geometric monoliths & stepped structures (architects, systems/infra builders)
-  - "astrolabe": precision orbital rings & geometric core (logicians, analysts, debuggers)
-  - "topography": dramatic mountain ridges, sky & luminous contour lines (explorers, tinkerers, researchers)
-  - "lattice": faceted geometric crystal planes & sharp seams (craftsmen, refactorers, performance engineers)
-  - "vortex": sculptural swirling aurora ribbons & energy eye (rapid prototypers, experimenters)
-  - "horizon": ringed cyber-sun over reflective perspective grid waters (strategists, shippers, product engineers)
-- Choose "palette" to complement the archetype ("cyberpunk" is our flagship electric cyan/magenta/lime palette; "solar-noir", "jade-circuit", "ultraviolet", and "glacial-forge" provide distinct collector moods).
+- ALWAYS pick "motif" from the user payload's candidateMotifs and "palette" from candidatePalettes so different users get truly unique cards.
+- Visual motif reference:
+  - "cathedral": stepped monolithic spires & eclipse halo
+  - "astrolabe": tilted celestial orbital rings & geometric core
+  - "topography": ridged mountain ranges & glowing elevation isolines
+  - "lattice": faceted stained-glass Voronoi geometry
+  - "vortex": silky domain-warped aurora ribbons
+  - "horizon": ringed cyber-sun over reflective perspective grid waters
+  - "circuit": silicon processor die & radiating octilinear PCB bus traces
+  - "wavefield": sculptural 3D harmonic interference wave ridges
+  - "portal": infinite recursive perspective polygon tunnel
+  - "constellation": luminous network graph topology over deep-space nebula
+  - "monolith": colossal tilted obsidian slab with volumetric god-rays & glyphs
+  - "prism": glass wedge splitting starlight into spectral refraction beams
 - Ground every trait in patterns across the prompts and telemetry without quoting or naming private work.
 - Use plain ASCII punctuation only (no emojis, no curly quotes).`;
 
@@ -54,11 +58,37 @@ function topHours(hist: number[]): string[] {
     .map(h => `${String(h.hour).padStart(2, "0")}:00 (${h.count})`);
 }
 
-export function buildCardPrompt(stats: WrappedStats, hero: Hero): string {
+export interface RemixOptions {
+  avoidMotif?: ArtMotif;
+  avoidPalette?: ArtPalette;
+  remixNonce?: number;
+}
+
+function pickSeededSubset<T>(items: readonly T[], count: number, seed: number, exclude?: T): T[] {
+  const pool = exclude ? items.filter(x => x !== exclude) : items.slice();
+  // Deterministic Fisher-Yates shuffle seeded by user fingerprint + remix nonce
+  let s = (seed || 0x9e3779b9) >>> 0;
+  const next = () => ((s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length));
+}
+
+export function buildCardPrompt(stats: WrappedStats, hero: Hero, remix: RemixOptions = {}): string {
   const digest = buildLlmDigest(stats, { maxPromptChars: 28_000, maxPrompts: 240 });
   const meta = digest.metadata;
+  const nonce = remix.remixNonce ?? 0;
+  const motifSeed = (hero.seed ^ Math.imul(nonce + 1, 0x85ebca6b)) >>> 0;
+  const paletteSeed = (hero.seed ^ Math.imul(nonce + 7, 0xc2b2ae35)) >>> 0;
+  const candidateMotifs = pickSeededSubset(ALL_MOTIFS, 3, motifSeed, remix.avoidMotif);
+  const candidatePalettes = pickSeededSubset(ALL_PALETTES, 3, paletteSeed, remix.avoidPalette);
+
   const payload = {
     year: stats.scopeLabel,
+    candidateMotifs,
+    candidatePalettes,
     counts: {
       ...digest.counts,
       level: hero.level,
@@ -170,12 +200,12 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
   );
 
   const motifRaw = typeof data?.motif === "string" ? data.motif.trim().toLowerCase() : "";
-  const motif: ArtMotif = (VALID_MOTIFS as readonly string[]).includes(motifRaw)
+  const motif: ArtMotif = (ALL_MOTIFS as readonly string[]).includes(motifRaw)
     ? (motifRaw as ArtMotif)
     : (localHero?.motif ?? "cathedral");
 
   const paletteRaw = typeof data?.palette === "string" ? data.palette.trim().toLowerCase() : "";
-  const palette: ArtPalette = (VALID_PALETTES as readonly string[]).includes(paletteRaw)
+  const palette: ArtPalette = (ALL_PALETTES as readonly string[]).includes(paletteRaw)
     ? (paletteRaw as ArtPalette)
     : (localHero?.palette ?? "cyberpunk");
 
@@ -291,6 +321,7 @@ export async function rollCard(
   local: WrappedStory,
   signal: AbortSignal,
   fresh = false,
+  remix: RemixOptions = {},
 ): Promise<WrappedStory> {
   const { model, modelRegistry } = ctx;
   if (!local.hero || !model) throw new Error("No active model");
@@ -306,7 +337,7 @@ export async function rollCard(
     model,
     {
       systemPrompt: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildCardPrompt(stats, local.hero), timestamp: Date.now() }],
+      messages: [{ role: "user", content: buildCardPrompt(stats, local.hero, remix), timestamp: Date.now() }],
     },
     { signal, cacheRetention: "none", sessionId: uuidv7(), maxTokens: 4096 },
   );
@@ -316,6 +347,15 @@ export async function rollCard(
 
   const text = response.content.map(b => (b.type === "text" ? b.text : "")).join("");
   const validated = parseCardJson(text, local);
+  // Guarantee remix actually changes the visual world if the model ignored the shortlist.
+  if (fresh && remix.avoidMotif && validated.motif === remix.avoidMotif) {
+    const fallbackMotifs = pickSeededSubset(ALL_MOTIFS, 1, (local.hero.seed ^ ((remix.remixNonce ?? 1) * 2654435761)) >>> 0, remix.avoidMotif);
+    validated.motif = fallbackMotifs[0];
+  }
+  if (fresh && remix.avoidPalette && validated.palette === remix.avoidPalette) {
+    const fallbackPalettes = pickSeededSubset(ALL_PALETTES, 1, (local.hero.seed ^ ((remix.remixNonce ?? 1) * 1597334677)) >>> 0, remix.avoidPalette);
+    validated.palette = fallbackPalettes[0];
+  }
   keepCard(stats, validated, model.provider, model.id);
   return applyCard(local, JSON.stringify(validated), modelName);
 }

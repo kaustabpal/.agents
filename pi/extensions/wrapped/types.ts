@@ -147,8 +147,33 @@ export interface WrappedStory {
   modelName?: string;
 }
 
-export type ArtMotif = "cathedral" | "astrolabe" | "topography" | "lattice" | "vortex" | "horizon";
-export type ArtPalette = "cyberpunk" | "solar-noir" | "jade-circuit" | "ultraviolet" | "glacial-forge";
+export type ArtMotif =
+  | "cathedral"
+  | "astrolabe"
+  | "topography"
+  | "lattice"
+  | "vortex"
+  | "horizon"
+  | "circuit"
+  | "wavefield"
+  | "portal"
+  | "constellation"
+  | "monolith"
+  | "prism";
+
+export type ArtPalette =
+  | "cyberpunk"
+  | "solar-noir"
+  | "jade-circuit"
+  | "ultraviolet"
+  | "glacial-forge"
+  | "crimson-protocol"
+  | "acid-matrix"
+  | "cobalt-gold"
+  | "ember-rose"
+  | "monochrome-chrome"
+  | "sunset-synth"
+  | "bioluminescent";
 
 export interface Hero {
   art: ArtStats;

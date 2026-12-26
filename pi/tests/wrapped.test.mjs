@@ -283,9 +283,28 @@ test("rollCard synthesizes 2-sided trading card from cached digest, caches by fi
   assert.deepEqual((await rollCard(ctx, stats, local, signal)).hero, ai.hero);
   assert.equal(calls, 1);
 
-  // Remix (fresh=true) triggers a fresh model call
-  await rollCard(ctx, stats, local, signal, true);
+  // Remix (fresh=true) with avoidMotif/avoidPalette guarantees a fresh motif & palette even if the model repeats
+  const remixed = await rollCard(ctx, stats, local, signal, true, {
+    avoidMotif: ai.hero.motif,
+    avoidPalette: ai.hero.palette,
+    remixNonce: 1,
+  });
   assert.equal(calls, 2);
+  assert.notEqual(remixed.hero.motif, ai.hero.motif);
+  assert.notEqual(remixed.hero.palette, ai.hero.palette);
+
+  // Across 100 distinct user seeds, candidateMotifs and candidatePalettes cover all 12 motifs & 12 palettes
+  const seenMotifs = new Set();
+  const seenPalettes = new Set();
+  for (let u = 1; u <= 100; u++) {
+    const p = JSON.parse(buildCardPrompt(stats, { ...local.hero, seed: (u * 2654435761) >>> 0 }));
+    assert.equal(p.candidateMotifs.length, 3);
+    assert.equal(p.candidatePalettes.length, 3);
+    for (const m of p.candidateMotifs) seenMotifs.add(m);
+    for (const pal of p.candidatePalettes) seenPalettes.add(pal);
+  }
+  assert.equal(seenMotifs.size, 12);
+  assert.equal(seenPalettes.size, 12);
 
   // PNG export front & procedural back both render 1080x1500 and are visually distinct
   const frontPng = cardPng(stats, ai.hero, false);
