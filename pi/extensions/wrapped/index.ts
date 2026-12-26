@@ -1,4 +1,4 @@
-import { copyToClipboard, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { analyzePiSessions } from "./analyzer.js";
 import { getPalette, type RGB3 } from "./avatar.js";
@@ -199,13 +199,6 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       tui.requestRender();
     };
 
-    const doCopy = () => {
-      const card = buildShareCard(stats, storyState.story);
-      void copyToClipboard(card)
-        .then(() => flash("Copied Wrapped card to clipboard"))
-        .catch((err: unknown) => flash(`Copy failed: ${err instanceof Error ? err.message : String(err)}`));
-    };
-
     return {
       invalidate() {},
       render(width) {
@@ -278,7 +271,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         footerRow = out.length;
         const controls = isLoading
           ? `Generating with ${modelLabel || "active model"} · Esc cancel`
-          : (slide ? "Space front" : "Space back") + " · S save · V video · R remix · C copy · Esc close";
+          : (slide ? "Space front" : "Space back") + " · S save · V video · R remix · Esc close";
         const statusLine = exportStatus
           ? "  " + theme.fg("accent", `◆ ${exportStatus}`)
           : notice
@@ -364,9 +357,6 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           lastTick = Date.now();
           tui.requestRender();
           return;
-        }
-        if (key === "c" || key === "C") {
-          return doCopy();
         }
         if (key === "r" || key === "R") {
           runCardGeneration(true);
