@@ -1,15 +1,29 @@
 import { crc32, deflateSync } from "node:zlib";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Resvg } from "@resvg/resvg-js";
 import { getPalette, type RGB3 } from "./avatar.js";
 import { behavior } from "./behavior.js";
-import { drawVectorText, measureVectorText, wrapVectorText } from "./font.js";
 import { H as ART_H, portrait, W as ART_W } from "./portrait.js";
 import type { Card, Hero, WrappedStats } from "./types.js";
 
 const CARD_W = 1080;
 const CARD_H = 1500;
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const FONTS_DIR = join(HERE, "fonts");
+const FONT_FILES = [
+  "SairaCondensed-Bold.ttf",
+  "SairaCondensed-SemiBold.ttf",
+  "SairaCondensed-Medium.ttf",
+  "Saira-SemiBold.ttf",
+  "Saira-Medium.ttf",
+  "Saira-Regular.ttf",
+]
+  .map(f => join(FONTS_DIR, f))
+  .filter(p => existsSync(p));
 
 export function formatCompactTokens(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -29,6 +43,41 @@ export function formatBorderStats(stats: WrappedStats): string {
   return parts.join(" · ");
 }
 
+function rgbCss(c: RGB3, alpha = 1): string {
+  return alpha >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+}
+
+function escXml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
+  const words = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[—–]/g, "-").split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (next.length <= maxChars || !cur) {
+      cur = next;
+    } else {
+      lines.push(cur);
+      if (lines.length >= maxLines) {
+        lines[maxLines - 1] = lines[maxLines - 1].replace(/[.,;:!?-]+$/, "") + "...";
+        return lines;
+      }
+      cur = word;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, maxLines);
+}
+
 function chunk(name: string, data: Buffer) {
   const out = Buffer.alloc(12 + data.length);
   out.writeUInt32BE(data.length);
@@ -38,506 +87,281 @@ function chunk(name: string, data: Buffer) {
   return out;
 }
 
-function encodeRgbPng(width: number, height: number, rgb: Uint8Array): Buffer {
+function encodeRawArtPng(art: Uint32Array, width: number, height: number): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
   header[9] = 2;
   const raw = Buffer.alloc(height * (width * 3 + 1));
-  const rowBytes = width * 3;
+  let pos = 0;
   for (let y = 0; y < height; y++) {
-    const dst = y * (rowBytes + 1);
-    raw[dst] = 0;
-    raw.set(rgb.subarray(y * rowBytes, (y + 1) * rowBytes), dst + 1);
+    raw[pos++] = 0;
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const c = art[row + x];
+      raw[pos++] = (c >> 16) & 255;
+      raw[pos++] = (c >> 8) & 255;
+      raw[pos++] = c & 255;
+    }
   }
   return Buffer.concat([
     Buffer.from("89504e470d0a1a0a", "hex"),
     chunk("IHDR", header),
-    chunk("IDAT", deflateSync(raw, { level: 6 })),
+    chunk("IDAT", deflateSync(raw, { level: 3 })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
 
-function clamp01(v: number): number {
-  return v <= 0 ? 0 : v >= 1 ? 1 : v;
-}
-
-function clampByte(v: number): number {
-  return v <= 0 ? 0 : v >= 255 ? 255 : v;
-}
-
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp01((x - e0) / (e1 - e0));
-  return t * t * (3 - 2 * t);
-}
-
-function blendPx(buf: Uint8Array, o: number, r: number, g: number, b: number, a: number): void {
-  if (a <= 0) return;
-  const cr = clampByte(r);
-  const cg = clampByte(g);
-  const cb = clampByte(b);
-  if (a >= 1) {
-    buf[o] = cr;
-    buf[o + 1] = cg;
-    buf[o + 2] = cb;
-    return;
+function buildBarcodeSvg(seed: number, x0: number, y: number, maxW: number, color: string): string {
+  const rects: string[] = [];
+  let x = x0;
+  for (let i = 0; i < 28 && x + 4 < x0 + maxW; i++) {
+    const bit = ((seed >>> (i % 30)) ^ (i * 7)) & 3;
+    const w = bit === 0 ? 4 : bit === 1 ? 2 : 3;
+    const op = bit === 2 ? "0.42" : "0.86";
+    rects.push(`<rect x="${x}" y="${y}" width="${w}" height="10" fill="${color}" opacity="${op}"/>`);
+    x += 6;
   }
-  const inv = 1 - a;
-  buf[o] = clampByte(buf[o] * inv + cr * a);
-  buf[o + 1] = clampByte(buf[o + 1] * inv + cg * a);
-  buf[o + 2] = clampByte(buf[o + 2] * inv + cb * a);
+  return rects.join("");
 }
 
-function sdfRoundRect(px: number, py: number, cx: number, cy: number, hw: number, hh: number, r: number): number {
-  const qx = Math.abs(px - cx) - hw + r;
-  const qy = Math.abs(py - cy) - hh + r;
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
-}
-
-function fillPolygon(rgb: Uint8Array, pts: readonly (readonly [number, number])[], color: RGB3, alpha = 1): void {
-  let minX = CARD_W, maxX = 0, minY = CARD_H, maxY = 0;
-  for (const [px, py] of pts) {
-    if (px < minX) minX = px;
-    if (px > maxX) maxX = px;
-    if (py < minY) minY = py;
-    if (py > maxY) maxY = py;
-  }
-  const x0 = Math.max(0, Math.floor(minX) - 1);
-  const x1 = Math.min(CARD_W - 1, Math.ceil(maxX) + 1);
-  const y0 = Math.max(0, Math.floor(minY) - 1);
-  const y1 = Math.min(CARD_H - 1, Math.ceil(maxY) + 1);
-  const n = pts.length;
-
-  // 2x2 subpixel supersampling for razor-sharp anti-aliased diagonal polygon edges
-  const offsets = [0.25, 0.75];
-  for (let y = y0; y <= y1; y++) {
-    const rowOff = y * CARD_W * 3;
-    for (let x = x0; x <= x1; x++) {
-      let hits = 0;
-      for (const oy of offsets) {
-        const sy = y + oy;
-        for (const ox of offsets) {
-          const sx = x + ox;
-          let inside = false;
-          for (let i = 0, j = n - 1; i < n; j = i++) {
-            const xi = pts[i][0], yi = pts[i][1];
-            const xj = pts[j][0], yj = pts[j][1];
-            if ((yi > sy) !== (yj > sy) && sx < ((xj - xi) * (sy - yi)) / (yj - yi) + xi) {
-              inside = !inside;
-            }
-          }
-          if (inside) hits++;
-        }
-      }
-      if (hits > 0) {
-        blendPx(rgb, rowOff + x * 3, color[0], color[1], color[2], (hits / 4) * alpha);
-      }
-    }
-  }
-}
-
-function fillRect(rgb: Uint8Array, x: number, y: number, w: number, h: number, color: RGB3, alpha = 1): void {
-  const x0 = Math.max(0, Math.floor(x));
-  const y0 = Math.max(0, Math.floor(y));
-  const x1 = Math.min(CARD_W, Math.ceil(x + w));
-  const y1 = Math.min(CARD_H, Math.ceil(y + h));
-  for (let py = y0; py < y1; py++) {
-    const rowOff = py * CARD_W * 3;
-    for (let px = x0; px < x1; px++) {
-      blendPx(rgb, rowOff + px * 3, color[0], color[1], color[2], alpha);
-    }
-  }
-}
-
-function upsampleArt(art: Uint32Array, srcW: number, srcH: number, dstW: number, dstH: number, rgb: Uint8Array): void {
-  const xRatio = (srcW - 1) / Math.max(1, dstW - 1);
-  const yRatio = (srcH - 1) / Math.max(1, dstH - 1);
-  for (let y = 0; y < dstH; y++) {
-    const sy = y * yRatio;
-    const y0 = Math.floor(sy);
-    const y1 = Math.min(srcH - 1, y0 + 1);
-    const fy = sy - y0;
-    const row0 = y0 * srcW;
-    const row1 = y1 * srcW;
-    const outRow = y * dstW * 3;
-    for (let x = 0; x < dstW; x++) {
-      const sx = x * xRatio;
-      const x0 = Math.floor(sx);
-      const x1 = Math.min(srcW - 1, x0 + 1);
-      const fx = sx - x0;
-
-      const c00 = art[row0 + x0];
-      const c10 = art[row0 + x1];
-      const c01 = art[row1 + x0];
-      const c11 = art[row1 + x1];
-
-      const w00 = (1 - fx) * (1 - fy);
-      const w10 = fx * (1 - fy);
-      const w01 = (1 - fx) * fy;
-      const w11 = fx * fy;
-
-      const o = outRow + x * 3;
-      rgb[o] = ((c00 >> 16) & 255) * w00 + ((c10 >> 16) & 255) * w10 + ((c01 >> 16) & 255) * w01 + ((c11 >> 16) & 255) * w11;
-      rgb[o + 1] = ((c00 >> 8) & 255) * w00 + ((c10 >> 8) & 255) * w10 + ((c01 >> 8) & 255) * w01 + ((c11 >> 8) & 255) * w11;
-      rgb[o + 2] = (c00 & 255) * w00 + (c10 & 255) * w10 + (c01 & 255) * w01 + (c11 & 255) * w11;
-    }
-  }
-}
-
-function drawCyberReticle(rgb: Uint8Array, cx: number, cy: number, size: number, color: RGB3, alpha = 0.85): void {
+function buildReticleSvg(cx: number, cy: number, size: number, color: string): string {
   const h = size / 2;
-  const arm = size * 0.32;
-  const t = 3;
-  // Four corner L-brackets + tiny center square (echoing Cyberpunk TCG bottom emblem)
-  fillRect(rgb, cx - h, cy - h, arm, t, color, alpha);
-  fillRect(rgb, cx - h, cy - h, t, arm, color, alpha);
-  fillRect(rgb, cx + h - arm, cy - h, arm, t, color, alpha);
-  fillRect(rgb, cx + h - t, cy - h, t, arm, color, alpha);
-  fillRect(rgb, cx - h, cy + h - t, arm, t, color, alpha);
-  fillRect(rgb, cx - h, cy + h - arm, t, arm, color, alpha);
-  fillRect(rgb, cx + h - arm, cy + h - t, arm, t, color, alpha);
-  fillRect(rgb, cx + h - t, cy + h - arm, t, arm, color, alpha);
-  fillRect(rgb, cx - 4, cy - 4, 8, 8, color, alpha * 0.9);
+  const arm = size * 0.34;
+  const t = 2.8;
+  return [
+    `<rect x="${cx - h}" y="${cy - h}" width="${arm}" height="${t}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx - h}" y="${cy - h}" width="${t}" height="${arm}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx + h - arm}" y="${cy - h}" width="${arm}" height="${t}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx + h - t}" y="${cy - h}" width="${t}" height="${arm}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx - h}" y="${cy + h - t}" width="${arm}" height="${t}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx - h}" y="${cy + h - arm}" width="${t}" height="${arm}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx + h - arm}" y="${cy + h - t}" width="${arm}" height="${t}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx + h - t}" y="${cy + h - arm}" width="${t}" height="${arm}" fill="${color}" opacity="0.85"/>`,
+    `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" fill="${color}" opacity="0.9"/>`,
+  ].join("");
 }
 
-function renderFrontCard(stats: WrappedStats, hero: Hero): Uint8Array {
+function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): string {
   const pal = getPalette(hero.palette);
-  const rgb = new Uint8Array(CARD_W * CARD_H * 3);
-  const art = portrait(hero);
-  upsampleArt(art, ART_W, ART_H, CARD_W, CARD_H, rgb);
+  const cVoid = rgbCss(pal.void);
+  const cPrimary = rgbCss(pal.primary);
+  const cAccent = rgbCss(pal.accent);
+  const cHighlight = rgbCss(pal.highlight);
 
-  // Full-bleed edge-to-edge card silhouette + soft top & lower reading scrims (Cyberpunk TCG style!)
-  const outerR = 54;
-  for (let y = 0; y < CARD_H; y++) {
-    const v = y / CARD_H;
-    const rowOff = y * CARD_W * 3;
-    const topScrim = (1 - smoothstep(0.0, 0.24, v)) * 0.62;
-    const botScrim = smoothstep(0.64, 0.94, v) * 0.78;
-    for (let x = 0; x < CARD_W; x++) {
-      const o = rowOff + x * 3;
-      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 8, CARD_H / 2 - 8, outerR);
-      if (dOuter > 1.5) {
-        rgb[o] = 4;
-        rgb[o + 1] = 6;
-        rgb[o + 2] = 14;
-        continue;
-      }
-
-      // Subtle holographic foil sweep
-      const diag = (x / CARD_W) * 1.15 + v * 0.65;
-      const foil = Math.pow(0.5 + 0.5 * Math.sin(diag * 7.2 + (hero.seed % 17)), 6) * 0.06;
-      if (foil > 0.005) {
-        blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], foil);
-      }
-      if (topScrim > 0.001) {
-        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], topScrim);
-      }
-      if (botScrim > 0.001) {
-        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], botScrim);
-      }
-      if (dOuter > -2.5) {
-        const rimGlow = 1 - smoothstep(0, 2.5, Math.abs(dOuter + 0.8));
-        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], rimGlow * 0.45);
-        const edgeA = 1 - smoothstep(-0.8, 1.5, dOuter);
-        if (edgeA < 1) blendPx(rgb, o, 4, 6, 14, 1 - edgeA);
-      }
-    }
-  }
-
-  // --- TOP CYBERPUNK TCG HUD RAIL ---
-  // Thick stepped 45-degree chamfered corner bracket on top-left (echoing Rebecca & Lucyna cards!)
-  fillPolygon(rgb, [
-    [54, 244], [54, 152], [154, 52], [296, 52],
-    [282, 68], [162, 68], [72, 158], [72, 226],
-  ], pal.primary, 0.96);
-
-  // Connecting top hairline extending across to top-right badge
-  fillRect(rgb, 286, 58, 520, 4, pal.primary, 0.82);
-
-  // Top-right solid trapezoidal badge ("PI WRAPPED · 2026" — echoing "LEGEND" tab!)
+  const title = (hero.personality || hero.name).toUpperCase();
+  const titleSize = title.length <= 15 ? 98 : title.length <= 19 ? 86 : 74;
+  const subLabel = `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`;
   const badgeText = `PI WRAPPED · ${stats.scopeLabel}`;
-  const badgeW = Math.max(250, measureVectorText(badgeText, 21, 0.09, 0.92) + 56);
+  const badgeW = Math.max(244, badgeText.length * 14 + 54);
   const bx1 = CARD_W - 46;
   const bx0 = bx1 - badgeW;
-  fillPolygon(rgb, [
-    [bx0 + 18, 44], [bx1 - 16, 44], [bx1, 60],
-    [bx1, 84], [bx0, 84], [bx0, 62],
-  ], pal.primary, 0.96);
-  drawVectorText(rgb, CARD_W, CARD_H, badgeText, (bx0 + bx1) / 2, 55, {
-    size: 21,
-    weight: 2.0,
-    tracking: 0.09,
-    scaleX: 0.92,
-    color: pal.void,
-    align: "center",
-  });
 
-  // Subtle vertical right-edge HUD rail with stepped cyber notch
-  fillRect(rgb, CARD_W - 48, 102, 3, 290, pal.primary, 0.34);
-  fillPolygon(rgb, [
-    [CARD_W - 48, 392], [CARD_W - 38, 404], [CARD_W - 38, 590], [CARD_W - 48, 602],
-    [CARD_W - 45, 602], [CARD_W - 35, 590], [CARD_W - 35, 404], [CARD_W - 45, 392],
-  ], pal.primary, 0.34);
-  fillRect(rgb, CARD_W - 48, 602, 3, 748, pal.primary, 0.22);
-
-  // Subtle vertical left-edge HUD rail below the top-left bracket
-  fillRect(rgb, 56, 260, 3, 1018, pal.primary, 0.24);
-
-  // --- HUGE BOLD CONDENSED UPPERCASE ENGINEERING ARCHETYPE TITLE (like LUCYNA KUSHINADA / REBECCA!) ---
-  const title = (hero.personality || hero.name).toUpperCase();
-  let titleSize = 90;
-  const titleScaleX = 0.80;
-  const maxTitleW = CARD_W - 196;
-  while (titleSize > 48 && measureVectorText(title, titleSize, 0.07, titleScaleX) > maxTitleW) {
-    titleSize -= 3;
-  }
-  drawVectorText(rgb, CARD_W, CARD_H, title, CARD_W / 2, 118, {
-    size: titleSize,
-    weight: Math.max(4.4, titleSize * 0.078),
-    tracking: 0.07,
-    scaleX: titleScaleX,
-    color: [252, 254, 255],
-    align: "center",
-    shadow: true,
-  });
-
-  // Clean understated technical subtitle right beneath the title
-  const subLabel = `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`;
-  drawVectorText(rgb, CARD_W, CARD_H, subLabel, CARD_W / 2, 126 + titleSize * 1.04, {
-    size: 22,
-    weight: 1.5,
-    tracking: 0.16,
-    scaleX: 0.92,
-    color: pal.highlight,
-    alpha: 0.78,
-    align: "center",
-    shadow: true,
-  });
-
-  // --- LOWER-LEFT EDITORIAL DESCRIPTION BLOCK (echoing "OVERCLOCKING" + text on Lucyna!) ---
-  const descLeft = 86;
-  const descMaxW = CARD_W - 172;
   const desc = hero.description || hero.tagline;
-  const paraLines = wrapVectorText(desc, descMaxW, 31, 0.046, 4, 0.96);
-  const paraLineStep = 47;
-  const paraBlockH = Math.max(1, paraLines.length) * paraLineStep;
-  const paraTopY = 1316 - paraBlockH;
+  const paraLines = wrapLines(desc, 58, 4);
+  const paraLineStep = 44;
+  const paraTopY = 1326 - paraLines.length * paraLineStep;
+  const tagY = paraTopY - 84;
 
-  // Compact chamfered dark pill tag with glowing accent stripe ("PROFILE")
-  const tagY = paraTopY - 56;
-  const tagText = "PROFILE";
-  const tagW = measureVectorText(tagText, 20, 0.14, 0.92) + 46;
-  fillPolygon(rgb, [
-    [descLeft, tagY], [descLeft + tagW - 14, tagY], [descLeft + tagW, tagY + 14],
-    [descLeft + tagW, tagY + 38], [descLeft, tagY + 38],
-  ], pal.void, 0.88);
-  fillRect(rgb, descLeft, tagY, 7, 38, pal.primary, 0.98);
-  // Subtle top/bottom hairline on tag
-  fillRect(rgb, descLeft + 7, tagY, tagW - 21, 2, pal.primary, 0.55);
-  fillRect(rgb, descLeft + 7, tagY + 36, tagW - 7, 2, pal.primary, 0.35);
-  drawVectorText(rgb, CARD_W, CARD_H, tagText, descLeft + 22, tagY + 11, {
-    size: 20,
-    weight: 1.8,
-    tracking: 0.14,
-    scaleX: 0.92,
-    color: pal.primary,
-    align: "left",
-  });
-
-  // Clean left-aligned archetype paragraph floating over the dark-scrimmed lower art
-  for (let i = 0; i < paraLines.length; i++) {
-    drawVectorText(rgb, CARD_W, CARD_H, paraLines[i], descLeft, paraTopY + i * paraLineStep, {
-      size: 31,
-      weight: 2.0,
-      tracking: 0.046,
-      scaleX: 0.96,
-      color: [248, 252, 255],
-      alpha: 0.96,
-      align: "left",
-      shadow: true,
-    });
-  }
-
-  // --- BOTTOM CYBERPUNK TCG COLLECTOR STRIP (echoing N001 / WEIRDCO + barcode + reticle + imprint!) ---
-  // Bottom-left angled accent slash tab ("2026")
   const footY = 1384;
-  fillPolygon(rgb, [
-    [54, footY - 12], [128, footY - 12], [164, footY + 42], [90, footY + 42],
-  ], pal.accent, 0.98);
-  drawVectorText(rgb, CARD_W, CARD_H, stats.scopeLabel, 108, footY + 6, {
-    size: 22,
-    weight: 2.2,
-    tracking: 0.06,
-    scaleX: 0.86,
-    color: pal.void,
-    align: "center",
-  });
-
-  // Chamfered edition serial ribbon right beside the slash tab ("#EDITION")
   const edText = `#${hero.edition}`;
-  const edW = Math.max(158, measureVectorText(edText, 19, 0.10, 0.92) + 40);
+  const edW = Math.max(154, edText.length * 14 + 42);
   const edX0 = 148;
   const edX1 = edX0 + edW;
-  fillPolygon(rgb, [
-    [edX0, footY - 2], [edX1 - 14, footY - 2], [edX1, footY + 12],
-    [edX1, footY + 26], [edX0 + 18, footY + 26],
-  ], pal.primary, 0.95);
-  drawVectorText(rgb, CARD_W, CARD_H, edText, (edX0 + edX1) / 2 + 4, footY + 4, {
-    size: 19,
-    weight: 1.9,
-    tracking: 0.10,
-    scaleX: 0.92,
-    color: pal.void,
-    align: "center",
-  });
-
-  // Crisp micro barcode ticks directly under the edition ribbon (seeded deterministically!)
-  for (let i = 0; i < 24; i++) {
-    const bit = ((hero.seed >>> (i % 30)) ^ (i * 7)) & 3;
-    const bw = bit === 0 ? 4 : bit === 1 ? 2 : 3;
-    const bx = edX0 + 20 + i * 6;
-    if (bx + bw < edX1 - 4) {
-      fillRect(rgb, bx, footY + 31, bw, 11, pal.primary, bit === 2 ? 0.45 : 0.85);
-    }
-  }
-
-  // Bottom-center cyber reticle glyph
-  drawCyberReticle(rgb, CARD_W * 0.42, footY + 16, 28, pal.primary, 0.82);
-
-  // Bottom-right real session stats cleanly set on the bottom border line
   const statsStr = formatBorderStats(stats);
-  let statSize = 19;
-  const maxStatW = CARD_W - (CARD_W * 0.46) - 52;
-  while (statSize > 13 && measureVectorText(statsStr, statSize, 0.08, 0.92) > maxStatW) {
-    statSize -= 1;
-  }
-  drawVectorText(rgb, CARD_W, CARD_H, statsStr, CARD_W - 54, footY + 8, {
-    size: statSize,
-    weight: 1.65,
-    tracking: 0.08,
-    scaleX: 0.92,
-    color: pal.highlight,
-    alpha: 0.88,
-    align: "right",
-    shadow: true,
-  });
+  const statSize = statsStr.length > 42 ? 17 : 20;
 
-  return rgb;
+  const paraTspans = paraLines
+    .map((line, i) => `<tspan x="86" y="${paraTopY + i * paraLineStep}">${escXml(line)}</tspan>`)
+    .join("");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  <defs>
+    <clipPath id="cardClip">
+      <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54"/>
+    </clipPath>
+    <linearGradient id="topScrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${cVoid}" stop-opacity="0.76"/>
+      <stop offset="55%" stop-color="${cVoid}" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="${cVoid}" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="botScrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${cVoid}" stop-opacity="0"/>
+      <stop offset="45%" stop-color="${cVoid}" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="${cVoid}" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="foilSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${cHighlight}" stop-opacity="0.0"/>
+      <stop offset="38%" stop-color="${cHighlight}" stop-opacity="0.06"/>
+      <stop offset="52%" stop-color="${cPrimary}" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="${cHighlight}" stop-opacity="0.0"/>
+    </linearGradient>
+    <filter id="titleShadow" x="-15%" y="-25%" width="130%" height="160%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#02040a" flood-opacity="0.72"/>
+    </filter>
+    <filter id="textShadow" x="-10%" y="-20%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="#02040a" flood-opacity="0.82"/>
+    </filter>
+  </defs>
+
+  <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
+
+  <g clip-path="url(#cardClip)">
+    <image href="${artDataUri}" x="0" y="0" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/>
+    <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="url(#foilSheen)"/>
+    <rect x="0" y="0" width="${CARD_W}" height="380" fill="url(#topScrim)"/>
+    <rect x="0" y="920" width="${CARD_W}" height="580" fill="url(#botScrim)"/>
+
+    <!-- Top Cyberpunk TCG HUD rail -->
+    <polygon points="54,236 54,152 154,52 294,52 280,66 160,66 70,156 70,220" fill="${cPrimary}" opacity="0.96"/>
+    <rect x="284" y="57" width="${bx0 - 284 + 14}" height="3" fill="${cPrimary}" opacity="0.80"/>
+    <polygon points="${bx0 + 18},44 ${bx1 - 14},44 ${bx1},58 ${bx1},82 ${bx0},82 ${bx0},62" fill="${cPrimary}" opacity="0.96"/>
+    <text x="${(bx0 + bx1) / 2}" y="70" text-anchor="middle" font-family="Saira" font-weight="600" font-size="20" letter-spacing="2.2" fill="${cVoid}">${escXml(badgeText)}</text>
+
+    <!-- Subtle vertical cyber HUD rails -->
+    <rect x="56" y="252" width="2.5" height="1028" fill="${cPrimary}" opacity="0.24"/>
+    <rect x="${CARD_W - 48}" y="98" width="2.5" height="292" fill="${cPrimary}" opacity="0.34"/>
+    <polyline points="${CARD_W - 46.75},390 ${CARD_W - 37},402 ${CARD_W - 37},590 ${CARD_W - 46.75},602" fill="none" stroke="${cPrimary}" stroke-width="2.5" opacity="0.34"/>
+    <rect x="${CARD_W - 48}" y="602" width="2.5" height="750" fill="${cPrimary}" opacity="0.22"/>
+
+    <!-- Condensed bold uppercase engineering archetype title -->
+    <text x="${CARD_W / 2}" y="${194}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="${titleSize}" letter-spacing="4" fill="#ffffff" filter="url(#titleShadow)">${escXml(title)}</text>
+    <text x="${CARD_W / 2}" y="238" text-anchor="middle" font-family="Saira" font-weight="500" font-size="21" letter-spacing="5.5" fill="${cHighlight}" opacity="0.80" filter="url(#textShadow)">${escXml(subLabel)}</text>
+
+    <!-- Lower-left editorial profile tag & description paragraph -->
+    <polygon points="86,${tagY} 214,${tagY} 228,${tagY + 14} 228,${tagY + 38} 86,${tagY + 38}" fill="${cVoid}" opacity="0.86"/>
+    <rect x="86" y="${tagY}" width="6" height="38" fill="${cPrimary}"/>
+    <line x1="92" y1="${tagY + 1}" x2="214" y2="${tagY + 1}" stroke="${cPrimary}" stroke-width="1.5" opacity="0.55"/>
+    <line x1="92" y1="${tagY + 37}" x2="228" y2="${tagY + 37}" stroke="${cPrimary}" stroke-width="1.5" opacity="0.35"/>
+    <text x="108" y="${tagY + 26}" font-family="Saira" font-weight="600" font-size="19" letter-spacing="3.5" fill="${cPrimary}">PROFILE</text>
+
+    <text font-family="Saira" font-weight="400" font-size="32" fill="#f3f8ff" opacity="0.96" filter="url(#textShadow)">${paraTspans}</text>
+
+    <!-- Bottom Cyberpunk TCG collector strip -->
+    <polygon points="54,${footY - 12} 126,${footY - 12} 162,${footY + 42} 90,${footY + 42}" fill="${cAccent}"/>
+    <text x="108" y="${footY + 23}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="25" letter-spacing="1.5" fill="${cVoid}">${escXml(stats.scopeLabel)}</text>
+
+    <polygon points="${edX0},${footY - 2} ${edX1 - 14},${footY - 2} ${edX1},${footY + 12} ${edX1},${footY + 26} ${edX0 + 18},${footY + 26}" fill="${cPrimary}" opacity="0.96"/>
+    <text x="${(edX0 + edX1) / 2 + 5}" y="${footY + 19}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="19" letter-spacing="1.8" fill="${cVoid}">${escXml(edText)}</text>
+
+    ${buildBarcodeSvg(hero.seed, edX0 + 20, footY + 31, edW - 24, cPrimary)}
+    ${buildReticleSvg(CARD_W * 0.415, footY + 15, 26, cPrimary)}
+
+    <text x="${CARD_W - 54}" y="${footY + 22}" text-anchor="end" font-family="Saira" font-weight="500" font-size="${statSize}" letter-spacing="1.8" fill="${cHighlight}" opacity="0.90" filter="url(#textShadow)">${escXml(statsStr)}</text>
+  </g>
+
+  <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>
+</svg>`;
 }
 
-function renderBackCard(stats: WrappedStats, hero: Hero, swotCard?: Card): Uint8Array {
+function buildBackSvg(stats: WrappedStats, hero: Hero, swotCard?: Card): string {
   const pal = getPalette(hero.palette);
-  const rgb = new Uint8Array(CARD_W * CARD_H * 3);
+  const cVoid = rgbCss(pal.void);
+  const cDeep = rgbCss(pal.deep);
+  const cPrimary = rgbCss(pal.primary);
+  const cSecondary = rgbCss(pal.secondary);
+  const cAccent = rgbCss(pal.accent);
+  const cHighlight = rgbCss(pal.highlight);
   const card = swotCard ?? behavior(stats).card;
 
-  for (let y = 0; y < CARD_H; y++) {
-    const v = y / CARD_H;
-    const rowOff = y * CARD_W * 3;
-    for (let x = 0; x < CARD_W; x++) {
-      const u = x / CARD_W;
-      const o = rowOff + x * 3;
-      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 8, CARD_H / 2 - 8, 54);
-      if (dOuter > 1.5) {
-        rgb[o] = 4; rgb[o + 1] = 6; rgb[o + 2] = 14;
-        continue;
-      }
-      const glow = Math.exp(-Math.hypot((u - 0.5) * 1.4, v - 0.16) * 2.4) * 0.24;
-      rgb[o] = clampByte(pal.void[0] + pal.deep[0] * 0.35 + pal.primary[0] * glow);
-      rgb[o + 1] = clampByte(pal.void[1] + pal.deep[1] * 0.35 + pal.primary[1] * glow);
-      rgb[o + 2] = clampByte(pal.void[2] + pal.deep[2] * 0.35 + pal.primary[2] * glow);
-
-      if (dOuter > -2.5) {
-        const rimGlow = 1 - smoothstep(0, 2.5, Math.abs(dOuter + 0.8));
-        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], rimGlow * 0.45);
-      }
-    }
-  }
-
-  // Matching top Cyberpunk HUD rail
-  fillPolygon(rgb, [
-    [54, 146], [54, 112], [114, 52], [296, 52],
-    [282, 66], [122, 66], [68, 120], [68, 146],
-  ], pal.primary, 0.95);
-  fillRect(rgb, 286, 58, 520, 4, pal.primary, 0.78);
   const badgeText = `SWOT // ${stats.scopeLabel}`;
-  const badgeW = Math.max(220, measureVectorText(badgeText, 21, 0.09, 0.92) + 52);
+  const badgeW = Math.max(216, badgeText.length * 14 + 52);
   const bx1 = CARD_W - 46;
   const bx0 = bx1 - badgeW;
-  fillPolygon(rgb, [
-    [bx0 + 18, 44], [bx1 - 16, 44], [bx1, 60],
-    [bx1, 84], [bx0, 84], [bx0, 62],
-  ], pal.primary, 0.95);
-  drawVectorText(rgb, CARD_W, CARD_H, badgeText, (bx0 + bx1) / 2, 55, {
-    size: 21, weight: 2.0, tracking: 0.09, scaleX: 0.92, color: pal.void, align: "center",
-  });
 
-  drawVectorText(rgb, CARD_W, CARD_H, (hero.personality || hero.name).toUpperCase(), 80, 124, {
-    size: 54, weight: 3.4, tracking: 0.07, scaleX: 0.82, color: pal.highlight, align: "left",
-  });
+  const panelColors = [cPrimary, cSecondary, cAccent, cHighlight];
+  const panels = card.rows.slice(0, 4).map((row, i) => {
+    const py = 228 + i * 280;
+    const ph = 248;
+    const accent = panelColors[i];
+    const lines = wrapLines(row.text, 54, 4);
+    const tspans = lines
+      .map((line, j) => `<tspan x="114" y="${py + 106 + j * 38}">${escXml(line)}</tspan>`)
+      .join("");
+    return `
+      <polygon points="74,${py} ${CARD_W - 96},${py} ${CARD_W - 74},${py + 22} ${CARD_W - 74},${py + ph} 74,${py + ph}" fill="${cDeep}" opacity="0.72"/>
+      <rect x="74" y="${py}" width="7" height="${ph}" fill="${accent}"/>
+      <text x="114" y="${py + 52}" font-family="Saira Condensed" font-weight="700" font-size="30" letter-spacing="3" fill="${accent}">${escXml(row.label.toUpperCase())}</text>
+      <text font-family="Saira" font-weight="400" font-size="25" fill="${cHighlight}" opacity="0.93">${tspans}</text>
+    `;
+  }).join("");
 
-  const colors: RGB3[] = [pal.primary, pal.secondary, pal.accent, pal.highlight];
-  for (let i = 0; i < Math.min(4, card.rows.length); i++) {
-    const row = card.rows[i];
-    const accent = colors[i];
-    const py = 224 + i * 282;
-    const ph = 250;
-    fillPolygon(rgb, [
-      [74, py], [CARD_W - 96, py], [CARD_W - 74, py + 22],
-      [CARD_W - 74, py + ph], [74, py + ph],
-    ], pal.deep, 0.72);
-    fillRect(rgb, 74, py, 8, ph, accent, 0.95);
-    drawVectorText(rgb, CARD_W, CARD_H, row.label.toUpperCase(), 112, py + 26, {
-      size: 26, weight: 2.2, tracking: 0.12, color: accent, align: "left",
-    });
-    const lines = wrapVectorText(row.text, CARD_W - 224, 25, 0.048, 4, 0.96);
-    for (let j = 0; j < lines.length; j++) {
-      drawVectorText(rgb, CARD_W, CARD_H, lines[j], 112, py + 76 + j * 39, {
-        size: 25, weight: 1.7, tracking: 0.045, scaleX: 0.96, color: pal.highlight, alpha: 0.93, align: "left",
-      });
-    }
-  }
-
-  // Matching bottom collector strip
   const footY = 1384;
-  fillPolygon(rgb, [
-    [54, footY - 12], [128, footY - 12], [164, footY + 42], [90, footY + 42],
-  ], pal.accent, 0.98);
-  drawVectorText(rgb, CARD_W, CARD_H, stats.scopeLabel, 108, footY + 6, {
-    size: 22, weight: 2.2, tracking: 0.06, scaleX: 0.86, color: pal.void, align: "center",
-  });
   const edText = `#${hero.edition}`;
-  const edW = Math.max(158, measureVectorText(edText, 19, 0.10, 0.92) + 40);
+  const edW = Math.max(154, edText.length * 14 + 42);
   const edX0 = 148;
   const edX1 = edX0 + edW;
-  fillPolygon(rgb, [
-    [edX0, footY - 2], [edX1 - 14, footY - 2], [edX1, footY + 12],
-    [edX1, footY + 26], [edX0 + 18, footY + 26],
-  ], pal.primary, 0.95);
-  drawVectorText(rgb, CARD_W, CARD_H, edText, (edX0 + edX1) / 2 + 4, footY + 4, {
-    size: 19, weight: 1.9, tracking: 0.10, scaleX: 0.92, color: pal.void, align: "center",
-  });
   const statsStr = formatBorderStats(stats);
-  let statSize = 19;
-  const maxStatW = CARD_W - (CARD_W * 0.44) - 52;
-  while (statSize > 13 && measureVectorText(statsStr, statSize, 0.08, 0.92) > maxStatW) statSize -= 1;
-  drawVectorText(rgb, CARD_W, CARD_H, statsStr, CARD_W - 54, footY + 8, {
-    size: statSize, weight: 1.65, tracking: 0.08, scaleX: 0.92, color: pal.highlight, alpha: 0.88, align: "right",
-  });
+  const statSize = statsStr.length > 42 ? 17 : 20;
 
-  return rgb;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  <defs>
+    <clipPath id="cardClip">
+      <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54"/>
+    </clipPath>
+    <radialGradient id="backGlow" cx="50%" cy="15%" r="65%">
+      <stop offset="0%" stop-color="${cPrimary}" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="${cDeep}" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="${cVoid}" stop-opacity="1"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
+  <g clip-path="url(#cardClip)">
+    <rect width="${CARD_W}" height="${CARD_H}" fill="${cVoid}"/>
+    <rect width="${CARD_W}" height="${CARD_H}" fill="url(#backGlow)"/>
+
+    <polygon points="54,146 54,112 114,52 294,52 280,66 122,66 68,120 68,146" fill="${cPrimary}" opacity="0.96"/>
+    <rect x="284" y="57" width="${bx0 - 284 + 14}" height="3" fill="${cPrimary}" opacity="0.78"/>
+    <polygon points="${bx0 + 18},44 ${bx1 - 14},44 ${bx1},58 ${bx1},82 ${bx0},82 ${bx0},62" fill="${cPrimary}" opacity="0.96"/>
+    <text x="${(bx0 + bx1) / 2}" y="70" text-anchor="middle" font-family="Saira" font-weight="600" font-size="20" letter-spacing="2.2" fill="${cVoid}">${escXml(badgeText)}</text>
+
+    <text x="76" y="178" font-family="Saira Condensed" font-weight="700" font-size="68" letter-spacing="3" fill="#ffffff">${escXml((hero.personality || hero.name).toUpperCase())}</text>
+
+    ${panels}
+
+    <polygon points="54,${footY - 12} 126,${footY - 12} 162,${footY + 42} 90,${footY + 42}" fill="${cAccent}"/>
+    <text x="108" y="${footY + 23}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="25" letter-spacing="1.5" fill="${cVoid}">${escXml(stats.scopeLabel)}</text>
+    <polygon points="${edX0},${footY - 2} ${edX1 - 14},${footY - 2} ${edX1},${footY + 12} ${edX1},${footY + 26} ${edX0 + 18},${footY + 26}" fill="${cPrimary}" opacity="0.96"/>
+    <text x="${(edX0 + edX1) / 2 + 5}" y="${footY + 19}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="19" letter-spacing="1.8" fill="${cVoid}">${escXml(edText)}</text>
+    ${buildBarcodeSvg(hero.seed, edX0 + 20, footY + 31, edW - 24, cPrimary)}
+    <text x="${CARD_W - 54}" y="${footY + 22}" text-anchor="end" font-family="Saira" font-weight="500" font-size="${statSize}" letter-spacing="1.8" fill="${cHighlight}" opacity="0.90">${escXml(statsStr)}</text>
+  </g>
+  <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>
+</svg>`;
+}
+
+function rasterizeSvg(svg: string): Buffer {
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: "width", value: CARD_W },
+    font: {
+      fontFiles: FONT_FILES,
+      loadSystemFonts: FONT_FILES.length === 0,
+      defaultFontFamily: "Saira",
+    },
+  });
+  return Buffer.from(resvg.render().asPng());
 }
 
 export function cardPng(stats: WrappedStats, hero: Hero, back = false, swotCard?: Card): Buffer {
-  const rgb = back ? renderBackCard(stats, hero, swotCard) : renderFrontCard(stats, hero);
-  return encodeRgbPng(CARD_W, CARD_H, rgb);
+  if (back) {
+    return rasterizeSvg(buildBackSvg(stats, hero, swotCard));
+  }
+  const art = portrait(hero);
+  const artPng = encodeRawArtPng(art, ART_W, ART_H);
+  const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
+  return rasterizeSvg(buildFrontSvg(stats, hero, artDataUri));
 }
 
 export function printPng(hero: Hero): Buffer {
   const art = portrait(hero);
-  const rgb = new Uint8Array(CARD_W * CARD_H * 3);
-  upsampleArt(art, ART_W, ART_H, CARD_W, CARD_H, rgb);
-  return encodeRgbPng(CARD_W, CARD_H, rgb);
+  const artPng = encodeRawArtPng(art, ART_W, ART_H);
+  const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><image href="${artDataUri}" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/></svg>`;
+  return rasterizeSvg(svg);
 }
 
 export function saveCard(

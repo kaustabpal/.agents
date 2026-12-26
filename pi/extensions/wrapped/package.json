@@ -5,8 +5,11 @@
   "type": "module",
   "license": "MIT",
   "keywords": ["pi-package", "pi-extension", "wrapped"],
-  "files": ["*.ts", "README.md"],
+  "files": ["*.ts", "fonts/*", "README.md"],
   "pi": { "extensions": ["./index.ts"] },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",
     "@earendil-works/pi-coding-agent": "*",
