@@ -1,15 +1,14 @@
-import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
+import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { getPalette, type RGB3 } from "./avatar.js";
 import { formatBorderStats } from "./export.js";
-import { day, quote } from "./insights.js";
-import { H, portrait, W } from "./portrait.js";
+import { backPortrait, H, portrait, W } from "./portrait.js";
 import { renderShaderCanvas, type RGB, type ShaderKind, shaderRule, shimmerText } from "./shaders.js";
 import type { Hero, WrappedStats, WrappedStory } from "./types.js";
 
-export const SLIDE_TITLES = ["Card", "SWOT"] as const;
+export const SLIDE_TITLES = ["Front", "Back"] as const;
 
-export const SLIDE_SHADERS: readonly ShaderKind[] = ["foil", "plasma"];
+export const SLIDE_SHADERS: readonly ShaderKind[] = ["foil", "prism"];
 
 export const SLIDE_COUNT = SLIDE_TITLES.length;
 
@@ -37,13 +36,6 @@ function centerLine(text: string, width: number): string {
   const w = visibleWidth(clipped);
   const left = Math.max(0, Math.floor((width - w) / 2));
   return " ".repeat(left) + clipped;
-}
-
-function wrapIndented(text: string, width: number, indent = 2, colorFn?: (s: string) => string): string[] {
-  const pad = " ".repeat(indent);
-  const inner = Math.max(10, width - indent);
-  const wrapped = wrapTextWithAnsi(colorFn ? colorFn(text) : text, inner);
-  return wrapped.map((l) => pad + l);
 }
 
 function tintRgb(c: RGB3, text: string): string {
@@ -82,7 +74,7 @@ function renderLoadingSlide(opts: RenderSlideOptions): string[] {
   const phases = [
     `Analyzing ${stats.sessions} sessions · ${stats.prompts.length.toLocaleString("en-US")} prompts`,
     `Synthesizing engineering archetype with ${model}`,
-    `Composing procedural artwork & trading card`,
+    `Composing procedural front & back card artwork`,
   ];
   const phaseIdx = Math.floor(timeSec / 2.4) % phases.length;
   const dots = ".".repeat((Math.floor(timeSec * 2.5) % 3) + 1).padEnd(3, " ");
@@ -122,39 +114,45 @@ function renderLoadingSlide(opts: RenderSlideOptions): string[] {
   return lines.slice(0, bodyHeight).map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
 }
 
-// Sample the exact same focal crop (12%..76%) used in the saved PNG artwork window.
-const previews = new WeakMap<Hero, { cols: number; rows: number; colors: RGB[] }>();
-function artSampler(hero: Hero, cols: number, rows: number) {
-  const saved = previews.get(hero);
-  if (saved?.cols === cols && saved.rows === rows) {
-    return (u: number, v: number) => saved.colors[Math.floor(v * rows) * cols + Math.floor(u * cols)];
-  }
-  const pixels = portrait(hero);
-  const colors: RGB[] = [];
-  const vStart = 0.12;
-  const vSpan = 0.64;
-  for (let y = 0; y < rows; y++) {
-    const y0 = Math.floor((vStart + (y / rows) * vSpan) * H);
-    const y1 = Math.max(y0 + 1, Math.min(H, Math.floor((vStart + ((y + 1) / rows) * vSpan) * H)));
-    for (let x = 0; x < cols; x++) {
-      const x0 = Math.floor((x * W) / cols);
-      const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * W) / cols));
-      let r = 0, g = 0, b = 0;
-      for (let j = y0; j < y1; j++) {
-        for (let i = x0; i < x1; i++) {
-          const c = pixels[j * W + i];
-          r += (c >> 16) ** 2;
-          g += ((c >> 8) & 255) ** 2;
-          b += (c & 255) ** 2;
-        }
-      }
-      const n = (x1 - x0) * (y1 - y0);
-      colors.push([Math.sqrt(r / n), Math.sqrt(g / n), Math.sqrt(b / n)]);
+function makeSampler(
+  cache: WeakMap<Hero, { cols: number; rows: number; colors: RGB[] }>,
+  getPixels: (hero: Hero) => Uint32Array,
+  vStart: number,
+  vSpan: number,
+) {
+  return (hero: Hero, cols: number, rows: number) => {
+    const saved = cache.get(hero);
+    if (saved?.cols === cols && saved.rows === rows) {
+      return (u: number, v: number) => saved.colors[Math.floor(v * rows) * cols + Math.floor(u * cols)];
     }
-  }
-  previews.set(hero, { cols, rows, colors });
-  return (u: number, v: number) => colors[Math.floor(v * rows) * cols + Math.floor(u * cols)];
+    const pixels = getPixels(hero);
+    const colors: RGB[] = [];
+    for (let y = 0; y < rows; y++) {
+      const y0 = Math.floor((vStart + (y / rows) * vSpan) * H);
+      const y1 = Math.max(y0 + 1, Math.min(H, Math.floor((vStart + ((y + 1) / rows) * vSpan) * H)));
+      for (let x = 0; x < cols; x++) {
+        const x0 = Math.floor((x * W) / cols);
+        const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * W) / cols));
+        let r = 0, g = 0, b = 0;
+        for (let j = y0; j < y1; j++) {
+          for (let i = x0; i < x1; i++) {
+            const c = pixels[j * W + i];
+            r += (c >> 16) ** 2;
+            g += ((c >> 8) & 255) ** 2;
+            b += (c & 255) ** 2;
+          }
+        }
+        const n = (x1 - x0) * (y1 - y0);
+        colors.push([Math.sqrt(r / n), Math.sqrt(g / n), Math.sqrt(b / n)]);
+      }
+    }
+    cache.set(hero, { cols, rows, colors });
+    return (u: number, v: number) => colors[Math.floor(v * rows) * cols + Math.floor(u * cols)];
+  };
 }
+
+const frontArtSampler = makeSampler(new WeakMap(), portrait, 0.12, 0.64);
+const backArtSampler = makeSampler(new WeakMap(), backPortrait, 0.04, 0.92);
 
 function renderFrontSlide(opts: RenderSlideOptions): string[] {
   const { stats, state, theme, width, bodyHeight, timeSec, wipeProgress } = opts;
@@ -162,8 +160,6 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
   const pal = getPalette(h.palette);
   const title = (h.personality || h.name).toUpperCase();
 
-  // Exact 1-to-1 layout matching the saved PNG:
-  // Top breathing row -> Title + Subtitle -> Inset artwork window -> PROFILE tag + description -> Bottom breathing row
   const headerLines = [
     "",
     centerLine(shimmerText(title, timeSec, true), width),
@@ -181,9 +177,7 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
     "",
   ];
 
-  // Expand the artwork cleanly to fill available vertical space above PROFILE,
-  // while guaranteeing the full description and bottom breathing row always fit.
-  const chromeRows = headerLines.length + footerLines.length + 2; // +2 gaps around artwork
+  const chromeRows = headerLines.length + footerLines.length + 2;
   const artRows = Math.max(6, bodyHeight - chromeRows);
 
   const artPad = width >= 44 ? 2 : 0;
@@ -194,7 +188,7 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
     artRows,
     timeSec + (h.seed % 20),
     wipeProgress,
-    artSampler(h, artWidth, 2 * artRows),
+    frontArtSampler(h, artWidth, 2 * artRows),
   );
   const artBanner = rawBanner.map(line => " ".repeat(artPad) + line);
 
@@ -208,47 +202,39 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
 }
 
 function renderBackSlide(opts: RenderSlideOptions): string[] {
-  const { stats, state, width, bodyHeight, theme, timeSec, wipeProgress, revealProgress } = opts;
-  const card = state.story.cards[1];
-  const bannerRows = Math.max(2, Math.min(4, Math.floor(bodyHeight * 0.14)));
-  const banner = renderShaderCanvas("plasma", width, bannerRows, timeSec, wipeProgress);
-  const divider = shaderRule(width, timeSec, "plasma");
+  const { stats, state, theme, width, bodyHeight, timeSec, wipeProgress } = opts;
+  const h = state.story.hero!;
+  const pal = getPalette(h.palette);
 
-  const lines: string[] = [];
-  const centered = (text: string) => lines.push(centerLine(text, width));
-  const paragraph = (text: string, tone: ThemeColor) => {
-    for (const line of wrapTextWithAnsi(theme.fg(tone, text), Math.min(58, width - 4))) centered(line);
-  };
+  // Full procedural collector card back (distinct symmetric art + subtle centered PI crest caption)
+  const artPad = width >= 44 ? 2 : 0;
+  const artWidth = Math.max(16, width - artPad * 2);
+  const artRows = Math.max(8, bodyHeight - 4);
+  const rawBanner = renderShaderCanvas(
+    "prism",
+    artWidth,
+    artRows,
+    timeSec + ((h.seed ^ 0x5bd1e995) % 20),
+    wipeProgress,
+    backArtSampler(h, artWidth, 2 * artRows),
+  );
+  const artBanner = rawBanner.map(line => " ".repeat(artPad) + line);
 
-  for (const line of wrapTextWithAnsi(card.title.toUpperCase(), width - 4)) centered(shimmerText(line, timeSec));
-  if (card.intro) {
-    lines.push("");
-    paragraph(card.intro, "dim");
-  }
+  const crestLine = centerLine(
+    tintRgb(pal.primary, "◇ ") +
+    shimmerText(`PI WRAPPED // ${stats.scopeLabel}`, timeSec, true) +
+    tintRgb(pal.primary, " ◇") +
+    theme.fg("dim", `  #${h.edition}`),
+    width,
+  );
 
-  const tones: ThemeColor[] = ["accent", "thinkingText", "warning"];
-  for (const [i, row] of card.rows.entries()) {
-    lines.push("");
-    const tone = tones[i % tones.length];
-    const p = row.example;
-    if (state.evidence && p) {
-      lines.push("  " + theme.fg(tone, theme.bold(`▌ ${row.label} · ${day(p)} · ${p.project}`)));
-      lines.push(...wrapIndented(p.text ? quote(p, 240) : "No excerpt available.", width, 4, t => theme.fg("text", t)));
-    } else {
-      lines.push("  " + theme.fg(tone, theme.bold("▌ " + row.label.toUpperCase())));
-      lines.push(...wrapIndented(row.text, width, 4, t => theme.fg("text", t)));
-    }
-  }
-
-  const clampedReveal = Math.max(0, Math.min(1, revealProgress));
-  const visibleCount = clampedReveal >= 1 ? lines.length : Math.max(1, Math.ceil(lines.length * clampedReveal));
-  void stats;
   return [
-    ...banner,
-    divider,
     "",
-    ...lines.slice(0, visibleCount).map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l)),
-  ];
+    ...artBanner,
+    "",
+    crestLine,
+    "",
+  ].map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
 }
 
 export function renderSlide(opts: RenderSlideOptions): string[] {

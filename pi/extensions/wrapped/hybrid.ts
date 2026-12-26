@@ -21,19 +21,7 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
   "description": "A crisp, publicly shareable 2-sentence portrait strictly in second person ('you' / 'your', never 'they' / 'their') describing WHO this engineer is: how they think, how they work, their core engineering strengths, and what makes their approach distinctive (115 to 175 chars total, complete sentences). NEVER mention specific projects, products, repos, posts, extensions, tools, or topics they worked on.",
   "motif": "one of: cathedral | astrolabe | topography | lattice | vortex | horizon",
   "palette": "one of: cyberpunk | solar-noir | jade-circuit | ultraviolet | glacial-forge",
-  "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 },
-  "attributes": [
-    { "name": "Curiosity", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" },
-    { "name": "Precision", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" },
-    { "name": "Articulation", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" },
-    { "name": "Iteration", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" }
-  ],
-  "swot": {
-    "strength": "Specific, share-safe engineering collaboration strength observed in how they work (<=180 chars)",
-    "weakness": "Specific, constructive collaboration blind spot observed in how they work (<=180 chars)",
-    "opportunity": "Concrete, high-leverage engineering habit they could adopt next year (<=180 chars)",
-    "threat": "Specific risk in how they collaborate with coding agents to watch out for (<=180 chars)"
-  }
+  "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 }
 }
 
 Strict rules:
@@ -158,8 +146,6 @@ export interface ValidatedCardData {
   motif: ArtMotif;
   palette: ArtPalette;
   art: { spread: number; alignment: number; contrast: number; echo: number };
-  attributes: { name: string; value: number; reason: string }[];
-  swot: { strength: string; weakness: string; opportunity: string; threat: string };
 }
 
 export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardData {
@@ -193,46 +179,12 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
     ? (paletteRaw as ArtPalette)
     : (localHero?.palette ?? "cyberpunk");
 
-  const defaultAttrNames = ["Curiosity", "Precision", "Articulation", "Iteration"];
-  const rawAttrs = Array.isArray(data?.attributes) ? data.attributes : [];
-  const attributes = defaultAttrNames.map((fallbackName, idx) => {
-    const match = rawAttrs.find(
-      (a: any) => typeof a?.name === "string" && a.name.toLowerCase() === fallbackName.toLowerCase(),
-    ) ?? rawAttrs[idx];
-    const localAttr = localHero?.attributes[idx];
-    const value = match && typeof match.value === "number" && Number.isFinite(match.value) && match.value >= 0 && match.value <= 100
-      ? Math.max(1, Math.min(99, Math.round(match.value)))
-      : Math.max(1, Math.min(99, localAttr?.value ?? 50));
-    const reason = clampText(match?.reason, 96, localAttr?.meaning ?? "Observed across your 2026 sessions.");
-    return {
-      name: fallbackName,
-      value,
-      reason,
-    };
-  });
-
-  const localSwot = local.cards[1]?.rows ?? [];
-  const swotSrc = data?.swot ?? {};
-  const swot = {
-    strength: clampText(swotSrc.strength, 185, localSwot[0]?.text ?? "Consistent collaboration across sessions."),
-    weakness: clampText(swotSrc.weakness, 185, localSwot[1]?.text ?? "No recurring blind spot identified yet."),
-    opportunity: clampText(swotSrc.opportunity, 185, localSwot[2]?.text ?? "State one concrete acceptance check up front."),
-    threat: clampText(swotSrc.threat, 185, localSwot[3]?.text ?? "Long edit chains can drift from the original goal."),
-  };
-
-  return { archetype, description, motif, palette, art, attributes, swot };
+  return { archetype, description, motif, palette, art };
 }
 
 export function applyCard(local: WrappedStory, raw: string, modelName?: string): WrappedStory {
   if (!local.hero) return local;
   const parsed = parseCardJson(raw, local);
-  const attributes = parsed.attributes.map((a, i) => ({
-    name: a.name,
-    value: a.value,
-    hits: local.hero!.attributes[i]?.hits ?? 0,
-    meaning: a.reason,
-  }));
-
   const medium = modelName ? clampText(modelName, 24, "AI edition") : "AI edition";
   const firstSentence = parsed.description.split(/(?<=[.!?])\s+/)[0] || parsed.description;
   const baseHero: Hero = {
@@ -245,7 +197,6 @@ export function applyCard(local: WrappedStory, raw: string, modelName?: string):
     palette: parsed.palette,
     art: parsed.art,
     medium,
-    attributes,
     aiGenerated: true,
   };
   const edition = createHash("sha256")
@@ -254,7 +205,6 @@ export function applyCard(local: WrappedStory, raw: string, modelName?: string):
       motif: baseHero.motif,
       palette: baseHero.palette,
       art: baseHero.art,
-      attributes: baseHero.attributes.map(a => a.value),
       seed: local.hero.seed,
     }))
     .digest("hex")
@@ -268,19 +218,14 @@ export function applyCard(local: WrappedStory, raw: string, modelName?: string):
     intro: hero.description,
     rows: [],
   };
-  const swotCard: Card = {
-    eyebrow: "AI interaction profile",
-    title: "SWOT / " + hero.personality,
-    intro: `Synthesized from ${hero.sample} sessions using ${modelName || "your active model"}.`,
-    rows: [
-      { label: "Strength", text: parsed.swot.strength },
-      { label: "Weakness", text: parsed.swot.weakness },
-      { label: "Opportunity", text: parsed.swot.opportunity },
-      { label: "Threat", text: parsed.swot.threat },
-    ],
+  const backCard: Card = {
+    eyebrow: "Card back",
+    title: `PI WRAPPED // ${hero.edition}`,
+    intro: "",
+    rows: [],
   };
 
-  return { hero, cards: [frontCard, swotCard], modelName };
+  return { hero, cards: [frontCard, backCard], modelName };
 }
 
 function digestFingerprint(stats: WrappedStats): string {

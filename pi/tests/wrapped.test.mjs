@@ -201,7 +201,7 @@ test("computeLongestStreak and deriveProjectName work", () => {
   assert.equal(deriveProjectName("/Users/dev/Developer/caliper_web/content/posts", "/tmp/x.jsonl"), "caliper_web/posts");
 });
 
-test("rollCard synthesizes full 2-sided trading card from cached digest, caches by fingerprint, and exports AI SWOT PNG", async (t) => {
+test("rollCard synthesizes 2-sided trading card from cached digest, caches by fingerprint, and exports distinct front & back PNGs", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "pi-wrapped-ai-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const opts = { sessionsDir: root, year: 2026 };
@@ -231,7 +231,6 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   const local = buildFallbackStory(stats);
   assert.equal(local.cards.length, 2);
   assert.equal(local.hero.personality, "Systems Logician");
-  assert.deepEqual(local.cards[1].rows.map(r => r.label), ["Strength", "Weakness", "Opportunity", "Threat"]);
 
   // Card prompt includes cached scrubbed user inputs + lightweight telemetry, never raw toolResult payloads
   const promptPayload = buildCardPrompt(stats, local.hero);
@@ -249,22 +248,10 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
 
   const modelCard = {
     archetype: "Optics Engineer",
-    description: "You are intellectually curious and tune every focal plane until the signal shines. You pair sharp conceptual questions with fast iterative builds.",
+    description: "You are intellectually curious and tune every system parameter until the signal is sharp. You pair first-principles questions with fast iterative builds.",
     motif: "astrolabe",
     palette: "ultraviolet",
     art: { spread: 84, alignment: 39, contrast: 50, echo: 70 },
-    attributes: [
-      { name: "Curiosity", value: 91, reason: "Asks deep physics questions before tuning parameters." },
-      { name: "Precision", value: 76, reason: "Calls out exact optical adjustments to keep." },
-      { name: "Articulation", value: 68, reason: "States preferences clearly in compact briefs." },
-      { name: "Iteration", value: 82, reason: "Refines focus across rapid follow-up turns." },
-    ],
-    swot: {
-      strength: "Pairs sharp conceptual questions with fast iterative tweaks.",
-      weakness: "Short continue prompts leave intermediate checks implicit.",
-      opportunity: "State a concrete verification check alongside each tweak.",
-      threat: "Rapid adjustments without a baseline check can mask regressions.",
-    },
   };
 
   let calls = 0;
@@ -289,9 +276,6 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   assert.equal(ai.hero.description, modelCard.description);
   assert.equal(ai.hero.motif, "astrolabe");
   assert.equal(ai.hero.palette, "ultraviolet");
-  assert.deepEqual(ai.hero.attributes.map(a => a.value), [91, 76, 68, 82]);
-  assert.equal(ai.cards[1].rows[0].text, modelCard.swot.strength);
-  assert.equal(ai.cards[1].rows[3].text, modelCard.swot.threat);
 
   // Instant synchronous cache hit on repeat run
   const cached = loadCachedCard(stats, local, "spark", "deepseek-v4.1-flash", "DeepSeek V4.1");
@@ -303,15 +287,14 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   await rollCard(ctx, stats, local, signal, true);
   assert.equal(calls, 2);
 
-  // PNG export front & back render 1080x1500 and reflect the AI SWOT (distinct from local fallback SWOT)
+  // PNG export front & procedural back both render 1080x1500 and are visually distinct
   const frontPng = cardPng(stats, ai.hero, false);
+  const backPng = cardPng(stats, ai.hero, true);
   assert.equal(frontPng.readUInt32BE(16), 1080);
   assert.equal(frontPng.readUInt32BE(20), 1500);
-  const aiBackPng = cardPng(stats, ai.hero, true, ai.cards[1]);
-  const localBackPng = cardPng(stats, local.hero, true, local.cards[1]);
-  assert.equal(aiBackPng.readUInt32BE(16), 1080);
-  assert.equal(aiBackPng.readUInt32BE(20), 1500);
-  assert.notDeepEqual(aiBackPng, localBackPng);
+  assert.equal(backPng.readUInt32BE(16), 1080);
+  assert.equal(backPng.readUInt32BE(20), 1500);
+  assert.notDeepEqual(frontPng, backPng);
 
   // Invalid art score throws cleanly
   for (const key of ["spread", "alignment", "contrast", "echo"]) {

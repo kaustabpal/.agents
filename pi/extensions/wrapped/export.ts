@@ -5,9 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { getPalette, type RGB3 } from "./avatar.js";
-import { behavior } from "./behavior.js";
-import { H as ART_H, portrait, W as ART_W } from "./portrait.js";
-import type { Card, Hero, WrappedStats } from "./types.js";
+import { backPortrait, H as ART_H, portrait, W as ART_W } from "./portrait.js";
+import type { Hero, WrappedStats } from "./types.js";
 
 const CARD_W = 1080;
 const CARD_H = 1500;
@@ -256,45 +255,16 @@ function buildFrontSvg(stats: WrappedStats, hero: Hero, artDataUri: string): str
 </svg>`;
 }
 
-function buildBackSvg(stats: WrappedStats, hero: Hero, swotCard?: Card): string {
+function buildBackSvg(stats: WrappedStats, hero: Hero, backArtDataUri: string): string {
   const pal = getPalette(hero.palette);
   const cVoid = rgbCss(pal.void);
-  const cDeep = rgbCss(pal.deep);
   const cPrimary = rgbCss(pal.primary);
   const cSecondary = rgbCss(pal.secondary);
   const cAccent = rgbCss(pal.accent);
   const cHighlight = rgbCss(pal.highlight);
-  const card = swotCard ?? behavior(stats).card;
-
-  const badgeText = `SWOT // ${stats.scopeLabel}`;
-  const badgeW = Math.max(216, badgeText.length * 14 + 52);
-  const bx1 = CARD_W - 46;
-  const bx0 = bx1 - badgeW;
-
-  const panelColors = [cPrimary, cSecondary, cAccent, cHighlight];
-  const panels = card.rows.slice(0, 4).map((row, i) => {
-    const py = 228 + i * 280;
-    const ph = 248;
-    const accent = panelColors[i];
-    const lines = wrapLines(row.text, 54, 4);
-    const tspans = lines
-      .map((line, j) => `<tspan x="114" y="${py + 106 + j * 38}">${escXml(line)}</tspan>`)
-      .join("");
-    return `
-      <polygon points="74,${py} ${CARD_W - 96},${py} ${CARD_W - 74},${py + 22} ${CARD_W - 74},${py + ph} 74,${py + ph}" fill="${cDeep}" opacity="0.72"/>
-      <rect x="74" y="${py}" width="7" height="${ph}" fill="${accent}"/>
-      <text x="114" y="${py + 52}" font-family="Saira Condensed" font-weight="700" font-size="30" letter-spacing="3" fill="${accent}">${escXml(row.label.toUpperCase())}</text>
-      <text font-family="Saira" font-weight="400" font-size="25" fill="${cHighlight}" opacity="0.93">${tspans}</text>
-    `;
-  }).join("");
-
-  const footY = 1384;
+  const cx = CARD_W / 2;
+  const cy = CARD_H / 2;
   const edText = `#${hero.edition}`;
-  const edW = Math.max(154, edText.length * 14 + 42);
-  const edX0 = 148;
-  const edX1 = edX0 + edW;
-  const statsStr = formatBorderStats(stats);
-  const statSize = statsStr.length > 42 ? 17 : 20;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
@@ -302,34 +272,56 @@ function buildBackSvg(stats: WrappedStats, hero: Hero, swotCard?: Card): string 
     <clipPath id="cardClip">
       <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54"/>
     </clipPath>
-    <radialGradient id="backGlow" cx="50%" cy="15%" r="65%">
-      <stop offset="0%" stop-color="${cPrimary}" stop-opacity="0.22"/>
-      <stop offset="55%" stop-color="${cDeep}" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="${cVoid}" stop-opacity="1"/>
-    </radialGradient>
+    <linearGradient id="backFoil" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${cHighlight}" stop-opacity="0.0"/>
+      <stop offset="42%" stop-color="${cHighlight}" stop-opacity="0.06"/>
+      <stop offset="56%" stop-color="${cPrimary}" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="${cHighlight}" stop-opacity="0.0"/>
+    </linearGradient>
+    <filter id="crestShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#02040a" flood-opacity="0.82"/>
+    </filter>
   </defs>
 
   <rect width="${CARD_W}" height="${CARD_H}" fill="#04060e"/>
+
   <g clip-path="url(#cardClip)">
-    <rect width="${CARD_W}" height="${CARD_H}" fill="${cVoid}"/>
-    <rect width="${CARD_W}" height="${CARD_H}" fill="url(#backGlow)"/>
+    <!-- Full-bleed symmetric procedural card-back art -->
+    <image href="${backArtDataUri}" x="0" y="0" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/>
+    <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" fill="url(#backFoil)"/>
 
-    <polygon points="54,146 54,112 114,52 294,52 280,66 122,66 68,120 68,146" fill="${cPrimary}" opacity="0.96"/>
-    <rect x="284" y="57" width="${bx0 - 284 + 14}" height="3" fill="${cPrimary}" opacity="0.78"/>
-    <polygon points="${bx0 + 18},44 ${bx1 - 14},44 ${bx1},58 ${bx1},82 ${bx0},82 ${bx0},62" fill="${cPrimary}" opacity="0.96"/>
-    <text x="${(bx0 + bx1) / 2}" y="70" text-anchor="middle" font-family="Saira" font-weight="600" font-size="20" letter-spacing="2.2" fill="${cVoid}">${escXml(badgeText)}</text>
+    <!-- 4 Symmetric mirrored Cyberpunk TCG corner brackets -->
+    <polygon points="52,216 52,138 138,52 248,52 234,66 144,66 66,144 66,202" fill="${cPrimary}" opacity="0.94"/>
+    <polygon points="${CARD_W - 52},216 ${CARD_W - 52},138 ${CARD_W - 138},52 ${CARD_W - 248},52 ${CARD_W - 234},66 ${CARD_W - 144},66 ${CARD_W - 66},144 ${CARD_W - 66},202" fill="${cPrimary}" opacity="0.94"/>
+    <polygon points="52,${CARD_H - 216} 52,${CARD_H - 138} 138,${CARD_H - 52} 248,${CARD_H - 52} 234,${CARD_H - 66} 144,${CARD_H - 66} 66,${CARD_H - 144} 66,${CARD_H - 202}" fill="${cPrimary}" opacity="0.94"/>
+    <polygon points="${CARD_W - 52},${CARD_H - 216} ${CARD_W - 52},${CARD_H - 138} ${CARD_W - 138},${CARD_H - 52} ${CARD_W - 248},${CARD_H - 52} ${CARD_W - 234},${CARD_H - 66} ${CARD_W - 144},${CARD_H - 66} ${CARD_W - 66},${CARD_H - 144} ${CARD_W - 66},${CARD_H - 202}" fill="${cPrimary}" opacity="0.94"/>
 
-    <text x="76" y="178" font-family="Saira Condensed" font-weight="700" font-size="68" letter-spacing="3" fill="#ffffff">${escXml((hero.personality || hero.name).toUpperCase())}</text>
+    <!-- Symmetric hairline perimeter rails -->
+    <rect x="260" y="58" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.52"/>
+    <rect x="260" y="${CARD_H - 60.5}" width="${CARD_W - 520}" height="2.5" fill="${cPrimary}" opacity="0.52"/>
+    <rect x="58" y="232" width="2.5" height="${CARD_H - 464}" fill="${cPrimary}" opacity="0.34"/>
+    <rect x="${CARD_W - 60.5}" y="232" width="2.5" height="${CARD_H - 464}" fill="${cPrimary}" opacity="0.34"/>
 
-    ${panels}
+    <!-- Mirrored top & bottom micro collector edition pills -->
+    <polygon points="${cx - 104},44 ${cx + 104},44 ${cx + 118},59 ${cx + 104},74 ${cx - 104},74 ${cx - 118},59" fill="${cVoid}" stroke="${cPrimary}" stroke-width="1.8" opacity="0.94"/>
+    <text x="${cx}" y="66" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="3.5" fill="${cHighlight}">${escXml(edText)}</text>
 
-    <polygon points="54,${footY - 12} 126,${footY - 12} 162,${footY + 42} 90,${footY + 42}" fill="${cAccent}"/>
-    <text x="108" y="${footY + 23}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="25" letter-spacing="1.5" fill="${cVoid}">${escXml(stats.scopeLabel)}</text>
-    <polygon points="${edX0},${footY - 2} ${edX1 - 14},${footY - 2} ${edX1},${footY + 12} ${edX1},${footY + 26} ${edX0 + 18},${footY + 26}" fill="${cPrimary}" opacity="0.96"/>
-    <text x="${(edX0 + edX1) / 2 + 5}" y="${footY + 19}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="19" letter-spacing="1.8" fill="${cVoid}">${escXml(edText)}</text>
-    ${buildBarcodeSvg(hero.seed, edX0 + 20, footY + 31, edW - 24, cPrimary)}
-    <text x="${CARD_W - 54}" y="${footY + 22}" text-anchor="end" font-family="Saira" font-weight="500" font-size="${statSize}" letter-spacing="1.8" fill="${cHighlight}" opacity="0.90">${escXml(statsStr)}</text>
+    <polygon points="${cx - 104},${CARD_H - 74} ${cx + 104},${CARD_H - 74} ${cx + 118},${CARD_H - 59} ${cx + 104},${CARD_H - 44} ${cx - 104},${CARD_H - 44} ${cx - 118},${CARD_H - 59}" fill="${cVoid}" stroke="${cPrimary}" stroke-width="1.8" opacity="0.94"/>
+    <text x="${cx}" y="${CARD_H - 52}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="3.5" fill="${cHighlight}">${escXml(edText)}</text>
+
+    <!-- Central geometric collector crest medallion -->
+    <g filter="url(#crestShadow)">
+      <polygon points="${cx},${cy - 178} ${cx + 148},${cy - 84} ${cx + 148},${cy + 84} ${cx},${cy + 178} ${cx - 148},${cy + 84} ${cx - 148},${cy - 84}" fill="${cVoid}" fill-opacity="0.88" stroke="${cPrimary}" stroke-width="3"/>
+      <polygon points="${cx},${cy - 156} ${cx + 130},${cy - 73} ${cx + 130},${cy + 73} ${cx},${cy + 156} ${cx - 130},${cy + 73} ${cx - 130},${cy - 73}" fill="none" stroke="${cAccent}" stroke-width="1.5" opacity="0.65"/>
+      <line x1="${cx - 82}" y1="${cy - 54}" x2="${cx + 82}" y2="${cy - 54}" stroke="${cPrimary}" stroke-width="1.5" opacity="0.45"/>
+      <line x1="${cx - 82}" y1="${cy + 58}" x2="${cx + 82}" y2="${cy + 58}" stroke="${cSecondary}" stroke-width="1.5" opacity="0.55"/>
+    </g>
+
+    <text x="${cx}" y="${cy + 34}" text-anchor="middle" font-family="Saira Condensed" font-weight="700" font-size="112" letter-spacing="10" fill="#ffffff">PI</text>
+    <text x="${cx}" y="${cy - 72}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="18" letter-spacing="5" fill="${cPrimary}">WRAPPED</text>
+    <text x="${cx}" y="${cy + 94}" text-anchor="middle" font-family="Saira" font-weight="600" font-size="22" letter-spacing="6" fill="${cAccent}">${escXml(stats.scopeLabel)}</text>
   </g>
+
   <rect x="8" y="8" width="${CARD_W - 16}" height="${CARD_H - 16}" rx="54" ry="54" fill="none" stroke="${cPrimary}" stroke-width="2" opacity="0.45"/>
 </svg>`;
 }
@@ -346,9 +338,12 @@ function rasterizeSvg(svg: string): Buffer {
   return Buffer.from(resvg.render().asPng());
 }
 
-export function cardPng(stats: WrappedStats, hero: Hero, back = false, swotCard?: Card): Buffer {
+export function cardPng(stats: WrappedStats, hero: Hero, back = false): Buffer {
   if (back) {
-    return rasterizeSvg(buildBackSvg(stats, hero, swotCard));
+    const art = backPortrait(hero);
+    const artPng = encodeRawArtPng(art, ART_W, ART_H);
+    const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
+    return rasterizeSvg(buildBackSvg(stats, hero, artDataUri));
   }
   const art = portrait(hero);
   const artPng = encodeRawArtPng(art, ART_W, ART_H);
@@ -356,8 +351,8 @@ export function cardPng(stats: WrappedStats, hero: Hero, back = false, swotCard?
   return rasterizeSvg(buildFrontSvg(stats, hero, artDataUri));
 }
 
-export function printPng(hero: Hero): Buffer {
-  const art = portrait(hero);
+export function printPng(hero: Hero, back = false): Buffer {
+  const art = back ? backPortrait(hero) : portrait(hero);
   const artPng = encodeRawArtPng(art, ART_W, ART_H);
   const artDataUri = `data:image/png;base64,${artPng.toString("base64")}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><image href="${artDataUri}" width="${CARD_W}" height="${CARD_H}" preserveAspectRatio="none"/></svg>`;
@@ -369,11 +364,10 @@ export function saveCard(
   hero: Hero,
   dir = join(homedir(), "Downloads"),
   back: boolean | "art" = false,
-  swotCard?: Card,
 ) {
   mkdirSync(dir, { recursive: true });
-  const name = `pi-wrapped-${hero.edition}${back === "art" ? "-art" : back ? "-swot" : ""}.png`;
-  const data = back === "art" ? printPng(hero) : cardPng(stats, hero, back, swotCard);
+  const name = `pi-wrapped-${hero.edition}${back === "art" ? "-art" : back ? "-back" : ""}.png`;
+  const data = back === "art" ? printPng(hero) : cardPng(stats, hero, back);
   const path = join(dir, name);
   try {
     writeFileSync(path, data, { flag: "wx" });

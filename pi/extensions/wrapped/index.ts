@@ -146,7 +146,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           storyState.story = story;
           storyState.status = "ready";
           slideEnteredAt = Date.now();
-          flash(fresh ? "Remixed card ready" : "Card ready · Space flips to SWOT");
+          flash(fresh ? "Remixed card ready" : "Card ready · Space flips to back");
         })
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
@@ -227,7 +227,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           ? "GENERATING…"
           : slide === 0
             ? `PI WRAPPED · ${stats.scopeLabel}`
-            : `SWOT // ${stats.scopeLabel}`;
+            : `CARD BACK · ${stats.scopeLabel}`;
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
         const wipeProgress = paused ? 1 : Math.min(1, elapsedSinceEnter / WIPE_MS);
@@ -289,7 +289,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           if (!shown) return;
           try {
             const target = key.toLowerCase() === "a" ? "art" : slide === 1;
-            const saved = saveCard(stats, shown, undefined, target, storyState.story.cards[1]);
+            const saved = saveCard(stats, shown, undefined, target);
             flash("Saved · " + saved.split(/[\\/]/).slice(-2).join("/"));
           } catch {
             flash("Could not write to Downloads");

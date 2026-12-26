@@ -807,3 +807,122 @@ export function renderField(hero: Hero, width = W, height = H): Uint32Array {
   }
   return pixels;
 }
+
+/**
+ * Procedural 180-degree rotationally symmetric collector card-back artwork.
+ * Visually distinct from the scenic front: combines bold diagonal cyberpunk
+ * slash monoliths, precision radial guilloche/circuit symmetry, and a faceted
+ * central crest seeded uniquely per user in the card's palette.
+ */
+export function renderBackField(hero: Hero, width = W, height = H): Uint32Array {
+  const pixels = new Uint32Array(width * height);
+  const pal = getPalette(hero.palette);
+  const seed = ((hero.seed || 0x13579bdf) ^ 0x5bd1e995) >>> 0;
+  const rng = makeRng(seed);
+  const spread = clamp01((hero.art?.spread ?? 50) / 100);
+  const alignment = clamp01((hero.art?.alignment ?? 50) / 100);
+  const contrast = clamp01((hero.art?.contrast ?? 50) / 100);
+  const echo = clamp01((hero.art?.echo ?? 50) / 100);
+
+  const aspect = width / height;
+  const diagAngle = (rng() > 0.5 ? 1 : -1) * (0.58 + rng() * 0.24);
+  const cosD = Math.cos(diagAngle);
+  const sinD = Math.sin(diagAngle);
+  const symmetryOrder = [6, 8, 10, 12][Math.floor(rng() * 4)];
+  const waveFreq = 7 + Math.floor(echo * 7);
+  const bandFreq = 4.5 + spread * 3.5;
+  const phase = rng() * Math.PI * 2;
+  const slashShift = 0.08 + rng() * 0.10;
+
+  for (let y = 0; y < height; y++) {
+    const v = y / height;
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const dx = (u - 0.5) * aspect;
+      const dy = v - 0.5;
+      const r = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+
+      // 180-degree rotationally symmetric rotated coordinates (exact TCG card-back symmetry!)
+      const rx = dx * cosD - dy * sinD;
+      const ry = dx * sinD + dy * cosD;
+      const absRx = Math.abs(rx);
+      const absRy = Math.abs(ry);
+
+      // Rich deep matte backdrop with subtle radial luminescence
+      const col = mixRgb(pal.void, pal.deep, Math.exp(-r * 1.9) * 0.85);
+
+      // Subtle precision radial guilloche interference pattern (unique per user seed)
+      const gWave = Math.sin(r * Math.PI * waveFreq + Math.cos(ang * symmetryOrder + phase) * (0.65 + spread * 0.55));
+      const guilloche = Math.pow(1 - Math.abs(gWave), 9);
+      const radialMask = smoothstep(0.11, 0.22, r) * (1 - smoothstep(0.42, 0.66, r));
+      addRgb(col, pal.primary, guilloche * radialMask * (0.34 + contrast * 0.24));
+
+      // Bold Cyberpunk diagonal stepped kinetic slash plates (symmetric across origin!)
+      const stepOffset = Math.floor(absRy * bandFreq) * 0.032 * (0.5 + (1 - alignment) * 0.8);
+      const slashCoord = absRx + stepOffset;
+      const inMainSlash = smoothstep(0.055, 0.062, slashCoord) * (1 - smoothstep(0.18 + slashShift, 0.188 + slashShift, slashCoord));
+      const inOuterSlash = smoothstep(0.24 + slashShift, 0.248 + slashShift, slashCoord) *
+        (1 - smoothstep(0.31 + slashShift, 0.318 + slashShift, slashCoord));
+
+      // Carve bold architectural dark/accent contrast panels
+      if (inMainSlash > 0.005) {
+        const panelCol = mixRgb(pal.deep, pal.mid, 0.55 + 0.35 * Math.sin(absRy * 8 + phase));
+        col[0] = lerp(col[0], panelCol[0], inMainSlash * 0.88);
+        col[1] = lerp(col[1], panelCol[1], inMainSlash * 0.88);
+        col[2] = lerp(col[2], panelCol[2], inMainSlash * 0.88);
+      }
+      if (inOuterSlash > 0.005) {
+        const accPanel = mixRgb(pal.void, pal.secondary, 0.24 + contrast * 0.18);
+        col[0] = lerp(col[0], accPanel[0], inOuterSlash * 0.82);
+        col[1] = lerp(col[1], accPanel[1], inOuterSlash * 0.82);
+        col[2] = lerp(col[2], accPanel[2], inOuterSlash * 0.82);
+      }
+
+      // Razor-sharp glowing neon seam lines tracing the slash edges
+      const edge1 = Math.exp(-Math.pow((slashCoord - 0.058) * 190, 2));
+      const edge2 = Math.exp(-Math.pow((slashCoord - (0.184 + slashShift)) * 180, 2));
+      const edge3 = Math.exp(-Math.pow((slashCoord - (0.244 + slashShift)) * 180, 2));
+      addRgb(col, pal.primary, (edge1 * 0.95 + edge2 * 0.72) * (1 - smoothstep(0.46, 0.68, r) * 0.45));
+      addRgb(col, pal.accent, edge3 * 0.82 * (1 - smoothstep(0.46, 0.68, r) * 0.5));
+
+      // Fine symmetric circuit/hex grid texture in the outer field
+      const hexA = Math.abs(Math.sin((dx * 16 + dy * 9) * Math.PI));
+      const hexB = Math.abs(Math.sin((dx * 16 - dy * 9) * Math.PI));
+      const grid = Math.max(Math.pow(1 - hexA, 24), Math.pow(1 - hexB, 24));
+      addRgb(col, pal.primary, grid * smoothstep(0.18, 0.45, r) * 0.16);
+
+      // Central precision geometric seal halo (frames the crisp SVG crest at center)
+      const octR = Math.max(Math.abs(dx) * 1.05 + Math.abs(dy) * 0.92, Math.max(Math.abs(dx), Math.abs(dy)) * 1.32);
+      const ringA = Math.exp(-Math.pow((r - 0.195) * 160, 2));
+      const ringB = Math.exp(-Math.pow((r - 0.235) * 200, 2));
+      const ticks = Math.abs(r - 0.215) < 0.011 ? Math.pow(0.5 + 0.5 * Math.cos(ang * symmetryOrder * 4), 18) : 0;
+      addRgb(col, pal.primary, ringA * 0.9 + ticks * 0.65);
+      addRgb(col, pal.secondary, ringB * 0.65);
+      addRgb(col, pal.primary, Math.exp(-Math.pow((octR - 0.16) * 140, 2)) * 0.75);
+
+      // Dark velvet core medallion behind central emblem for razor-high contrast
+      const coreMask = 1 - smoothstep(0.115, 0.145, r);
+      if (coreMask > 0.001) {
+        const coreCol = mixRgb(pal.void, pal.deep, r * 3.5);
+        col[0] = lerp(col[0], coreCol[0], coreMask * 0.94);
+        col[1] = lerp(col[1], coreCol[1], coreMask * 0.94);
+        col[2] = lerp(col[2], coreCol[2], coreMask * 0.94);
+      }
+
+      // Subtle radiating focal glow behind the center seal
+      addRgb(col, pal.primary, Math.exp(-Math.pow((r - 0.145) * 14, 2)) * 0.24);
+      addRgb(col, pal.secondary, Math.exp(-Math.pow((r - 0.24) * 9, 2)) * 0.16);
+
+      // Gentle outer edge vignette so corners frame cleanly
+      const vig = smoothstep(0.46, 0.76, r) * 0.45;
+      col[0] = lerp(col[0], pal.void[0], vig);
+      col[1] = lerp(col[1], pal.void[1], vig);
+      col[2] = lerp(col[2], pal.void[2], vig);
+
+      const grain = (hash2i(x, y, seed) - 0.5) * 5;
+      pixels[y * width + x] = packColor(col[0] + grain, col[1] + grain, col[2] + grain);
+    }
+  }
+  return pixels;
+}
