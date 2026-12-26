@@ -9,8 +9,8 @@ import type { Hero, WrappedStats } from "./types.js";
 
 export const VIDEO_W = 1688; // Exact 2280:1620 ratio at crisp 1200px height (even for yuv420p)
 export const VIDEO_FPS = 30;
-export const VIDEO_SECONDS = 6;
-export const VIDEO_FRAMES = VIDEO_FPS * VIDEO_SECONDS; // 180 frames = 6.0s calm seamless loop
+export const VIDEO_SECONDS = 10;
+export const VIDEO_FRAMES = VIDEO_FPS * VIDEO_SECONDS; // 300 frames = 10.0s calm seamless loop
 
 type RGB = readonly [number, number, number];
 
@@ -93,20 +93,25 @@ export function hasFfmpeg(): boolean {
 }
 
 /**
- * Renders a 6-second, 30 FPS, 24-bit truecolor H.264 MP4 showcase of BOTH
+ * Renders a 10-second, 30 FPS, 24-bit truecolor H.264 MP4 showcase of BOTH
  * Front and Back cards side-by-side at crisp HD resolution (1688x1200):
  *   - Front card: calm diagonal iridescent "foil" shimmer wave
  *   - Back card:  calm rotating 3-arm holographic "prism" spirals + concentric ring
  *
  * Uses half-resolution optical light fields composited onto full 1688x1200 native
  * hi-res artwork so typography, edges, and card-back geometry stay 100% razor-sharp
- * while encoding smoothly in a few seconds.
+ * while streaming smoothly with periodic event-loop yields for live TUI progress.
  */
 export async function renderCardMp4(
   stats: WrappedStats,
   hero: Hero,
   outPath: string,
+  onProgress?: (pct: number) => void,
 ): Promise<void> {
+  // Yield once so callers (like the Pi TUI) paint "Saving video…" before heavy SVG rasterization begins.
+  onProgress?.(0);
+  await new Promise<void>(resolve => setImmediate(resolve));
+
   const svg = buildSpreadSvg(stats, hero, true);
   const resvg = new Resvg(svg, {
     fitTo: { mode: "width", value: VIDEO_W },
@@ -117,6 +122,8 @@ export async function renderCardMp4(
     },
   });
   const rendered = resvg.render();
+  onProgress?.(5);
+  await new Promise<void>(resolve => setImmediate(resolve));
   // Ensure even dimensions for yuv420p compatibility
   const width = rendered.width & ~1;
   const height = rendered.height & ~1;
@@ -237,9 +244,11 @@ export async function renderCardMp4(
 
   try {
     for (let f = 0; f < VIDEO_FRAMES; f++) {
-      const theta = (f / VIDEO_FRAMES) * Math.PI * 2;
-      const frontPulse = 0.5 + 0.5 * fastSin(theta);
-      const backPulse = 0.5 + 0.5 * fastCos(theta);
+      // 1 full slow color evolution + 2 calm 5-second shimmer/spiral cycles across the 10-second seamless loop
+      const thetaSlow = (f / VIDEO_FRAMES) * Math.PI * 2;
+      const thetaWave = thetaSlow * 2;
+      const frontPulse = 0.5 + 0.5 * fastSin(thetaSlow);
+      const backPulse = 0.5 + 0.5 * fastCos(thetaSlow);
 
       for (let k = 0; k < activeLen; k++) {
         const hIdx = active[k];
@@ -259,13 +268,22 @@ export async function renderCardMp4(
           const u = blockU[hIdx];
           const v = blockV[hIdx];
           const diag = u * 1.35 + v * 0.65;
-          const hue = 0.5 + 0.5 * fastSin(diag * 4.6 - theta + fastSin(v * 5.0 + theta) * 0.28);
+          const hue = 0.5 + 0.5 * fastSin(diag * 4.6 - thetaSlow + fastSin(v * 5.0 + thetaSlow) * 0.28);
           palette4(VIOLET, CYAN, GOLD, CORAL, hue, shade);
 
-          const w1 = fastCos(u * 4.2 + v * 1.5 - theta);
-          const wave1 = w1 > 0 ? Math.pow(w1, 6) : 0;
-          const w2 = fastCos(u * 2.6 - v * 1.1 - theta + 1.8);
-          const wave2 = w2 > 0 ? Math.pow(w2, 9) : 0;
+          const w1 = fastCos(u * 4.2 + v * 1.5 - thetaWave);
+          let wave1 = 0;
+          if (w1 > 0) {
+            const w1s = w1 * w1;
+            wave1 = w1s * w1s * w1s; // w1^6 without Math.pow
+          }
+          const w2 = fastCos(u * 2.6 - v * 1.1 - thetaWave + 1.8);
+          let wave2 = 0;
+          if (w2 > 0) {
+            const w2s = w2 * w2;
+            const w2q = w2s * w2s;
+            wave2 = w2q * w2q * w2; // w2^9 without Math.pow
+          }
 
           // Smoothly feathered foil across the artwork; softly restrained over title & profile text (no hard band edge)
           const artBand = smoothstep(0.11, 0.23, v) * (1 - smoothstep(0.69, 0.81, v));
@@ -292,11 +310,12 @@ export async function renderCardMp4(
           const ang = blockAng[hIdx];
           const rad = blockRad[hIdx];
 
-          const spiralRaw = 0.5 + 0.5 * fastSin(ang * 3 - theta + rad * 10.5);
-          const spiral = Math.pow(spiralRaw, 2.8);
-          const ringRaw = 0.5 + 0.5 * fastCos(rad * 9.0 - theta);
-          const ring = Math.pow(ringRaw, 4.0);
-          const colorSwirl = 0.5 + 0.5 * fastSin(ang * 2 - theta + rad * 4.5);
+          const spiralRaw = 0.5 + 0.5 * fastSin(ang * 3 - thetaWave + rad * 10.5);
+          const spiral = spiralRaw * spiralRaw * spiralRaw; // ^3 without Math.pow
+          const ringRaw = 0.5 + 0.5 * fastCos(rad * 9.0 - thetaWave);
+          const r2 = ringRaw * ringRaw;
+          const ring = r2 * r2; // ^4 without Math.pow
+          const colorSwirl = 0.5 + 0.5 * fastSin(ang * 2 - thetaSlow + rad * 4.5);
           palette4(VIOLET, CYAN, GOLD, PHOSPHOR, colorSwirl, shade);
 
           sr = mix1(shade[0], SAGE[0], ring * 0.35);
@@ -353,10 +372,17 @@ export async function renderCardMp4(
       if (!ff.stdin.write(frameRgb)) {
         await new Promise<void>(resolve => ff.stdin.once("drain", resolve));
       }
+
+      // Report live progress & yield to event loop every 6 frames so TUI renders smoothly
+      if (f % 6 === 5 || f === VIDEO_FRAMES - 1) {
+        onProgress?.(Math.min(99, 5 + Math.round(((f + 1) / VIDEO_FRAMES) * 94)));
+        await new Promise<void>(resolve => setImmediate(resolve));
+      }
     }
 
     ff.stdin.end();
     await exitPromise;
+    onProgress?.(100);
   } catch (err) {
     try { ff.kill(); } catch { /* ignore */ }
     try { unlinkSync(outPath); } catch { /* ignore */ }
@@ -380,19 +406,24 @@ function uniquePath(dir: string, baseName: string): string {
 }
 
 /**
- * Saves an HD 6-second seamless MP4 video (H.264 / yuv420p) when ffmpeg is available,
+ * Saves an HD 10-second seamless MP4 video (H.264 / yuv420p) when ffmpeg is available,
  * falling back automatically to a looping GIF if ffmpeg is not installed.
  */
 export async function saveCardVideo(
   stats: WrappedStats,
   hero: Hero,
   dir = resolveExportDir(),
+  onProgress?: (pct: number) => void,
 ): Promise<{ path: string; format: "mp4" | "gif" }> {
   mkdirSync(dir, { recursive: true });
   if (!hasFfmpeg()) {
-    return { path: saveCardGif(stats, hero, dir), format: "gif" };
+    onProgress?.(0);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const path = saveCardGif(stats, hero, dir);
+    onProgress?.(100);
+    return { path, format: "gif" };
   }
   const path = uniquePath(dir, `pi-wrapped-${hero.edition}.mp4`);
-  await renderCardMp4(stats, hero, path);
+  await renderCardMp4(stats, hero, path, onProgress);
   return { path, format: "mp4" };
 }
