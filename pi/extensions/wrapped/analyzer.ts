@@ -630,6 +630,7 @@ export interface AgentDirOptions {
   home?: string;
   env?: NodeJS.ProcessEnv;
   argv?: string[];
+  execPath?: string;
   moduleUrl?: string;
 }
 
@@ -642,6 +643,7 @@ export function resolveAgentDir(opts: AgentDirOptions = {}): string {
   const home = opts.home ?? homedir();
   const env = opts.env ?? process.env;
   const argv = opts.argv ?? process.argv;
+  const execPath = opts.execPath ?? process.execPath;
   const moduleUrl = opts.moduleUrl ?? import.meta.url;
 
   const expand = (p: string) => p.replace(/^~(?=\/|$)/, home);
@@ -663,11 +665,13 @@ export function resolveAgentDir(opts: AgentDirOptions = {}): string {
 
   const piAgent = join(home, ".pi", "agent");
   const ompAgent = join(home, ".omp", "agent");
+  const ompBinRe = /(?:^|[\\/])omp(?:[-.]|$)|oh-my-pi/i;
   const runningInOmp =
     Boolean(env.OMP_SESSION_ID) ||
     moduleUrl.includes("/.omp/") ||
     moduleUrl.includes("\\.omp\\") ||
-    argv.some(a => /(?:^|[\\/])omp(?:\.exe)?$|oh-my-pi/i.test(a));
+    ompBinRe.test(execPath) ||
+    argv.some(a => ompBinRe.test(a));
 
   if (runningInOmp) {
     if (existsSync(join(ompAgent, "sessions")) || existsSync(ompAgent) || !existsSync(join(piAgent, "sessions"))) {
