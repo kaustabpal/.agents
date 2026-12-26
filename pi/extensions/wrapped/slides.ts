@@ -51,7 +51,7 @@ function tintRgb(c: RGB3, text: string): string {
 }
 
 function bgPill(bg: RGB3, fg: RGB3, text: string): string {
-  return `\x1b[48;2;${bg[0]};${bg[1]};${bg[2]};38;2;${fg[0]};${fg[1]};${fg[2]};1m${text}\x1b[0m`;
+  return `\x1b[48;2;${bg[0]};${bg[1]};${bg[2]};38;2;${fg[0]};${fg[1]};${fg[2]};1m${text}\x1b[22;39;49m`;
 }
 
 function renderGlimmerBar(barWidth: number, t: number): string {
@@ -67,7 +67,7 @@ function renderGlimmerBar(barWidth: number, t: number): string {
     const ch = dist < 0.75 ? "◆" : dist < 2.2 ? "━" : "─";
     out += `\x1b[38;2;${r};${g};${b}m${ch}`;
   }
-  return out + "\x1b[0m";
+  return out + "\x1b[39m";
 }
 
 function renderLoadingSlide(opts: RenderSlideOptions): string[] {
@@ -122,7 +122,7 @@ function renderLoadingSlide(opts: RenderSlideOptions): string[] {
   return lines.slice(0, bodyHeight).map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
 }
 
-// Sample the central hero artwork region (matching the open artwork zone on the PNG).
+// Sample the exact same focal crop (12%..76%) used in the saved PNG artwork window.
 const previews = new WeakMap<Hero, { cols: number; rows: number; colors: RGB[] }>();
 function artSampler(hero: Hero, cols: number, rows: number) {
   const saved = previews.get(hero);
@@ -131,8 +131,8 @@ function artSampler(hero: Hero, cols: number, rows: number) {
   }
   const pixels = portrait(hero);
   const colors: RGB[] = [];
-  const vStart = 0.14;
-  const vSpan = 0.62;
+  const vStart = 0.12;
+  const vSpan = 0.64;
   for (let y = 0; y < rows; y++) {
     const y0 = Math.floor((vStart + (y / rows) * vSpan) * H);
     const y1 = Math.max(y0 + 1, Math.min(H, Math.floor((vStart + ((y + 1) / rows) * vSpan) * H)));
@@ -162,33 +162,42 @@ function renderFrontSlide(opts: RenderSlideOptions): string[] {
   const pal = getPalette(h.palette);
   const title = (h.personality || h.name).toUpperCase();
 
-  // Exact 1-to-1 Cyberpunk TCG front layout matching the saved PNG:
-  // 1. Huge uppercase engineering archetype title + understated subtitle at top
-  // 2. Massive full-width procedural artwork in center
-  // 3. Lower-left "PROFILE" accent tag + left-aligned description paragraph
+  // Exact 1-to-1 layout matching the saved PNG:
+  // Top breathing row -> Title + Subtitle -> Inset artwork window -> PROFILE tag + description -> Bottom breathing row
   const headerLines = [
+    "",
     centerLine(shimmerText(title, timeSec, true), width),
     centerLine(theme.fg("dim", `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`), width),
   ];
 
   const desc = h.description || h.tagline;
-  const wrappedDesc = wrapTextWithAnsi(theme.fg("text", desc), Math.max(16, width - 4)).slice(0, 4);
+  const textWidth = Math.max(18, width - 6);
+  const wrappedDesc = wrapTextWithAnsi(theme.fg("text", desc), textWidth);
   const tagLine = "  " + tintRgb(pal.primary, "▌") + bgPill(pal.deep, pal.primary, " PROFILE ");
   const footerLines = [
     tagLine,
+    "",
     ...wrappedDesc.map(l => "  " + l),
+    "",
   ];
 
-  const chromeRows = headerLines.length + footerLines.length + 2; // +2 breathing gaps
-  const artRows = Math.max(6, bodyHeight - chromeRows);
-  const artBanner = renderShaderCanvas(
+  // Keep artwork compact enough (~52% max) so the description ALWAYS fits completely with generous bottom breathing room.
+  const chromeRows = headerLines.length + footerLines.length + 2; // +2 gaps around artwork
+  const maxArtRows = Math.max(6, Math.floor(bodyHeight * 0.52));
+  const availArtRows = Math.max(5, bodyHeight - chromeRows);
+  const artRows = Math.min(maxArtRows, availArtRows);
+
+  const artPad = width >= 44 ? 2 : 0;
+  const artWidth = Math.max(16, width - artPad * 2);
+  const rawBanner = renderShaderCanvas(
     "foil",
-    width,
+    artWidth,
     artRows,
     timeSec + (h.seed % 20),
     wipeProgress,
-    artSampler(h, width, 2 * artRows),
+    artSampler(h, artWidth, 2 * artRows),
   );
+  const artBanner = rawBanner.map(line => " ".repeat(artPad) + line);
 
   return [
     ...headerLines,

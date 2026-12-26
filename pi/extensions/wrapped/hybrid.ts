@@ -18,7 +18,7 @@ You are given lightweight session metadata and scrubbed excerpts of their user p
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact shape:
 {
   "archetype": "Grounded 2-3 word software engineering archetype title (max 22 chars, inspired by 16Personalities adapted strictly to engineering — e.g. Systems Architect, Systems Logician, Rapid Prototyper, Iterative Tinkerer, Performance Engineer, Interface Craftsman, Infrastructure Builder, Edge-Case Auditor, Pragmatic Shipper, Tooling Engineer, First-Principles Dev, Debugging Strategist)",
-  "description": "A vivid, grounded 2-sentence paragraph in second person ('You are ...') explaining how this engineer thinks, builds, and collaborates with Pi based on their actual sessions (130 to 210 chars)",
+  "description": "A crisp, grounded 2-sentence paragraph in second person ('You are ...') explaining how this engineer thinks, builds, and collaborates with Pi based on their actual sessions (115 to 175 chars total, complete sentences)",
   "motif": "one of: cathedral | astrolabe | topography | lattice | vortex | horizon",
   "palette": "one of: cyberpunk | solar-noir | jade-circuit | ultraviolet | glacial-forge",
   "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 },
@@ -112,6 +112,21 @@ function normalizeAscii(text: string): string {
   );
 }
 
+function clampSentences(text: unknown, maxLen: number, fallback: string): string {
+  if (typeof text !== "string") return fallback;
+  const s = normalizeAscii(text);
+  if (!s) return fallback;
+  if (s.length <= maxLen) return s;
+  // Prefer ending cleanly at the last complete sentence boundary within maxLen.
+  const slice = s.slice(0, maxLen);
+  const lastStop = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("! "), slice.lastIndexOf("? "));
+  if (lastStop >= Math.floor(maxLen * 0.5)) {
+    return slice.slice(0, lastStop + 1).trim();
+  }
+  if (/[.!?]$/.test(slice)) return slice;
+  return slice.slice(0, Math.max(1, maxLen - 1)).replace(/\s+\S*$/, "").replace(/[,;:-]+$/, "").trim() + ".";
+}
+
 function clampText(text: unknown, maxLen: number, fallback: string): string {
   if (typeof text !== "string") return fallback;
   const s = normalizeAscii(text);
@@ -163,9 +178,9 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
   const archetype = clampText(rawArchetype, 24, localHero?.personality ?? "Systems Builder");
 
   const rawDesc = data?.description ?? data?.tagline;
-  const description = clampText(
+  const description = clampSentences(
     rawDesc,
-    220,
+    240,
     localHero?.description ?? "You build relentlessly with Pi, turning sharp questions into shipped code.",
   );
 

@@ -19,22 +19,23 @@ function solidTag(bg: RGB3, fg: RGB3, text: string): string {
   return `\x1b[48;2;${bg[0]};${bg[1]};${bg[2]};38;2;${fg[0]};${fg[1]};${fg[2]};1m${text}\x1b[0m`;
 }
 
-// Cyberpunk TCG top HUD rail: thick angled left bracket -> hairline -> solid top-right badge
+// Cyberpunk TCG top HUD rail aligned strictly to `width` columns.
 function buildCyberTopRail(width: number, rightBadge: string, accent: RGB3, ink: RGB3): string {
   const inner = Math.max(4, width - 2);
   const badgeText = ` ${rightBadge} `;
-  const leftBracket = "◢━━━";
-  const fill = Math.max(1, inner - visibleWidth(leftBracket) - badgeText.length - 1);
+  const leftBracket = "◢━━";
+  const rightTail = "─";
+  const fill = Math.max(1, inner - visibleWidth(leftBracket) - badgeText.length - rightTail.length);
   return (
     tint(accent, "╭") +
     tint(accent, leftBracket) +
     tint(accent, "─".repeat(fill)) +
     solidTag(accent, ink, badgeText) +
-    tint(accent, "─╮")
+    tint(accent, rightTail + "╮")
   );
 }
 
-// Cyberpunk TCG bottom collector strip: angled year + edition badge + barcode on left, real stats on right
+// Cyberpunk TCG bottom collector strip aligned strictly to `width` columns with zero truncation.
 function buildCyberBottomRail(
   width: number,
   yearLabel: string,
@@ -46,24 +47,26 @@ function buildCyberBottomRail(
   ink: RGB3,
 ): string {
   const inner = Math.max(4, width - 2);
+  const leftLead = "─";
   const leftPart = edition
-    ? solidTag(accent, ink, ` ${yearLabel} `) + solidTag(primary, ink, ` #${edition} `) + tint(primary, " ┃▏┃▍")
+    ? solidTag(accent, ink, ` ${yearLabel} `) + solidTag(primary, ink, ` #${edition} `) + tint(primary, " ┃▏┃")
     : solidTag(accent, ink, ` ${yearLabel} `);
-  const leftW = visibleWidth(leftPart);
+  const leftW = visibleWidth(leftLead) + visibleWidth(leftPart);
   const availStats = inner - leftW - 4;
   if (availStats < 8) {
-    const pad = Math.max(0, inner - leftW - 1);
-    return tint(primary, "╰─") + leftPart + tint(primary, "─".repeat(pad) + "╯");
+    const pad = Math.max(0, inner - leftW);
+    return tint(primary, "╰" + leftLead) + leftPart + tint(primary, "─".repeat(pad) + "╯");
   }
   const clippedStats = truncateToWidth(statsLabel, availStats);
   const rightPart = ` ${clippedStats} `;
-  const mid = Math.max(1, inner - leftW - visibleWidth(rightPart) - 1);
+  const rightTail = "─";
+  const mid = Math.max(1, inner - leftW - visibleWidth(rightPart) - rightTail.length);
   return (
-    tint(primary, "╰─") +
+    tint(primary, "╰" + leftLead) +
     leftPart +
     tint(primary, "─".repeat(mid)) +
     tint(highlight, rightPart) +
-    tint(primary, "╯")
+    tint(primary, rightTail + "╯")
   );
 }
 
@@ -207,10 +210,17 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         const pal = getPalette(h?.palette);
         const isLoading = storyState.status === "loading";
 
+        // Re-apply card background on right padding so inner ANSI resets (\x1b[0m) never leave gaps before the right rail.
         const row = (content: string) => {
           const clipped = truncateToWidth(content, inner);
           const pad = " ".repeat(Math.max(0, inner - visibleWidth(clipped)));
-          return tint(pal.primary, "│") + theme.bg("toolPendingBg", " " + clipped + pad + " ") + tint(pal.primary, "│");
+          return (
+            tint(pal.primary, "│") +
+            theme.bg("toolPendingBg", " ") +
+            theme.bg("toolPendingBg", clipped) +
+            theme.bg("toolPendingBg", pad + " ") +
+            tint(pal.primary, "│")
+          );
         };
 
         const rightBadge = isLoading
@@ -337,7 +347,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         return undefined;
       },
     };
-  }, { overlay: true, overlayOptions: { width: 68, margin: 1 } });
+  }, { overlay: true, overlayOptions: { width: 72, margin: 1 } });
 }
 
 export default function wrapped(pi: ExtensionAPI) {
