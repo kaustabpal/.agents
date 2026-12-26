@@ -244,9 +244,9 @@ export async function renderCardMp4(
 
   try {
     for (let f = 0; f < VIDEO_FRAMES; f++) {
-      // 1 full slow color evolution + 2 calm 5-second shimmer/spiral cycles across the 10-second seamless loop
+      // 1 calm, unhurried full cycle across the entire 10-second seamless loop
       const thetaSlow = (f / VIDEO_FRAMES) * Math.PI * 2;
-      const thetaWave = thetaSlow * 2;
+      const thetaWave = thetaSlow;
       const frontPulse = 0.5 + 0.5 * fastSin(thetaSlow);
       const backPulse = 0.5 + 0.5 * fastCos(thetaSlow);
 

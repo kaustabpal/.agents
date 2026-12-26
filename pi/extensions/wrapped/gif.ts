@@ -10,7 +10,7 @@ const { applyPalette, GIFEncoder, quantize } = gifenc;
 
 const GIF_W = 960;
 const GIF_FRAMES = 36;
-const GIF_DELAY_MS = 130; // ~4.68s calm, seamless loop matching the TUI shader tempo
+const GIF_DELAY_MS = 170; // ~6.12s calm, seamless loop matching the slower TUI shader tempo
 
 type RGB = readonly [number, number, number];
 

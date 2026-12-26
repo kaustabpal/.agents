@@ -113,6 +113,8 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
     let aiAbort: AbortController | undefined;
     let remixNonce = 0;
     let exportStatus = "";
+    let saveMenuOpen = false;
+    let saveChoice: 0 | 1 = 0; // 0 = Video (recommended), 1 = PNG
     let notice = "";
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -174,7 +176,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
     const animTimer = setInterval(() => {
       const now = Date.now();
       if (!paused) {
-        timeSec += (now - lastTick) / 1000;
+        timeSec += ((now - lastTick) / 1000) * 0.65;
         tui.requestRender();
       }
       lastTick = now;
@@ -197,6 +199,53 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       scrollOffset = 0;
       slideEnteredAt = Date.now();
       tui.requestRender();
+    };
+
+    const triggerSavePng = () => {
+      const shown = storyState.story.hero;
+      if (!shown || exportStatus) return;
+      saveMenuOpen = false;
+      exportStatus = "Saving PNG…";
+      tui.requestRender();
+      setTimeout(() => {
+        try {
+          const saved = saveCard(stats, shown);
+          exportStatus = "";
+          flash("Saved PNG · " + formatSavePath(saved));
+        } catch {
+          exportStatus = "";
+          flash("Could not save PNG");
+        }
+      }, 40);
+    };
+
+    const triggerSaveVideo = () => {
+      const shown = storyState.story.hero;
+      if (!shown || exportStatus) return;
+      saveMenuOpen = false;
+      exportStatus = "Saving video… 0%";
+      tui.requestRender();
+      // Give the TUI one tick to paint "Saving video…" immediately before encoding begins.
+      setTimeout(() => {
+        void saveCardVideo(stats, shown, undefined, (pct) => {
+          if (!exportStatus) return;
+          exportStatus = pct >= 99 ? "Finalizing video…" : `Saving video… ${pct}%`;
+          tui.requestRender();
+        })
+          .then(({ path, format }) => {
+            exportStatus = "";
+            const label = format === "mp4" ? "Saved MP4" : "Saved GIF";
+            flash(`${label} · ` + formatSavePath(path));
+          })
+          .catch(() => {
+            exportStatus = "";
+            flash("Could not save video");
+          })
+          .finally(() => {
+            exportStatus = "";
+            tui.requestRender();
+          });
+      }, 40);
     };
 
     return {
@@ -271,17 +320,48 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         footerRow = out.length;
         const controls = isLoading
           ? `Generating with ${modelLabel || "active model"} · Esc cancel`
-          : (slide ? "Space front" : "Space back") + " · S save · V video · R remix · Esc close";
+          : (slide ? "Space front" : "Space back") + " · S save · R remix · Esc close";
+        const videoOpt = saveChoice === 0
+          ? solidTag(pal.primary, pal.void, " ▸ Video (recommended) ")
+          : theme.fg("muted", " Video (recommended) ");
+        const pngOpt = saveChoice === 1
+          ? solidTag(pal.primary, pal.void, " ▸ PNG ")
+          : theme.fg("muted", " PNG ");
+        const savePromptLine = "  " + theme.fg("text", "Save:") + " " + videoOpt + " " + pngOpt + theme.fg("dim", "  ←→ Enter · Esc");
         const statusLine = exportStatus
           ? "  " + theme.fg("accent", `◆ ${exportStatus}`)
-          : notice
-            ? "  " + theme.fg("success", notice)
-            : "  " + theme.fg("muted", controls + (maxScroll ? " · ↑↓" : ""));
+          : saveMenuOpen
+            ? savePromptLine
+            : notice
+              ? "  " + theme.fg("success", notice)
+              : "  " + theme.fg("muted", controls + (maxScroll ? " · ↑↓" : ""));
         out.push(statusLine);
 
         return out.map((l) => truncateToWidth(l, width, ""));
       },
       handleInput(key) {
+        if (saveMenuOpen) {
+          if (matchesKey(key, "escape") || key === "s" || key === "S" || key === "q" || key === "Q") {
+            saveMenuOpen = false;
+            tui.requestRender();
+            return;
+          }
+          if (matchesKey(key, "ctrl+c")) {
+            cleanup();
+            return done(undefined);
+          }
+          if (matchesKey(key, "left") || matchesKey(key, "right") || matchesKey(key, "tab") || key === "h" || key === "l") {
+            saveChoice = saveChoice === 0 ? 1 : 0;
+            tui.requestRender();
+            return;
+          }
+          if (key === "1" || key === "v" || key === "V") return triggerSaveVideo();
+          if (key === "2" || key === "p" || key === "P") return triggerSavePng();
+          if (matchesKey(key, "enter") || matchesKey(key, "space") || key === " ") {
+            return saveChoice === 0 ? triggerSaveVideo() : triggerSavePng();
+          }
+          return;
+        }
         if (matchesKey(key, "escape") || matchesKey(key, "ctrl+c") || key === "q" || key === "Q") {
           cleanup();
           return done(undefined);
@@ -289,49 +369,14 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         if (storyState.status === "loading") return;
         if (matchesKey(key, "space") || key === " ") return goTo(slide ? 0 : 1);
         if (key === "s" || key === "S") {
-          const shown = storyState.story.hero;
-          if (!shown || exportStatus) return;
-          exportStatus = "Saving PNG…";
+          if (!storyState.story.hero || exportStatus) return;
+          saveChoice = 0;
+          saveMenuOpen = true;
           tui.requestRender();
-          setTimeout(() => {
-            try {
-              const saved = saveCard(stats, shown);
-              exportStatus = "";
-              flash("Saved PNG · " + formatSavePath(saved));
-            } catch {
-              exportStatus = "";
-              flash("Could not save PNG");
-            }
-          }, 40);
           return;
         }
-        if (key === "v" || key === "V" || key === "g" || key === "G") {
-          const shown = storyState.story.hero;
-          if (!shown || exportStatus) return;
-          exportStatus = "Saving video… 0%";
-          tui.requestRender();
-          // Give the TUI one tick to paint "Saving video…" immediately before encoding begins.
-          setTimeout(() => {
-            void saveCardVideo(stats, shown, undefined, (pct) => {
-              if (!exportStatus) return;
-              exportStatus = pct >= 99 ? "Finalizing video…" : `Saving video… ${pct}%`;
-              tui.requestRender();
-            })
-              .then(({ path, format }) => {
-                exportStatus = "";
-                const label = format === "mp4" ? "Saved MP4" : "Saved GIF";
-                flash(`${label} · ` + formatSavePath(path));
-              })
-              .catch(() => {
-                exportStatus = "";
-                flash("Could not save video");
-              })
-              .finally(() => {
-                exportStatus = "";
-                tui.requestRender();
-              });
-          }, 40);
-          return;
+        if (key === "v" || key === "V") {
+          return triggerSaveVideo();
         }
         if (matchesKey(key, "right") || matchesKey(key, "enter") || key === "l") {
           return goTo(slide + 1);
@@ -371,12 +416,106 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           } else {
             goTo(slide + Math.sign(event.wheelDelta));
           }
-          return { handled: true, render: true };
+          const triggerSavePng = () => {
+      const shown = storyState.story.hero;
+      if (!shown || exportStatus) return;
+      saveMenuOpen = false;
+      exportStatus = "Saving PNG…";
+      tui.requestRender();
+      setTimeout(() => {
+        try {
+          const saved = saveCard(stats, shown);
+          exportStatus = "";
+          flash("Saved PNG · " + formatSavePath(saved));
+        } catch {
+          exportStatus = "";
+          flash("Could not save PNG");
+        }
+      }, 40);
+    };
+
+    const triggerSaveVideo = () => {
+      const shown = storyState.story.hero;
+      if (!shown || exportStatus) return;
+      saveMenuOpen = false;
+      exportStatus = "Saving video… 0%";
+      tui.requestRender();
+      // Give the TUI one tick to paint "Saving video…" immediately before encoding begins.
+      setTimeout(() => {
+        void saveCardVideo(stats, shown, undefined, (pct) => {
+          if (!exportStatus) return;
+          exportStatus = pct >= 99 ? "Finalizing video…" : `Saving video… ${pct}%`;
+          tui.requestRender();
+        })
+          .then(({ path, format }) => {
+            exportStatus = "";
+            const label = format === "mp4" ? "Saved MP4" : "Saved GIF";
+            flash(`${label} · ` + formatSavePath(path));
+          })
+          .catch(() => {
+            exportStatus = "";
+            flash("Could not save video");
+          })
+          .finally(() => {
+            exportStatus = "";
+            tui.requestRender();
+          });
+      }, 40);
+    };
+
+    return { handled: true, render: true };
         }
         if (event.type === "click" && event.button === "left") {
           if (event.y > 0 && event.y < footerRow - 1) {
             goTo(slide + 1);
-            return { handled: true, render: true };
+            const triggerSavePng = () => {
+      const shown = storyState.story.hero;
+      if (!shown || exportStatus) return;
+      saveMenuOpen = false;
+      exportStatus = "Saving PNG…";
+      tui.requestRender();
+      setTimeout(() => {
+        try {
+          const saved = saveCard(stats, shown);
+          exportStatus = "";
+          flash("Saved PNG · " + formatSavePath(saved));
+        } catch {
+          exportStatus = "";
+          flash("Could not save PNG");
+        }
+      }, 40);
+    };
+
+    const triggerSaveVideo = () => {
+      const shown = storyState.story.hero;
+      if (!shown || exportStatus) return;
+      saveMenuOpen = false;
+      exportStatus = "Saving video… 0%";
+      tui.requestRender();
+      // Give the TUI one tick to paint "Saving video…" immediately before encoding begins.
+      setTimeout(() => {
+        void saveCardVideo(stats, shown, undefined, (pct) => {
+          if (!exportStatus) return;
+          exportStatus = pct >= 99 ? "Finalizing video…" : `Saving video… ${pct}%`;
+          tui.requestRender();
+        })
+          .then(({ path, format }) => {
+            exportStatus = "";
+            const label = format === "mp4" ? "Saved MP4" : "Saved GIF";
+            flash(`${label} · ` + formatSavePath(path));
+          })
+          .catch(() => {
+            exportStatus = "";
+            flash("Could not save video");
+          })
+          .finally(() => {
+            exportStatus = "";
+            tui.requestRender();
+          });
+      }, 40);
+    };
+
+    return { handled: true, render: true };
           }
         }
         return undefined;
