@@ -6,24 +6,28 @@ import { uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { clean } from "./analyzer.js";
 import { buildLlmDigest } from "./digest.js";
-import type { Card, Hero, WrappedStats, WrappedStory } from "./types.js";
+import type { ArtMotif, ArtPalette, Card, Hero, WrappedStats, WrappedStory } from "./types.js";
 
-const CACHE_SCHEMA = "card-v2";
+const CACHE_SCHEMA = "card-v3";
 
-const SYSTEM_PROMPT = `You are designing a collectible 2-sided trading card summarizing a developer's year working with Pi (a coding agent).
+const VALID_MOTIFS: readonly ArtMotif[] = ["cathedral", "astrolabe", "topography", "lattice", "vortex", "horizon"];
+const VALID_PALETTES: readonly ArtPalette[] = ["cyberpunk", "solar-noir", "jade-circuit", "ultraviolet", "glacial-forge"];
+
+const SYSTEM_PROMPT = `You are designing a collectible full-art 2-sided trading card summarizing a software engineer's year working with Pi (a coding agent).
 You are given lightweight session metadata and scrubbed excerpts of their user prompts from the year.
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact shape:
 {
-  "name": "Short original abstract artwork title (2-3 words, English letters/spaces/hyphens, max 18 chars)",
+  "archetype": "Memorable 2-3 word engineering archetype title (max 22 chars, inspired by 16Personalities like Systems Architect, Signal Logician, Rapid Tinkerer, Stack Alchemist, Precision Craftsman, Chaos Cartographer, Interface Virtuoso)",
+  "description": "A vivid, insightful 2-sentence paragraph in second person ('You are ...') explaining this engineer's style and habits based on their actual sessions (130 to 210 chars)",
+  "motif": "one of: cathedral | astrolabe | topography | lattice | vortex | horizon",
+  "palette": "one of: cyberpunk | solar-noir | jade-circuit | ultraviolet | glacial-forge",
   "art": { "spread": 0-100, "alignment": 0-100, "contrast": 0-100, "echo": 0-100 },
   "attributes": [
-    { "name": "Curiosity", "value": 0-100, "reason": "One crisp grounded sentence (<=88 chars)" },
-    { "name": "Precision", "value": 0-100, "reason": "One crisp grounded sentence (<=88 chars)" },
-    { "name": "Articulation", "value": 0-100, "reason": "One crisp grounded sentence (<=88 chars)" },
-    { "name": "Iteration", "value": 0-100, "reason": "One crisp grounded sentence (<=88 chars)" }
+    { "name": "Curiosity", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" },
+    { "name": "Precision", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" },
+    { "name": "Articulation", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" },
+    { "name": "Iteration", "value": 1-99, "reason": "One crisp grounded sentence (<=88 chars)" }
   ],
-  "personality": "Distinctive 2-3 word developer archetype (max 20 chars, e.g. The Systems Alchemist)",
-  "tagline": "Punchy one-line description of how they work with Pi (max 48 chars)",
   "swot": {
     "strength": "Specific, grounded collaboration strength observed in their prompts/metrics (<=180 chars)",
     "weakness": "Specific, constructive collaboration blind spot observed in their prompts/metrics (<=180 chars)",
@@ -32,12 +36,18 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
   }
 }
 
-Rules:
-- Ground every score, archetype, tagline, and SWOT point in the actual user prompts and session metadata provided.
-- Never quote sensitive paths, credentials, emails, URLs, or verbatim private secrets in the card output.
-- Use plain ASCII punctuation only (no emojis, no curly quotes).
-- Art scores control the procedural print: spread (exploration width), alignment (line tightness), contrast (color separation), echo (layer repetition).
-- Keep all strings strictly within their character limits so they fit cleanly on the printed trading card.`;
+Visual direction guide:
+- Choose "motif" to match the archetype's visual soul:
+  - "cathedral": towering crystalline monoliths & stepped megastructures (architects, systems builders)
+  - "astrolabe": precision celestial orbital rings & geometric core (logicians, analysts, investigators)
+  - "topography": dramatic mountain ridges, aurora sky & luminous contour lines (explorers, scouts, tinkerers)
+  - "lattice": faceted Voronoi prism shards & glowing crystal seams (craftsmen, refactorers, optimizers)
+  - "vortex": sculptural swirling aurora ribbons & energy eye (experimenters, rapid prototypers)
+  - "horizon": ringed cyber-sun over reflective perspective grid waters (directors, strategists, shippers)
+- Choose "palette" to complement the archetype ("cyberpunk" is our signature electric cyan/magenta/lime palette, while "solar-noir", "jade-circuit", "ultraviolet", and "glacial-forge" offer distinct collector moods).
+- Ground every number, archetype, description, and SWOT item in the actual prompts and telemetry.
+- Never quote sensitive paths, credentials, emails, URLs, or private secrets.
+- Use plain ASCII punctuation only (no emojis, no curly quotes).`;
 
 function formatCompactTokens(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -109,9 +119,9 @@ function clampText(text: unknown, maxLen: number, fallback: string): string {
   return s.slice(0, Math.max(1, maxLen - 3)).replace(/\s+\S*$/, "").trim() + "...";
 }
 
-function clampScore(value: unknown, key: string): number {
+function clampScore(value: unknown, key: string, min = 0, max = 100): number {
   const n = typeof value === "number" ? Math.round(value) : Number.NaN;
-  if (!Number.isFinite(n) || n < 0 || n > 100) {
+  if (!Number.isFinite(n) || n < min || n > max) {
     throw new Error("Invalid score: " + key);
   }
   return n;
@@ -128,11 +138,12 @@ function extractJsonPayload(raw: string): any {
 }
 
 export interface ValidatedCardData {
-  name: string;
+  archetype: string;
+  description: string;
+  motif: ArtMotif;
+  palette: ArtPalette;
   art: { spread: number; alignment: number; contrast: number; echo: number };
   attributes: { name: string; value: number; reason: string }[];
-  personality: string;
-  tagline: string;
   swot: { strength: string; weakness: string; opportunity: string; threat: string };
 }
 
@@ -141,14 +152,31 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
   const localHero = local.hero;
   const artSrc = data?.art ?? data;
   const art = {
-    spread: clampScore(artSrc?.spread, "spread"),
-    alignment: clampScore(artSrc?.alignment, "alignment"),
-    contrast: clampScore(artSrc?.contrast, "contrast"),
-    echo: clampScore(artSrc?.echo, "echo"),
+    spread: clampScore(artSrc?.spread, "spread", 0, 100),
+    alignment: clampScore(artSrc?.alignment, "alignment", 0, 100),
+    contrast: clampScore(artSrc?.contrast, "contrast", 0, 100),
+    echo: clampScore(artSrc?.echo, "echo", 0, 100),
   };
 
-  const rawName = typeof data?.name === "string" ? normalizeAscii(data.name) : "";
-  const name = /^[a-z][a-z '-]{0,17}$/i.test(rawName) ? rawName : (localHero?.name ?? "Signal Field");
+  const rawArchetype = data?.archetype ?? data?.personality ?? data?.name;
+  const archetype = clampText(rawArchetype, 24, localHero?.personality ?? "Systems Builder");
+
+  const rawDesc = data?.description ?? data?.tagline;
+  const description = clampText(
+    rawDesc,
+    220,
+    localHero?.description ?? "You build relentlessly with Pi, turning sharp questions into shipped code.",
+  );
+
+  const motifRaw = typeof data?.motif === "string" ? data.motif.trim().toLowerCase() : "";
+  const motif: ArtMotif = (VALID_MOTIFS as readonly string[]).includes(motifRaw)
+    ? (motifRaw as ArtMotif)
+    : (localHero?.motif ?? "cathedral");
+
+  const paletteRaw = typeof data?.palette === "string" ? data.palette.trim().toLowerCase() : "";
+  const palette: ArtPalette = (VALID_PALETTES as readonly string[]).includes(paletteRaw)
+    ? (paletteRaw as ArtPalette)
+    : (localHero?.palette ?? "cyberpunk");
 
   const defaultAttrNames = ["Curiosity", "Precision", "Articulation", "Iteration"];
   const rawAttrs = Array.isArray(data?.attributes) ? data.attributes : [];
@@ -158,8 +186,8 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
     ) ?? rawAttrs[idx];
     const localAttr = localHero?.attributes[idx];
     const value = match && typeof match.value === "number" && Number.isFinite(match.value) && match.value >= 0 && match.value <= 100
-      ? Math.round(match.value)
-      : (localAttr?.value ?? 50);
+      ? Math.max(1, Math.min(99, Math.round(match.value)))
+      : Math.max(1, Math.min(99, localAttr?.value ?? 50));
     const reason = clampText(match?.reason, 96, localAttr?.meaning ?? "Observed across your 2026 sessions.");
     return {
       name: fallbackName,
@@ -167,9 +195,6 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
       reason,
     };
   });
-
-  const personality = clampText(data?.personality, 20, localHero?.personality ?? "The Builder");
-  const tagline = clampText(data?.tagline, 50, localHero?.tagline ?? "Shaping ideas with Pi.");
 
   const localSwot = local.cards[1]?.rows ?? [];
   const swotSrc = data?.swot ?? {};
@@ -180,7 +205,7 @@ export function parseCardJson(raw: string, local: WrappedStory): ValidatedCardDa
     threat: clampText(swotSrc.threat, 185, localSwot[3]?.text ?? "Long edit chains can drift from the original goal."),
   };
 
-  return { name, art, attributes, personality, tagline, swot };
+  return { archetype, description, motif, palette, art, attributes, swot };
 }
 
 export function applyCard(local: WrappedStory, raw: string, modelName?: string): WrappedStory {
@@ -193,23 +218,27 @@ export function applyCard(local: WrappedStory, raw: string, modelName?: string):
     meaning: a.reason,
   }));
 
-  const medium = modelName ? clampText(modelName, 24, "AI-guided print") : "AI-guided print";
+  const medium = modelName ? clampText(modelName, 24, "AI edition") : "AI edition";
+  const firstSentence = parsed.description.split(/(?<=[.!?])\s+/)[0] || parsed.description;
   const baseHero: Hero = {
     ...local.hero,
-    name: parsed.name,
+    name: parsed.archetype,
+    personality: parsed.archetype,
+    description: parsed.description,
+    tagline: clampText(firstSentence, 64, parsed.description),
+    motif: parsed.motif,
+    palette: parsed.palette,
     art: parsed.art,
     medium,
-    personality: parsed.personality,
-    tagline: parsed.tagline,
     attributes,
     aiGenerated: true,
   };
   const edition = createHash("sha256")
     .update(JSON.stringify({
-      name: baseHero.name,
+      archetype: baseHero.personality,
+      motif: baseHero.motif,
+      palette: baseHero.palette,
       art: baseHero.art,
-      personality: baseHero.personality,
-      tagline: baseHero.tagline,
       attributes: baseHero.attributes.map(a => a.value),
       seed: local.hero.seed,
     }))
@@ -220,8 +249,8 @@ export function applyCard(local: WrappedStory, raw: string, modelName?: string):
 
   const frontCard: Card = {
     eyebrow: hero.medium,
-    title: hero.name,
-    intro: hero.tagline,
+    title: hero.personality,
+    intro: hero.description,
     rows: [],
   };
   const swotCard: Card = {
@@ -286,7 +315,6 @@ export function loadCachedCard(
   }
 }
 
-// Persist only the validated generated card fields (no raw session data or transcripts).
 export function keepCard(stats: WrappedStats, data: ValidatedCardData, provider: string, id: string) {
   const { dir, path } = cacheFile(stats, provider, id);
   try {

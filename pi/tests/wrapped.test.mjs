@@ -131,6 +131,26 @@ test("extracts dated user prompts and renders 2-sided trading card without width
     assert.equal(story.cards.length, 2);
 
     for (const w of [58, 84, 120]) {
+      // Loading state shows full-card centered glimmer instead of cached/fallback card
+      const loadingLines = renderSlide({
+        index: 0,
+        stats,
+        state: { status: "loading", story, modelLabel: "DeepSeek V4.1" },
+        theme,
+        width: w,
+        bodyHeight: 24,
+        timeSec: 1.5,
+        wipeProgress: 1,
+        revealProgress: 1,
+      });
+      assert.equal(loadingLines.length, 24);
+      const loadingPlain = loadingLines.map(l => plain(l)).join("\n");
+      assert.match(loadingPlain, /GENERATING YOUR 2026 CARD/);
+      assert.doesNotMatch(loadingPlain, /Signal Logician|Systems Architect|Kinetic Explorer/);
+      for (const l of loadingLines) {
+        assert.ok(Array.from(plain(l)).length <= w, `loading overflow at ${w}: ${plain(l)}`);
+      }
+
       for (let i = 0; i < SLIDE_COUNT; i++) {
         for (const evidence of [false, true]) {
           const lines = renderSlide({
@@ -139,7 +159,7 @@ test("extracts dated user prompts and renders 2-sided trading card without width
             state: { status: "ready", story, evidence },
             theme,
             width: w,
-            bodyHeight: 22,
+            bodyHeight: 24,
             timeSec: 1.5,
             wipeProgress: 0.6,
             revealProgress: 1,
@@ -210,7 +230,7 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   const stats = await analyzePiSessions(opts);
   const local = buildFallbackStory(stats);
   assert.equal(local.cards.length, 2);
-  assert.equal(local.hero.personality, "The Investigator");
+  assert.equal(local.hero.personality, "Signal Logician");
   assert.deepEqual(local.cards[1].rows.map(r => r.label), ["Strength", "Weakness", "Opportunity", "Threat"]);
 
   // Card prompt includes cached scrubbed user inputs + lightweight telemetry, never raw toolResult payloads
@@ -228,7 +248,10 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   });
 
   const modelCard = {
-    name: "Solar Tide",
+    archetype: "Optics Alchemist",
+    description: "You are intellectually curious and tune every focal plane until the signal shines. You pair sharp conceptual questions with fast iterative builds.",
+    motif: "astrolabe",
+    palette: "ultraviolet",
     art: { spread: 84, alignment: 39, contrast: 50, echo: 70 },
     attributes: [
       { name: "Curiosity", value: 91, reason: "Asks deep physics questions before tuning parameters." },
@@ -236,8 +259,6 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
       { name: "Articulation", value: 68, reason: "States preferences clearly in compact briefs." },
       { name: "Iteration", value: 82, reason: "Refines focus across rapid follow-up turns." },
     ],
-    personality: "Optics Alchemist",
-    tagline: "Tunes every focal plane until the signal shines.",
     swot: {
       strength: "Pairs sharp conceptual questions with fast iterative tweaks.",
       weakness: "Short continue prompts leave intermediate checks implicit.",
@@ -264,9 +285,10 @@ test("rollCard synthesizes full 2-sided trading card from cached digest, caches 
   const ai = await rollCard(ctx, stats, local, signal);
   assert.equal(calls, 1);
   assert.equal(ai.hero.aiGenerated, true);
-  assert.equal(ai.hero.name, "Solar Tide");
   assert.equal(ai.hero.personality, "Optics Alchemist");
-  assert.equal(ai.hero.tagline, "Tunes every focal plane until the signal shines.");
+  assert.equal(ai.hero.description, modelCard.description);
+  assert.equal(ai.hero.motif, "astrolabe");
+  assert.equal(ai.hero.palette, "ultraviolet");
   assert.deepEqual(ai.hero.attributes.map(a => a.value), [91, 76, 68, 82]);
   assert.equal(ai.cards[1].rows[0].text, modelCard.swot.strength);
   assert.equal(ai.cards[1].rows[3].text, modelCard.swot.threat);

@@ -147,8 +147,13 @@ export interface WrappedStory {
   modelName?: string;
 }
 
+export type ArtMotif = "cathedral" | "astrolabe" | "topography" | "lattice" | "vortex" | "horizon";
+export type ArtPalette = "cyberpunk" | "solar-noir" | "jade-circuit" | "ultraviolet" | "glacial-forge";
+
 export interface Hero {
   art: ArtStats;
+  motif: ArtMotif;
+  palette: ArtPalette;
   name: string;
   medium: string;
   level: number;
@@ -158,6 +163,7 @@ export interface Hero {
   personality: string;
   sample: number;
   tagline: string;
+  description: string;
   aiGenerated?: boolean;
   attributes: { name: string; value: number; hits: number; meaning: string }[];
 }

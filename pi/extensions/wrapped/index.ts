@@ -21,8 +21,9 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
 
   const fallback = buildFallbackStory(stats);
   const activeModel = ctx.model;
+  const modelLabel = activeModel ? (activeModel.name || activeModel.id) : undefined;
   const cachedAi = activeModel
-    ? loadCachedCard(stats, fallback, activeModel.provider, activeModel.id, activeModel.name || activeModel.id)
+    ? loadCachedCard(stats, fallback, activeModel.provider, activeModel.id, modelLabel)
     : null;
 
   if (!ctx.hasUI) {
@@ -53,9 +54,11 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
     let notice = "";
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
+    const needsInitialGen = !cachedAi && stats.sessions > 0;
     const storyState: StoryLoadState = {
-      status: cachedAi ? "ready" : "fallback",
+      status: needsInitialGen ? "loading" : cachedAi ? "ready" : "fallback",
       story: cachedAi ?? fallback,
+      modelLabel,
     };
 
     const flash = (msg: string) => {
@@ -74,6 +77,8 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       const controller = new AbortController();
       aiAbort = controller;
       storyState.status = "loading";
+      storyState.evidence = false;
+      scrollOffset = 0;
       tui.requestRender();
 
       void rollCard(ctx, stats, fallback, controller.signal, fresh)
@@ -96,8 +101,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         });
     };
 
-    // Always compose with the active Pi model unless an up-to-date cached card is already loaded.
-    if (!cachedAi && stats.sessions > 0) {
+    if (needsInitialGen) {
       runCardGeneration(false);
     }
 
@@ -121,6 +125,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
     };
 
     const goTo = (next: number) => {
+      if (storyState.status === "loading") return;
       slide = ((next % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
       storyState.evidence = false;
       scrollOffset = 0;
@@ -139,8 +144,8 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       invalidate() {},
       render(width) {
         const inner = Math.max(24, width - 4);
-        const maxRows = Math.max(14, Math.min(38, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
-        const bodyHeight = Math.max(8, maxRows - 6);
+        const maxRows = Math.max(16, Math.min(40, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
+        const bodyHeight = Math.max(10, maxRows - 6);
 
         const edge = (s: string) => "\x1b[38;2;38;212;229m" + s + "\x1b[39m";
         const rule = (l: string, r: string) => edge(l + "─".repeat(Math.max(0, width - 2)) + r);
@@ -151,9 +156,10 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         };
 
         const h = storyState.story.hero;
-        const title = slide === 0 ? `PI WRAPPED  //  ${stats.scopeLabel}` : SLIDE_TITLES[slide].toUpperCase();
-        const tag = storyState.status === "loading"
-          ? "Composing…"
+        const isLoading = storyState.status === "loading";
+        const title = isLoading || slide === 0 ? `PI WRAPPED  //  ${stats.scopeLabel}` : SLIDE_TITLES[slide].toUpperCase();
+        const tag = isLoading
+          ? "GENERATING…"
           : slide === 0
             ? (h ? "#" + h.edition : "")
             : "BACK  ·  2/2";
@@ -191,13 +197,12 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
 
         out.push(rule("├", "┤"));
         footerRow = out.length;
-        const modelLabel = activeModel ? (activeModel.name || activeModel.id) : "active model";
-        const controls = storyState.status === "loading"
-          ? `Composing with ${modelLabel} · Esc close`
+        const controls = isLoading
+          ? `Generating with ${modelLabel || "active model"} · Esc cancel`
           : (slide ? "Space card · E notes · S save" : "Space SWOT · E stats · S card · A art") + " · R remix";
         const leftControls = notice
           ? theme.fg("success", notice)
-          : theme.fg("muted", controls + (maxScroll ? " · ↑↓" : "") + " · Esc close");
+          : theme.fg("muted", controls + (maxScroll ? " · ↑↓" : "") + (isLoading ? "" : " · Esc close"));
         out.push(row(leftControls), rule("╰", "╯"));
 
         return out.map((l) => truncateToWidth(l, width, ""));
@@ -207,11 +212,11 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           cleanup();
           return done(undefined);
         }
+        if (storyState.status === "loading") return;
         if (matchesKey(key, "space") || key === " ") return goTo(slide ? 0 : 1);
         if (["s", "S", "a", "A"].includes(key)) {
           const shown = storyState.story.hero;
           if (!shown) return;
-          if (storyState.status === "loading") return flash("Still composing…");
           try {
             const target = key.toLowerCase() === "a" ? "art" : slide === 1;
             const saved = saveCard(stats, shown, undefined, target, storyState.story.cards[1]);
@@ -233,7 +238,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           return;
         }
         if (matchesKey(key, "up") || key === "k") {
-          scrollOffset = Math.max(0, scrollOffset - 1);
+          scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - 1));
           tui.requestRender();
           return;
         }
@@ -254,7 +259,6 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           return;
         }
         if (key === "c" || key === "C") {
-          if (storyState.status === "loading") return flash("Still composing…");
           return doCopy();
         }
         if (key === "r" || key === "R") {
@@ -263,6 +267,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         }
       },
       handleMouse(event) {
+        if (storyState.status === "loading") return undefined;
         if (event.type === "wheel" && event.wheelDelta) {
           if (maxScroll > 0) {
             scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + Math.sign(event.wheelDelta)));
