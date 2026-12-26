@@ -15,37 +15,55 @@ function tint(c: RGB3, s: string): string {
   return `\x1b[38;2;${c[0]};${c[1]};${c[2]}m${s}\x1b[39m`;
 }
 
-function buildTopBorder(width: number, leftLabel: string, rightLabel: string, borderColor: RGB3, labelColor: RGB3): string {
-  const inner = Math.max(0, width - 2);
-  const left = ` ${leftLabel} `;
-  const right = rightLabel ? ` ${rightLabel} ` : "";
-  const minDashes = 3;
-  if (left.length + right.length + minDashes > inner) {
-    const compact = truncateToWidth(leftLabel, Math.max(4, inner - 4));
-    const fill = Math.max(0, inner - compact.length - 3);
-    return tint(borderColor, "╭─") + tint(labelColor, ` ${compact} `) + tint(borderColor, "─".repeat(fill) + "╮");
-  }
-  const mid = Math.max(1, inner - left.length - right.length - 2);
+function solidTag(bg: RGB3, fg: RGB3, text: string): string {
+  return `\x1b[48;2;${bg[0]};${bg[1]};${bg[2]};38;2;${fg[0]};${fg[1]};${fg[2]};1m${text}\x1b[0m`;
+}
+
+// Cyberpunk TCG top HUD rail: thick angled left bracket -> hairline -> solid top-right badge
+function buildCyberTopRail(width: number, rightBadge: string, accent: RGB3, ink: RGB3): string {
+  const inner = Math.max(4, width - 2);
+  const badgeText = ` ${rightBadge} `;
+  const leftBracket = "◢━━━";
+  const fill = Math.max(1, inner - visibleWidth(leftBracket) - badgeText.length - 1);
   return (
-    tint(borderColor, "╭─") +
-    tint(labelColor, left) +
-    tint(borderColor, "─".repeat(mid)) +
-    (right ? tint(borderColor, right) : "") +
-    tint(borderColor, "─╮")
+    tint(accent, "╭") +
+    tint(accent, leftBracket) +
+    tint(accent, "─".repeat(fill)) +
+    solidTag(accent, ink, badgeText) +
+    tint(accent, "─╮")
   );
 }
 
-function buildBottomBorder(width: number, centerLabel: string, borderColor: RGB3, labelColor: RGB3): string {
-  const inner = Math.max(0, width - 2);
-  const clipped = truncateToWidth(centerLabel, Math.max(4, inner - 4));
-  const pill = ` ${clipped} `;
-  const rem = Math.max(0, inner - pill.length);
-  const left = Math.floor(rem / 2);
-  const right = rem - left;
+// Cyberpunk TCG bottom collector strip: angled year + edition badge + barcode on left, real stats on right
+function buildCyberBottomRail(
+  width: number,
+  yearLabel: string,
+  edition: string,
+  statsLabel: string,
+  primary: RGB3,
+  accent: RGB3,
+  highlight: RGB3,
+  ink: RGB3,
+): string {
+  const inner = Math.max(4, width - 2);
+  const leftPart = edition
+    ? solidTag(accent, ink, ` ${yearLabel} `) + solidTag(primary, ink, ` #${edition} `) + tint(primary, " ┃▏┃▍")
+    : solidTag(accent, ink, ` ${yearLabel} `);
+  const leftW = visibleWidth(leftPart);
+  const availStats = inner - leftW - 4;
+  if (availStats < 8) {
+    const pad = Math.max(0, inner - leftW - 1);
+    return tint(primary, "╰─") + leftPart + tint(primary, "─".repeat(pad) + "╯");
+  }
+  const clippedStats = truncateToWidth(statsLabel, availStats);
+  const rightPart = ` ${clippedStats} `;
+  const mid = Math.max(1, inner - leftW - visibleWidth(rightPart) - 1);
   return (
-    tint(borderColor, "╰" + "─".repeat(left)) +
-    tint(labelColor, pill) +
-    tint(borderColor, "─".repeat(right) + "╯")
+    tint(primary, "╰─") +
+    leftPart +
+    tint(primary, "─".repeat(mid)) +
+    tint(highlight, rightPart) +
+    tint(primary, "╯")
   );
 }
 
@@ -183,24 +201,23 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
       render(width) {
         const inner = Math.max(24, width - 4);
         const maxRows = Math.max(18, Math.min(42, tui.terminal.rows - (tui.terminal.rows > 16 ? 3 : 2)));
-        // 2 card border rows (top + bottom) + 1 quiet controls line outside the card
         const bodyHeight = Math.max(12, maxRows - 3);
 
         const h = storyState.story.hero;
         const pal = getPalette(h?.palette);
         const isLoading = storyState.status === "loading";
-        const borderCol = pal.primary;
-        const labelCol = pal.highlight;
 
         const row = (content: string) => {
           const clipped = truncateToWidth(content, inner);
           const pad = " ".repeat(Math.max(0, inner - visibleWidth(clipped)));
-          return tint(borderCol, "│") + theme.bg("toolPendingBg", " " + clipped + pad + " ") + tint(borderCol, "│");
+          return tint(pal.primary, "│") + theme.bg("toolPendingBg", " " + clipped + pad + " ") + tint(pal.primary, "│");
         };
 
-        const topLeft = `PI WRAPPED · ${stats.scopeLabel}`;
-        const topRight = isLoading ? "GENERATING…" : (h ? `#${h.edition}` : "");
-        const bottomLabel = formatBorderStats(stats);
+        const rightBadge = isLoading
+          ? "GENERATING…"
+          : slide === 0
+            ? `PI WRAPPED · ${stats.scopeLabel}`
+            : `SWOT // ${stats.scopeLabel}`;
 
         const elapsedSinceEnter = Date.now() - slideEnteredAt;
         const wipeProgress = paused ? 1 : Math.min(1, elapsedSinceEnter / WIPE_MS);
@@ -221,11 +238,22 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         maxScroll = Math.max(0, bodyLines.length - bodyHeight);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
-        const out: string[] = [buildTopBorder(width, topLeft, topRight, borderCol, labelCol)];
+        const out: string[] = [buildCyberTopRail(width, rightBadge, pal.primary, pal.void)];
         for (let i = 0; i < bodyHeight; i++) {
           out.push(row(bodyLines[scrollOffset + i] ?? ""));
         }
-        out.push(buildBottomBorder(width, bottomLabel, borderCol, labelCol));
+        out.push(
+          buildCyberBottomRail(
+            width,
+            stats.scopeLabel,
+            isLoading ? "" : (h?.edition ?? ""),
+            formatBorderStats(stats),
+            pal.primary,
+            pal.accent,
+            pal.highlight,
+            pal.void,
+          ),
+        );
 
         footerRow = out.length;
         const controls = isLoading

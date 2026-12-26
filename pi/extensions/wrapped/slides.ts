@@ -50,6 +50,10 @@ function tintRgb(c: RGB3, text: string): string {
   return `\x1b[38;2;${c[0]};${c[1]};${c[2]}m${text}\x1b[39m`;
 }
 
+function bgPill(bg: RGB3, fg: RGB3, text: string): string {
+  return `\x1b[48;2;${bg[0]};${bg[1]};${bg[2]};38;2;${fg[0]};${fg[1]};${fg[2]};1m${text}\x1b[0m`;
+}
+
 function renderGlimmerBar(barWidth: number, t: number): string {
   const w = Math.max(12, Math.min(36, barWidth));
   const head = (0.5 + 0.5 * Math.sin(t * 2.1)) * (w - 1);
@@ -118,7 +122,7 @@ function renderLoadingSlide(opts: RenderSlideOptions): string[] {
   return lines.slice(0, bodyHeight).map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
 }
 
-// Sample the unobstructed artwork window (matching the PNG's full artwork area above the nameplate).
+// Sample the central hero artwork region (matching the open artwork zone on the PNG).
 const previews = new WeakMap<Hero, { cols: number; rows: number; colors: RGB[] }>();
 function artSampler(hero: Hero, cols: number, rows: number) {
   const saved = previews.get(hero);
@@ -127,8 +131,8 @@ function artSampler(hero: Hero, cols: number, rows: number) {
   }
   const pixels = portrait(hero);
   const colors: RGB[] = [];
-  const vStart = 0.025;
-  const vSpan = 0.65;
+  const vStart = 0.14;
+  const vSpan = 0.62;
   for (let y = 0; y < rows; y++) {
     const y0 = Math.floor((vStart + (y / rows) * vSpan) * H);
     const y1 = Math.max(y0 + 1, Math.min(H, Math.floor((vStart + ((y + 1) / rows) * vSpan) * H)));
@@ -152,110 +156,113 @@ function artSampler(hero: Hero, cols: number, rows: number) {
   return (u: number, v: number) => colors[Math.floor(v * rows) * cols + Math.floor(u * cols)];
 }
 
-function cardBody(opts: RenderSlideOptions, index: number): string[] {
-  const { state, width, theme, timeSec } = opts;
-  const card = state.story.cards[index];
+function renderFrontSlide(opts: RenderSlideOptions): string[] {
+  const { stats, state, theme, width, bodyHeight, timeSec, wipeProgress } = opts;
+  const h = state.story.hero!;
+  const pal = getPalette(h.palette);
+  const title = (h.personality || h.name).toUpperCase();
+
+  // Exact 1-to-1 Cyberpunk TCG front layout matching the saved PNG:
+  // 1. Huge uppercase engineering archetype title + understated subtitle at top
+  // 2. Massive full-width procedural artwork in center
+  // 3. Lower-left "PROFILE" accent tag + left-aligned description paragraph
+  const headerLines = [
+    centerLine(shimmerText(title, timeSec, true), width),
+    centerLine(theme.fg("dim", `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`), width),
+  ];
+
+  const desc = h.description || h.tagline;
+  const wrappedDesc = wrapTextWithAnsi(theme.fg("text", desc), Math.max(16, width - 4)).slice(0, 4);
+  const tagLine = "  " + tintRgb(pal.primary, "▌") + bgPill(pal.deep, pal.primary, " PROFILE ");
+  const footerLines = [
+    tagLine,
+    ...wrappedDesc.map(l => "  " + l),
+  ];
+
+  const chromeRows = headerLines.length + footerLines.length + 2; // +2 breathing gaps
+  const artRows = Math.max(6, bodyHeight - chromeRows);
+  const artBanner = renderShaderCanvas(
+    "foil",
+    width,
+    artRows,
+    timeSec + (h.seed % 20),
+    wipeProgress,
+    artSampler(h, width, 2 * artRows),
+  );
+
+  return [
+    ...headerLines,
+    "",
+    ...artBanner,
+    "",
+    ...footerLines,
+  ].map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l));
+}
+
+function renderBackSlide(opts: RenderSlideOptions): string[] {
+  const { stats, state, width, bodyHeight, theme, timeSec, wipeProgress, revealProgress } = opts;
+  const card = state.story.cards[1];
+  const bannerRows = Math.max(2, Math.min(4, Math.floor(bodyHeight * 0.14)));
+  const banner = renderShaderCanvas("plasma", width, bannerRows, timeSec, wipeProgress);
+  const divider = shaderRule(width, timeSec, "plasma");
+
   const lines: string[] = [];
   const centered = (text: string) => lines.push(centerLine(text, width));
   const paragraph = (text: string, tone: ThemeColor) => {
     for (const line of wrapTextWithAnsi(theme.fg(tone, text), Math.min(58, width - 4))) centered(line);
   };
 
-  if (index === 0 && state.story.hero) {
-    const h = state.story.hero;
-    const pal = getPalette(h.palette);
-    const title = (h.personality || h.name).toUpperCase();
-    // Prominent nameplate framing matching the saved PNG (Title + Description only, zero clutter)
-    const boxW = Math.min(width - 4, Math.max(26, title.length + 10));
-    const innerW = Math.max(12, boxW - 2);
-    const titleCentered = centerLine(shimmerText(title, timeSec, true), innerW);
-    const padRight = " ".repeat(Math.max(0, innerW - visibleWidth(titleCentered)));
-    centered(tintRgb(pal.primary, "╭" + "─".repeat(innerW) + "╮"));
-    centered(tintRgb(pal.primary, "│") + titleCentered + padRight + tintRgb(pal.primary, "│"));
-    centered(tintRgb(pal.primary, "╰" + "─".repeat(innerW) + "╯"));
-    lines.push("");
-    paragraph(h.description || h.tagline, "text");
-    return lines;
-  }
-
-  if (!state.evidence) centered(theme.fg("dim", card.eyebrow.toUpperCase()));
-  lines.push("");
   for (const line of wrapTextWithAnsi(card.title.toUpperCase(), width - 4)) centered(shimmerText(line, timeSec));
   if (card.intro) {
     lines.push("");
-    paragraph(card.intro, "text");
+    paragraph(card.intro, "dim");
   }
+
   const tones: ThemeColor[] = ["accent", "thinkingText", "warning"];
   for (const [i, row] of card.rows.entries()) {
     lines.push("");
     const tone = tones[i % tones.length];
     const p = row.example;
     if (state.evidence && p) {
-      lines.push("  " + theme.fg(tone, theme.bold(`◆ ${row.label} · ${day(p)} · ${p.project}`)));
+      lines.push("  " + theme.fg(tone, theme.bold(`▌ ${row.label} · ${day(p)} · ${p.project}`)));
       lines.push(...wrapIndented(p.text ? quote(p, 240) : "No excerpt available.", width, 4, t => theme.fg("text", t)));
     } else {
-      lines.push("  " + theme.fg(tone, theme.bold("◆ " + row.label.toUpperCase())));
+      lines.push("  " + theme.fg(tone, theme.bold("▌ " + row.label.toUpperCase())));
       lines.push(...wrapIndented(row.text, width, 4, t => theme.fg("text", t)));
     }
   }
-  return lines;
+
+  const clampedReveal = Math.max(0, Math.min(1, revealProgress));
+  const visibleCount = clampedReveal >= 1 ? lines.length : Math.max(1, Math.ceil(lines.length * clampedReveal));
+  void stats;
+  return [
+    ...banner,
+    divider,
+    "",
+    ...lines.slice(0, visibleCount).map(l => (visibleWidth(l) > width ? truncateToWidth(l, width) : l)),
+  ];
 }
 
 export function renderSlide(opts: RenderSlideOptions): string[] {
-  const { index, stats, state, theme, width, bodyHeight, timeSec, wipeProgress, revealProgress } = opts;
+  const { index, stats, state, theme, width, bodyHeight, timeSec, wipeProgress } = opts;
 
-  // Full-card stylized glimmer loading view while generating with the active model.
   if (state.status === "loading") {
     return renderLoadingSlide(opts);
   }
 
-  const safeIdx = ((index % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
-  const shaderKind = SLIDE_SHADERS[safeIdx];
-
-  const hero = state.story.hero;
-  const content = stats.sessions === 0 ? [] : cardBody(opts, safeIdx);
-
-  // Give the front artwork maximum space while keeping the nameplate + paragraph fully visible without scroll.
-  const reservedForText = safeIdx === 0 ? Math.min(bodyHeight - 6, content.length + 2) : 0;
-  const bannerRows = safeIdx === 0
-    ? Math.max(8, bodyHeight - reservedForText)
-    : Math.max(2, Math.min(4, Math.floor(bodyHeight * 0.16)));
-
-  const banner = renderShaderCanvas(
-    shaderKind,
-    width,
-    bannerRows,
-    timeSec + ((hero?.seed ?? 0) % 20),
-    wipeProgress,
-    safeIdx === 0 && hero ? artSampler(hero, width, 2 * bannerRows) : undefined,
-  );
-
-  if (stats.sessions === 0) {
+  if (stats.sessions === 0 || !state.story.hero) {
+    const banner = renderShaderCanvas("foil", width, Math.max(4, Math.floor(bodyHeight * 0.35)), timeSec, wipeProgress);
     return [
       ...banner,
-      shaderRule(width, timeSec, shaderKind),
+      shaderRule(width, timeSec, "foil"),
       "",
       centerLine(theme.fg("text", `No Pi sessions found for ${stats.scopeLabel}.`), width),
       centerLine(theme.fg("dim", "Code with Pi and come back for your card."), width),
     ];
   }
 
-  const sep = safeIdx === 0 ? [""] : [shaderRule(width, timeSec, shaderKind), ""];
-  for (let i = content.length - 1; i >= 0 && content.length + bannerRows + sep.length > bodyHeight; i--) {
-    if (content[i] === "") content.splice(i, 1);
-  }
-
-  const clampedReveal = Math.max(0, Math.min(1, revealProgress));
-  const visibleContentCount = clampedReveal >= 1
-    ? content.length
-    : Math.max(1, Math.ceil(content.length * clampedReveal));
-  const revealed = content.slice(0, visibleContentCount);
-
-  return [
-    ...banner,
-    ...sep,
-    ...revealed.map((l) => (visibleWidth(l) > width ? truncateToWidth(l, width) : l)),
-  ];
+  const safeIdx = ((index % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
+  return safeIdx === 0 ? renderFrontSlide(opts) : renderBackSlide(opts);
 }
 
 export function buildShareCard(stats: WrappedStats, story: WrappedStory): string {
@@ -264,7 +271,7 @@ export function buildShareCard(stats: WrappedStats, story: WrappedStory): string
   if (!h) return heading + "\nNo prompts yet.";
   return [
     heading + " · #" + h.edition,
-    h.personality || h.name,
+    (h.personality || h.name).toUpperCase(),
     h.description || h.tagline,
     formatBorderStats(stats),
   ].join("\n");

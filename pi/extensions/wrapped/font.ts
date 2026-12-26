@@ -122,12 +122,12 @@ function glyphFor(ch: string): GlyphDef {
   return GLYPHS[ch] ?? GLYPHS[ch.toUpperCase()] ?? GLYPHS[" "];
 }
 
-export function measureVectorText(text: string, size: number, tracking = 0.06): number {
+export function measureVectorText(text: string, size: number, tracking = 0.06, scaleX = 1): number {
   if (!text) return 0;
   let total = 0;
   for (let i = 0; i < text.length; i++) {
-    total += glyphFor(text[i]).w * size;
-    if (i < text.length - 1) total += tracking * size;
+    total += glyphFor(text[i]).w * size * scaleX;
+    if (i < text.length - 1) total += tracking * size * scaleX;
   }
   return total;
 }
@@ -138,6 +138,7 @@ export function wrapVectorText(
   size: number,
   tracking = 0.05,
   maxLines = 4,
+  scaleX = 1,
 ): string[] {
   const words = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[—–]/g, "-").split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -145,7 +146,7 @@ export function wrapVectorText(
   let cur = "";
   for (const word of words) {
     const candidate = cur ? `${cur} ${word}` : word;
-    if (measureVectorText(candidate, size, tracking) <= maxWidth || !cur) {
+    if (measureVectorText(candidate, size, tracking, scaleX) <= maxWidth || !cur) {
       cur = candidate;
     } else {
       lines.push(cur);
@@ -175,6 +176,7 @@ export interface VectorTextOptions {
   size: number;
   weight?: number;
   tracking?: number;
+  scaleX?: number;
   color: readonly [number, number, number];
   alpha?: number;
   align?: "left" | "center" | "right";
@@ -192,8 +194,9 @@ export function drawVectorText(
 ): void {
   const { size, color, alpha = 1, align = "left", shadow = false } = opts;
   const tracking = opts.tracking ?? 0.06;
+  const scaleX = opts.scaleX ?? 1;
   const weight = opts.weight ?? Math.max(1.25, size * 0.075);
-  const totalW = measureVectorText(text, size, tracking);
+  const totalW = measureVectorText(text, size, tracking, scaleX);
   let cursorX = align === "center" ? x - totalW / 2 : align === "right" ? x - totalW : x;
 
   const paintPass = (ox: number, oy: number, rCol: readonly [number, number, number], aMul: number, radius: number, feather: number) => {
@@ -203,25 +206,25 @@ export function drawVectorText(
       const g = glyphFor(text[idx]);
       for (const stroke of g.s) {
         if (stroke.length === 1) {
-          const sx = cx + stroke[0][0] * size;
+          const sx = cx + stroke[0][0] * size * scaleX;
           const sy = cy + stroke[0][1] * size;
           stampSegment(buf, canvasW, canvasH, sx, sy, sx, sy, radius, feather, rCol, aMul);
           continue;
         }
         for (let i = 0; i < stroke.length - 1; i++) {
-          const x0 = cx + stroke[i][0] * size;
+          const x0 = cx + stroke[i][0] * size * scaleX;
           const y0 = cy + stroke[i][1] * size;
-          const x1 = cx + stroke[i + 1][0] * size;
+          const x1 = cx + stroke[i + 1][0] * size * scaleX;
           const y1 = cy + stroke[i + 1][1] * size;
           stampSegment(buf, canvasW, canvasH, x0, y0, x1, y1, radius, feather, rCol, aMul);
         }
       }
-      cx += (g.w + tracking) * size;
+      cx += (g.w + tracking) * size * scaleX;
     }
   };
 
   if (shadow) {
-    paintPass(0, Math.max(2, size * 0.06), [3, 5, 12], alpha * 0.72, weight * 1.55, 2.4);
+    paintPass(0, Math.max(2, size * 0.055), [2, 4, 10], alpha * 0.78, weight * 1.65, 2.8);
   }
   paintPass(0, 0, color, alpha, weight, 0.95);
 }

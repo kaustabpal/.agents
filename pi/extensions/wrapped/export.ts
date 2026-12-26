@@ -95,12 +95,59 @@ function sdfRoundRect(px: number, py: number, cx: number, cy: number, hw: number
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 }
 
-function sdfChamferRect(px: number, py: number, cx: number, cy: number, hw: number, hh: number, ch: number): number {
-  const ax = Math.abs(px - cx);
-  const ay = Math.abs(py - cy);
-  const dBox = Math.max(ax - hw, ay - hh);
-  const dCut = (ax + ay - (hw + hh - ch)) * Math.SQRT1_2;
-  return Math.max(dBox, dCut);
+function fillPolygon(rgb: Uint8Array, pts: readonly (readonly [number, number])[], color: RGB3, alpha = 1): void {
+  let minX = CARD_W, maxX = 0, minY = CARD_H, maxY = 0;
+  for (const [px, py] of pts) {
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+  }
+  const x0 = Math.max(0, Math.floor(minX) - 1);
+  const x1 = Math.min(CARD_W - 1, Math.ceil(maxX) + 1);
+  const y0 = Math.max(0, Math.floor(minY) - 1);
+  const y1 = Math.min(CARD_H - 1, Math.ceil(maxY) + 1);
+  const n = pts.length;
+
+  // 2x2 subpixel supersampling for razor-sharp anti-aliased diagonal polygon edges
+  const offsets = [0.25, 0.75];
+  for (let y = y0; y <= y1; y++) {
+    const rowOff = y * CARD_W * 3;
+    for (let x = x0; x <= x1; x++) {
+      let hits = 0;
+      for (const oy of offsets) {
+        const sy = y + oy;
+        for (const ox of offsets) {
+          const sx = x + ox;
+          let inside = false;
+          for (let i = 0, j = n - 1; i < n; j = i++) {
+            const xi = pts[i][0], yi = pts[i][1];
+            const xj = pts[j][0], yj = pts[j][1];
+            if ((yi > sy) !== (yj > sy) && sx < ((xj - xi) * (sy - yi)) / (yj - yi) + xi) {
+              inside = !inside;
+            }
+          }
+          if (inside) hits++;
+        }
+      }
+      if (hits > 0) {
+        blendPx(rgb, rowOff + x * 3, color[0], color[1], color[2], (hits / 4) * alpha);
+      }
+    }
+  }
+}
+
+function fillRect(rgb: Uint8Array, x: number, y: number, w: number, h: number, color: RGB3, alpha = 1): void {
+  const x0 = Math.max(0, Math.floor(x));
+  const y0 = Math.max(0, Math.floor(y));
+  const x1 = Math.min(CARD_W, Math.ceil(x + w));
+  const y1 = Math.min(CARD_H, Math.ceil(y + h));
+  for (let py = y0; py < y1; py++) {
+    const rowOff = py * CARD_W * 3;
+    for (let px = x0; px < x1; px++) {
+      blendPx(rgb, rowOff + px * 3, color[0], color[1], color[2], alpha);
+    }
+  }
 }
 
 function upsampleArt(art: Uint32Array, srcW: number, srcH: number, dstW: number, dstH: number, rgb: Uint8Array): void {
@@ -138,108 +185,20 @@ function upsampleArt(art: Uint32Array, srcW: number, srcH: number, dstW: number,
   }
 }
 
-function drawNameplate(
-  rgb: Uint8Array,
-  cx: number,
-  cy: number,
-  hw: number,
-  hh: number,
-  title: string,
-  accent: RGB3,
-  highlight: RGB3,
-  ink: RGB3,
-): void {
-  const ch = 26;
-  const x0 = Math.max(0, Math.floor(cx - hw - 36));
-  const x1 = Math.min(CARD_W - 1, Math.ceil(cx + hw + 36));
-  const y0 = Math.max(0, Math.floor(cy - hh - 36));
-  const y1 = Math.min(CARD_H - 1, Math.ceil(cy + hh + 36));
-
-  for (let y = y0; y <= y1; y++) {
-    const rowOff = y * CARD_W * 3;
-    for (let x = x0; x <= x1; x++) {
-      const o = rowOff + x * 3;
-      const d = sdfChamferRect(x, y, cx, cy, hw, hh, ch);
-      const dSh = sdfChamferRect(x, y, cx, cy + 12, hw + 5, hh + 5, ch + 2);
-
-      if (dSh < 32) {
-        const sh = (1 - smoothstep(-2, 32, dSh)) * 0.72;
-        blendPx(rgb, o, 2, 4, 10, sh);
-      }
-      if (d < 2) {
-        const mask = 1 - smoothstep(-1.0, 1.5, d);
-        const vT = clamp01((y - (cy - hh)) / (hh * 2));
-        const br = ink[0] + 10 * (1 - vT);
-        const bg = ink[1] + 14 * (1 - vT);
-        const bb = ink[2] + 24 * (1 - vT);
-        blendPx(rgb, o, br, bg, bb, mask * 0.88);
-
-        const rim = 1 - smoothstep(0, 2.5, Math.abs(d + 1.2));
-        blendPx(rgb, o, accent[0], accent[1], accent[2], rim * 0.88);
-        const innerRim = 1 - smoothstep(0, 1.5, Math.abs(d + 7));
-        blendPx(rgb, o, highlight[0], highlight[1], highlight[2], innerRim * 0.25);
-      }
-    }
-  }
-
-  // Big, bold, auto-fit engineering archetype title
-  let titleSize = 64;
-  const maxTextW = hw * 2 - 96;
-  while (titleSize > 34 && measureVectorText(title, titleSize, 0.055) > maxTextW) {
-    titleSize -= 2;
-  }
-  drawVectorText(rgb, CARD_W, CARD_H, title, cx, cy - titleSize * 0.42, {
-    size: titleSize,
-    weight: Math.max(3.2, titleSize * 0.072),
-    tracking: 0.055,
-    color: highlight,
-    align: "center",
-    shadow: true,
-  });
-}
-
-function drawBorderRailPill(
-  rgb: Uint8Array,
-  cx: number,
-  cy: number,
-  text: string,
-  size: number,
-  tracking: number,
-  textColor: RGB3,
-  ink: RGB3,
-  accent: RGB3,
-  alpha = 0.95,
-): void {
-  const tw = measureVectorText(text, size, tracking);
-  const hw = tw / 2 + 22;
-  const hh = size * 0.68;
-  const x0 = Math.max(0, Math.floor(cx - hw - 4));
-  const x1 = Math.min(CARD_W - 1, Math.ceil(cx + hw + 4));
-  const y0 = Math.max(0, Math.floor(cy - hh - 4));
-  const y1 = Math.min(CARD_H - 1, Math.ceil(cy + hh + 4));
-
-  for (let y = y0; y <= y1; y++) {
-    const rowOff = y * CARD_W * 3;
-    for (let x = x0; x <= x1; x++) {
-      const o = rowOff + x * 3;
-      const d = sdfRoundRect(x, y, cx, cy, hw, hh, hh);
-      if (d < 1.5) {
-        const mask = 1 - smoothstep(-0.8, 1.2, d);
-        blendPx(rgb, o, ink[0] + 2, ink[1] + 4, ink[2] + 10, mask * 0.96);
-        const rim = 1 - smoothstep(0, 1.8, Math.abs(d + 0.5));
-        blendPx(rgb, o, accent[0], accent[1], accent[2], rim * 0.52);
-      }
-    }
-  }
-
-  drawVectorText(rgb, CARD_W, CARD_H, text, cx, cy - size * 0.41, {
-    size,
-    weight: Math.max(1.5, size * 0.075),
-    tracking,
-    color: textColor,
-    alpha,
-    align: "center",
-  });
+function drawCyberReticle(rgb: Uint8Array, cx: number, cy: number, size: number, color: RGB3, alpha = 0.85): void {
+  const h = size / 2;
+  const arm = size * 0.32;
+  const t = 3;
+  // Four corner L-brackets + tiny center square (echoing Cyberpunk TCG bottom emblem)
+  fillRect(rgb, cx - h, cy - h, arm, t, color, alpha);
+  fillRect(rgb, cx - h, cy - h, t, arm, color, alpha);
+  fillRect(rgb, cx + h - arm, cy - h, arm, t, color, alpha);
+  fillRect(rgb, cx + h - t, cy - h, t, arm, color, alpha);
+  fillRect(rgb, cx - h, cy + h - t, arm, t, color, alpha);
+  fillRect(rgb, cx - h, cy + h - arm, t, arm, color, alpha);
+  fillRect(rgb, cx + h - arm, cy + h - t, arm, t, color, alpha);
+  fillRect(rgb, cx + h - t, cy + h - arm, t, arm, color, alpha);
+  fillRect(rgb, cx - 4, cy - 4, 8, 8, color, alpha * 0.9);
 }
 
 function renderFrontCard(stats: WrappedStats, hero: Hero): Uint8Array {
@@ -248,18 +207,16 @@ function renderFrontCard(stats: WrappedStats, hero: Hero): Uint8Array {
   const art = portrait(hero);
   upsampleArt(art, ART_W, ART_H, CARD_W, CARD_H, rgb);
 
-  // Outer card frame border + full-bleed art interior + bottom vignette for paragraph legibility.
+  // Full-bleed edge-to-edge card silhouette + soft top & lower reading scrims (Cyberpunk TCG style!)
   const outerR = 54;
-  const railInset = 36;
-  const railR = 36;
-
   for (let y = 0; y < CARD_H; y++) {
     const v = y / CARD_H;
     const rowOff = y * CARD_W * 3;
-    const bottomVignette = smoothstep(0.64, 0.92, v) * 0.72;
+    const topScrim = (1 - smoothstep(0.0, 0.24, v)) * 0.62;
+    const botScrim = smoothstep(0.64, 0.94, v) * 0.78;
     for (let x = 0; x < CARD_W; x++) {
       const o = rowOff + x * 3;
-      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 10, CARD_H / 2 - 10, outerR);
+      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 8, CARD_H / 2 - 8, outerR);
       if (dOuter > 1.5) {
         rgb[o] = 4;
         rgb[o + 1] = 6;
@@ -267,82 +224,204 @@ function renderFrontCard(stats: WrappedStats, hero: Hero): Uint8Array {
         continue;
       }
 
-      // Subtle dark outer collector frame between card edge and inner border rail
-      const dRail = sdfRoundRect(
-        x,
-        y,
-        CARD_W / 2,
-        CARD_H / 2,
-        CARD_W / 2 - railInset,
-        CARD_H / 2 - railInset,
-        railR,
-      );
-      if (dRail > 0) {
-        const matMask = smoothstep(-0.8, 1.2, dRail);
-        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], matMask * 0.88);
-      } else {
-        // Subtle foil shimmer sweep across artwork
-        const diag = (x / CARD_W) * 1.15 + v * 0.65;
-        const foil = Math.pow(0.5 + 0.5 * Math.sin(diag * 7.2 + (hero.seed % 17)), 6) * 0.065;
-        if (foil > 0.005) {
-          blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], foil);
-        }
-        // Soft lower darkening for clean text contrast
-        if (bottomVignette > 0.001) {
-          blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], bottomVignette);
-        }
+      // Subtle holographic foil sweep
+      const diag = (x / CARD_W) * 1.15 + v * 0.65;
+      const foil = Math.pow(0.5 + 0.5 * Math.sin(diag * 7.2 + (hero.seed % 17)), 6) * 0.06;
+      if (foil > 0.005) {
+        blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], foil);
       }
-
-      // Crisp glowing collector border rail
-      if (Math.abs(dRail) < 2.6) {
-        const railA = 1 - smoothstep(0.8, 2.6, Math.abs(dRail));
-        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], railA * 0.85);
+      if (topScrim > 0.001) {
+        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], topScrim);
       }
-      // Subtle outer card edge highlight
+      if (botScrim > 0.001) {
+        blendPx(rgb, o, pal.void[0], pal.void[1], pal.void[2], botScrim);
+      }
       if (dOuter > -2.5) {
         const rimGlow = 1 - smoothstep(0, 2.5, Math.abs(dOuter + 0.8));
-        blendPx(rgb, o, pal.highlight[0], pal.highlight[1], pal.highlight[2], rimGlow * 0.3);
+        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], rimGlow * 0.45);
         const edgeA = 1 - smoothstep(-0.8, 1.5, dOuter);
         if (edgeA < 1) blendPx(rgb, o, 4, 6, 14, 1 - edgeA);
       }
     }
   }
 
-  // Border rail labels: top left/right identity + bottom real session stats
-  const topLeft = `PI WRAPPED · ${stats.scopeLabel}`;
-  const topRight = `#${hero.edition}`;
-  const bottomStats = formatBorderStats(stats);
+  // --- TOP CYBERPUNK TCG HUD RAIL ---
+  // Thick stepped 45-degree chamfered corner bracket on top-left (echoing Rebecca & Lucyna cards!)
+  fillPolygon(rgb, [
+    [54, 244], [54, 152], [154, 52], [296, 52],
+    [282, 68], [162, 68], [72, 158], [72, 226],
+  ], pal.primary, 0.96);
 
-  const tlW = measureVectorText(topLeft, 20, 0.10);
-  const trW = measureVectorText(topRight, 20, 0.10);
-  drawBorderRailPill(rgb, 88 + tlW / 2, railInset, topLeft, 20, 0.10, pal.highlight, pal.void, pal.primary, 0.95);
-  drawBorderRailPill(rgb, CARD_W - 88 - trW / 2, railInset, topRight, 20, 0.10, pal.primary, pal.void, pal.primary, 0.92);
+  // Connecting top hairline extending across to top-right badge
+  fillRect(rgb, 286, 58, 520, 4, pal.primary, 0.82);
 
-  let statSize = 20;
-  while (statSize > 14 && measureVectorText(bottomStats, statSize, 0.09) > CARD_W - 220) {
-    statSize -= 1;
+  // Top-right solid trapezoidal badge ("PI WRAPPED · 2026" — echoing "LEGEND" tab!)
+  const badgeText = `PI WRAPPED · ${stats.scopeLabel}`;
+  const badgeW = Math.max(250, measureVectorText(badgeText, 21, 0.09, 0.92) + 56);
+  const bx1 = CARD_W - 46;
+  const bx0 = bx1 - badgeW;
+  fillPolygon(rgb, [
+    [bx0 + 18, 44], [bx1 - 16, 44], [bx1, 60],
+    [bx1, 84], [bx0, 84], [bx0, 62],
+  ], pal.primary, 0.96);
+  drawVectorText(rgb, CARD_W, CARD_H, badgeText, (bx0 + bx1) / 2, 55, {
+    size: 21,
+    weight: 2.0,
+    tracking: 0.09,
+    scaleX: 0.92,
+    color: pal.void,
+    align: "center",
+  });
+
+  // Subtle vertical right-edge HUD rail with stepped cyber notch
+  fillRect(rgb, CARD_W - 48, 102, 3, 290, pal.primary, 0.34);
+  fillPolygon(rgb, [
+    [CARD_W - 48, 392], [CARD_W - 38, 404], [CARD_W - 38, 590], [CARD_W - 48, 602],
+    [CARD_W - 45, 602], [CARD_W - 35, 590], [CARD_W - 35, 404], [CARD_W - 45, 392],
+  ], pal.primary, 0.34);
+  fillRect(rgb, CARD_W - 48, 602, 3, 748, pal.primary, 0.22);
+
+  // Subtle vertical left-edge HUD rail below the top-left bracket
+  fillRect(rgb, 56, 260, 3, 1018, pal.primary, 0.24);
+
+  // --- HUGE BOLD CONDENSED UPPERCASE ENGINEERING ARCHETYPE TITLE (like LUCYNA KUSHINADA / REBECCA!) ---
+  const title = (hero.personality || hero.name).toUpperCase();
+  let titleSize = 90;
+  const titleScaleX = 0.80;
+  const maxTitleW = CARD_W - 196;
+  while (titleSize > 48 && measureVectorText(title, titleSize, 0.07, titleScaleX) > maxTitleW) {
+    titleSize -= 3;
   }
-  drawBorderRailPill(rgb, CARD_W / 2, CARD_H - railInset, bottomStats, statSize, 0.09, pal.highlight, pal.void, pal.primary, 0.92);
+  drawVectorText(rgb, CARD_W, CARD_H, title, CARD_W / 2, 118, {
+    size: titleSize,
+    weight: Math.max(4.4, titleSize * 0.078),
+    tracking: 0.07,
+    scaleX: titleScaleX,
+    color: [252, 254, 255],
+    align: "center",
+    shadow: true,
+  });
 
-  // Big bold Engineering Archetype Nameplate (unobstructed art sits grandly above y = 960!)
-  drawNameplate(rgb, CARD_W / 2, 1026, 444, 68, hero.personality || hero.name, pal.primary, pal.highlight, pal.void);
+  // Clean understated technical subtitle right beneath the title
+  const subLabel = `ENGINEERING ARCHETYPE // ${stats.scopeLabel}`;
+  drawVectorText(rgb, CARD_W, CARD_H, subLabel, CARD_W / 2, 126 + titleSize * 1.04, {
+    size: 22,
+    weight: 1.5,
+    tracking: 0.16,
+    scaleX: 0.92,
+    color: pal.highlight,
+    alpha: 0.78,
+    align: "center",
+    shadow: true,
+  });
 
-  // Clean, readable archetype description paragraph directly below the title
+  // --- LOWER-LEFT EDITORIAL DESCRIPTION BLOCK (echoing "OVERCLOCKING" + text on Lucyna!) ---
+  const descLeft = 86;
+  const descMaxW = CARD_W - 172;
   const desc = hero.description || hero.tagline;
-  const paraLines = wrapVectorText(desc, 840, 30, 0.048, 4);
-  const paraStartY = 1138;
-  const lineStep = 46;
+  const paraLines = wrapVectorText(desc, descMaxW, 31, 0.046, 4, 0.96);
+  const paraLineStep = 47;
+  const paraBlockH = Math.max(1, paraLines.length) * paraLineStep;
+  const paraTopY = 1316 - paraBlockH;
+
+  // Compact chamfered dark pill tag with glowing accent stripe ("PROFILE")
+  const tagY = paraTopY - 56;
+  const tagText = "PROFILE";
+  const tagW = measureVectorText(tagText, 20, 0.14, 0.92) + 46;
+  fillPolygon(rgb, [
+    [descLeft, tagY], [descLeft + tagW - 14, tagY], [descLeft + tagW, tagY + 14],
+    [descLeft + tagW, tagY + 38], [descLeft, tagY + 38],
+  ], pal.void, 0.88);
+  fillRect(rgb, descLeft, tagY, 7, 38, pal.primary, 0.98);
+  // Subtle top/bottom hairline on tag
+  fillRect(rgb, descLeft + 7, tagY, tagW - 21, 2, pal.primary, 0.55);
+  fillRect(rgb, descLeft + 7, tagY + 36, tagW - 7, 2, pal.primary, 0.35);
+  drawVectorText(rgb, CARD_W, CARD_H, tagText, descLeft + 22, tagY + 11, {
+    size: 20,
+    weight: 1.8,
+    tracking: 0.14,
+    scaleX: 0.92,
+    color: pal.primary,
+    align: "left",
+  });
+
+  // Clean left-aligned archetype paragraph floating over the dark-scrimmed lower art
   for (let i = 0; i < paraLines.length; i++) {
-    drawVectorText(rgb, CARD_W, CARD_H, paraLines[i], CARD_W / 2, paraStartY + i * lineStep, {
-      size: 30,
-      weight: 1.95,
-      tracking: 0.048,
-      color: pal.highlight,
-      alpha: 0.95,
-      align: "center",
+    drawVectorText(rgb, CARD_W, CARD_H, paraLines[i], descLeft, paraTopY + i * paraLineStep, {
+      size: 31,
+      weight: 2.0,
+      tracking: 0.046,
+      scaleX: 0.96,
+      color: [248, 252, 255],
+      alpha: 0.96,
+      align: "left",
       shadow: true,
     });
   }
+
+  // --- BOTTOM CYBERPUNK TCG COLLECTOR STRIP (echoing N001 / WEIRDCO + barcode + reticle + imprint!) ---
+  // Bottom-left angled accent slash tab ("2026")
+  const footY = 1384;
+  fillPolygon(rgb, [
+    [54, footY - 12], [128, footY - 12], [164, footY + 42], [90, footY + 42],
+  ], pal.accent, 0.98);
+  drawVectorText(rgb, CARD_W, CARD_H, stats.scopeLabel, 108, footY + 6, {
+    size: 22,
+    weight: 2.2,
+    tracking: 0.06,
+    scaleX: 0.86,
+    color: pal.void,
+    align: "center",
+  });
+
+  // Chamfered edition serial ribbon right beside the slash tab ("#EDITION")
+  const edText = `#${hero.edition}`;
+  const edW = Math.max(158, measureVectorText(edText, 19, 0.10, 0.92) + 40);
+  const edX0 = 148;
+  const edX1 = edX0 + edW;
+  fillPolygon(rgb, [
+    [edX0, footY - 2], [edX1 - 14, footY - 2], [edX1, footY + 12],
+    [edX1, footY + 26], [edX0 + 18, footY + 26],
+  ], pal.primary, 0.95);
+  drawVectorText(rgb, CARD_W, CARD_H, edText, (edX0 + edX1) / 2 + 4, footY + 4, {
+    size: 19,
+    weight: 1.9,
+    tracking: 0.10,
+    scaleX: 0.92,
+    color: pal.void,
+    align: "center",
+  });
+
+  // Crisp micro barcode ticks directly under the edition ribbon (seeded deterministically!)
+  for (let i = 0; i < 24; i++) {
+    const bit = ((hero.seed >>> (i % 30)) ^ (i * 7)) & 3;
+    const bw = bit === 0 ? 4 : bit === 1 ? 2 : 3;
+    const bx = edX0 + 20 + i * 6;
+    if (bx + bw < edX1 - 4) {
+      fillRect(rgb, bx, footY + 31, bw, 11, pal.primary, bit === 2 ? 0.45 : 0.85);
+    }
+  }
+
+  // Bottom-center cyber reticle glyph
+  drawCyberReticle(rgb, CARD_W * 0.42, footY + 16, 28, pal.primary, 0.82);
+
+  // Bottom-right real session stats cleanly set on the bottom border line
+  const statsStr = formatBorderStats(stats);
+  let statSize = 19;
+  const maxStatW = CARD_W - (CARD_W * 0.46) - 52;
+  while (statSize > 13 && measureVectorText(statsStr, statSize, 0.08, 0.92) > maxStatW) {
+    statSize -= 1;
+  }
+  drawVectorText(rgb, CARD_W, CARD_H, statsStr, CARD_W - 54, footY + 8, {
+    size: statSize,
+    weight: 1.65,
+    tracking: 0.08,
+    scaleX: 0.92,
+    color: pal.highlight,
+    alpha: 0.88,
+    align: "right",
+    shadow: true,
+  });
 
   return rgb;
 }
@@ -352,14 +431,13 @@ function renderBackCard(stats: WrappedStats, hero: Hero, swotCard?: Card): Uint8
   const rgb = new Uint8Array(CARD_W * CARD_H * 3);
   const card = swotCard ?? behavior(stats).card;
 
-  const railInset = 36;
   for (let y = 0; y < CARD_H; y++) {
     const v = y / CARD_H;
     const rowOff = y * CARD_W * 3;
     for (let x = 0; x < CARD_W; x++) {
       const u = x / CARD_W;
       const o = rowOff + x * 3;
-      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 10, CARD_H / 2 - 10, 54);
+      const dOuter = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - 8, CARD_H / 2 - 8, 54);
       if (dOuter > 1.5) {
         rgb[o] = 4; rgb[o + 1] = 6; rgb[o + 2] = 14;
         continue;
@@ -369,60 +447,83 @@ function renderBackCard(stats: WrappedStats, hero: Hero, swotCard?: Card): Uint8
       rgb[o + 1] = clampByte(pal.void[1] + pal.deep[1] * 0.35 + pal.primary[1] * glow);
       rgb[o + 2] = clampByte(pal.void[2] + pal.deep[2] * 0.35 + pal.primary[2] * glow);
 
-      const dRail = sdfRoundRect(x, y, CARD_W / 2, CARD_H / 2, CARD_W / 2 - railInset, CARD_H / 2 - railInset, 36);
-      if (Math.abs(dRail) < 2.6) {
-        const railA = 1 - smoothstep(0.8, 2.6, Math.abs(dRail));
-        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], railA * 0.85);
+      if (dOuter > -2.5) {
+        const rimGlow = 1 - smoothstep(0, 2.5, Math.abs(dOuter + 0.8));
+        blendPx(rgb, o, pal.primary[0], pal.primary[1], pal.primary[2], rimGlow * 0.45);
       }
     }
   }
 
-  // Border rail pills matching front card
-  const topLeft = `PI WRAPPED · ${stats.scopeLabel}`;
-  const topRight = `#${hero.edition}`;
-  const bottomStats = formatBorderStats(stats);
-  const tlW = measureVectorText(topLeft, 20, 0.10);
-  const trW = measureVectorText(topRight, 20, 0.10);
-  drawBorderRailPill(rgb, 88 + tlW / 2, railInset, topLeft, 20, 0.10, pal.highlight, pal.void, pal.primary, 0.95);
-  drawBorderRailPill(rgb, CARD_W - 88 - trW / 2, railInset, topRight, 20, 0.10, pal.primary, pal.void, pal.primary, 0.92);
-  let statSize = 20;
-  while (statSize > 14 && measureVectorText(bottomStats, statSize, 0.09) > CARD_W - 220) statSize -= 1;
-  drawBorderRailPill(rgb, CARD_W / 2, CARD_H - railInset, bottomStats, statSize, 0.09, pal.highlight, pal.void, pal.primary, 0.92);
-
-  drawVectorText(rgb, CARD_W, CARD_H, "SWOT", 80, 118, {
-    size: 56, weight: 3.6, tracking: 0.10, color: pal.highlight, align: "left",
+  // Matching top Cyberpunk HUD rail
+  fillPolygon(rgb, [
+    [54, 146], [54, 112], [114, 52], [296, 52],
+    [282, 66], [122, 66], [68, 120], [68, 146],
+  ], pal.primary, 0.95);
+  fillRect(rgb, 286, 58, 520, 4, pal.primary, 0.78);
+  const badgeText = `SWOT // ${stats.scopeLabel}`;
+  const badgeW = Math.max(220, measureVectorText(badgeText, 21, 0.09, 0.92) + 52);
+  const bx1 = CARD_W - 46;
+  const bx0 = bx1 - badgeW;
+  fillPolygon(rgb, [
+    [bx0 + 18, 44], [bx1 - 16, 44], [bx1, 60],
+    [bx1, 84], [bx0, 84], [bx0, 62],
+  ], pal.primary, 0.95);
+  drawVectorText(rgb, CARD_W, CARD_H, badgeText, (bx0 + bx1) / 2, 55, {
+    size: 21, weight: 2.0, tracking: 0.09, scaleX: 0.92, color: pal.void, align: "center",
   });
-  drawVectorText(rgb, CARD_W, CARD_H, (hero.personality || hero.name).toUpperCase(), CARD_W - 80, 140, {
-    size: 24, weight: 2.0, tracking: 0.08, color: pal.accent, align: "right",
+
+  drawVectorText(rgb, CARD_W, CARD_H, (hero.personality || hero.name).toUpperCase(), 80, 124, {
+    size: 54, weight: 3.4, tracking: 0.07, scaleX: 0.82, color: pal.highlight, align: "left",
   });
 
   const colors: RGB3[] = [pal.primary, pal.secondary, pal.accent, pal.highlight];
   for (let i = 0; i < Math.min(4, card.rows.length); i++) {
     const row = card.rows[i];
     const accent = colors[i];
-    const py = 232 + i * 288;
-    const ph = 256;
-    for (let y = py; y < py + ph; y++) {
-      const rowOff = y * CARD_W * 3;
-      for (let x = 76; x < CARD_W - 76; x++) {
-        const o = rowOff + x * 3;
-        const d = sdfRoundRect(x, y, CARD_W / 2, py + ph / 2, (CARD_W - 152) / 2, ph / 2, 18);
-        if (d < 1) {
-          blendPx(rgb, o, pal.deep[0] * 0.9, pal.deep[1] * 0.9, pal.deep[2] * 0.9, 0.72);
-          if (x < 84) blendPx(rgb, o, accent[0], accent[1], accent[2], 0.95);
-        }
-      }
-    }
-    drawVectorText(rgb, CARD_W, CARD_H, row.label.toUpperCase(), 116, py + 28, {
+    const py = 224 + i * 282;
+    const ph = 250;
+    fillPolygon(rgb, [
+      [74, py], [CARD_W - 96, py], [CARD_W - 74, py + 22],
+      [CARD_W - 74, py + ph], [74, py + ph],
+    ], pal.deep, 0.72);
+    fillRect(rgb, 74, py, 8, ph, accent, 0.95);
+    drawVectorText(rgb, CARD_W, CARD_H, row.label.toUpperCase(), 112, py + 26, {
       size: 26, weight: 2.2, tracking: 0.12, color: accent, align: "left",
     });
-    const lines = wrapVectorText(row.text, CARD_W - 232, 25, 0.048, 4);
+    const lines = wrapVectorText(row.text, CARD_W - 224, 25, 0.048, 4, 0.96);
     for (let j = 0; j < lines.length; j++) {
-      drawVectorText(rgb, CARD_W, CARD_H, lines[j], 116, py + 78 + j * 39, {
-        size: 25, weight: 1.7, tracking: 0.045, color: pal.highlight, alpha: 0.93, align: "left",
+      drawVectorText(rgb, CARD_W, CARD_H, lines[j], 112, py + 76 + j * 39, {
+        size: 25, weight: 1.7, tracking: 0.045, scaleX: 0.96, color: pal.highlight, alpha: 0.93, align: "left",
       });
     }
   }
+
+  // Matching bottom collector strip
+  const footY = 1384;
+  fillPolygon(rgb, [
+    [54, footY - 12], [128, footY - 12], [164, footY + 42], [90, footY + 42],
+  ], pal.accent, 0.98);
+  drawVectorText(rgb, CARD_W, CARD_H, stats.scopeLabel, 108, footY + 6, {
+    size: 22, weight: 2.2, tracking: 0.06, scaleX: 0.86, color: pal.void, align: "center",
+  });
+  const edText = `#${hero.edition}`;
+  const edW = Math.max(158, measureVectorText(edText, 19, 0.10, 0.92) + 40);
+  const edX0 = 148;
+  const edX1 = edX0 + edW;
+  fillPolygon(rgb, [
+    [edX0, footY - 2], [edX1 - 14, footY - 2], [edX1, footY + 12],
+    [edX1, footY + 26], [edX0 + 18, footY + 26],
+  ], pal.primary, 0.95);
+  drawVectorText(rgb, CARD_W, CARD_H, edText, (edX0 + edX1) / 2 + 4, footY + 4, {
+    size: 19, weight: 1.9, tracking: 0.10, scaleX: 0.92, color: pal.void, align: "center",
+  });
+  const statsStr = formatBorderStats(stats);
+  let statSize = 19;
+  const maxStatW = CARD_W - (CARD_W * 0.44) - 52;
+  while (statSize > 13 && measureVectorText(statsStr, statSize, 0.08, 0.92) > maxStatW) statSize -= 1;
+  drawVectorText(rgb, CARD_W, CARD_H, statsStr, CARD_W - 54, footY + 8, {
+    size: statSize, weight: 1.65, tracking: 0.08, scaleX: 0.92, color: pal.highlight, alpha: 0.88, align: "right",
+  });
 
   return rgb;
 }
