@@ -7,7 +7,7 @@ Run `/wrapped` for your 2-sided cyberpunk engineering trading card powered by yo
   - **Video (recommended):** a 10-second 30 FPS HD H.264 MP4 showcase (`pi-wrapped-<edition>.mp4`) with separate calm front foil & rotating back prism-spiral animations ready for X (automatically falls back to GIF if `ffmpeg` is not installed).
   - **PNG:** a single lossless 2280 × 1620 front + back spread (`pi-wrapped-<edition>.png`).
   Files save to your Downloads folder (or Desktop / current directory if no Downloads folder exists; override with `PI_WRAPPED_OUT_DIR`).
-- **R** remixes the card with a fresh motif and palette using your active model.
+- **R** refreshes the card with a fresh motif and palette using your active model.
 - **P** pauses animation, **Esc** closes.
 
 ## Install

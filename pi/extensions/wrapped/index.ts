@@ -155,7 +155,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
           storyState.story = story;
           storyState.status = "ready";
           slideEnteredAt = Date.now();
-          flash(fresh ? "Remixed card ready" : "Card ready · Space flips to back");
+          flash(fresh ? "Refreshed card ready" : "Card ready · Space flips to back");
         })
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
@@ -320,7 +320,7 @@ async function openWrappedDeck(ctx: ExtensionCommandContext): Promise<void> {
         footerRow = out.length;
         const controls = isLoading
           ? `Generating with ${modelLabel || "active model"} · Esc cancel`
-          : (slide ? "Space front" : "Space back") + " · S save · R remix · Esc close";
+          : (slide ? "Space front" : "Space back") + " · S save · R refresh · Esc close";
         const videoOpt = saveChoice === 0
           ? solidTag(pal.primary, pal.void, " ▸ Video (recommended) ")
           : theme.fg("muted", " Video (recommended) ");
