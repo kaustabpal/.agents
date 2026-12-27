@@ -2,7 +2,8 @@
  * Wrapped header — a compact Phosphor stats card shown as Pi's startup header.
  *
  * Covers the rolling 30 days: active-model health (cache hit, throughput,
- * latency percentiles, model-scoped tool errors & compactions), generation
+ * latency percentiles, model-scoped tool errors & compactions; rates and
+ * latencies are recency-weighted with a 7-day half-life), generation
  * volume, and calm tier-badged top projects.
  */
 import { VERSION, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
@@ -200,7 +201,7 @@ function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): stri
   const toolSuccessRate = mh?.toolSuccessRate ?? stats.toolSuccessRate;
   const compactions = mh?.compactions ?? stats.compactions;
 
-  const avgTps = generationMs > 0 ? outputTokens / (generationMs / 1000) : 0;
+  const avgTps = mh ? mh.avgTps : generationMs > 0 ? outputTokens / (generationMs / 1000) : 0;
   const tpsValue = avgTps > 0 ? `${avgTps.toFixed(1)} tok/s` : "n/a";
   const hasLatency = p95TurnMs > 0;
   const p95Value = hasLatency ? formatLatency(p95TurnMs) : "n/a";

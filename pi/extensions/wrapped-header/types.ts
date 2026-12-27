@@ -26,6 +26,10 @@ export interface ModelSessionDigest {
   toolCallsTotal: number;
   toolErrorsTotal: number;
   compactions: number;
+  /** Per-turn samples for recency weighting: [ts, durationMs, input, output, cacheRead, cacheWrite, toolCalls]. */
+  turnSamples: number[][];
+  /** Timestamps of tool errors attributed to this model. */
+  toolErrorSamples: number[];
 }
 
 export interface SessionDigest {

@@ -447,6 +447,64 @@ test("aborted and errored turns are excluded from generation time and latency", 
   }
 });
 
+test("model health recency-weights cache hit, throughput, latency, and tool success", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-recency-"));
+  const cachePath = join(root, "cache.json");
+  const now = Date.now();
+  const oldStartIso = new Date(now - 20 * 86_400_000).toISOString();
+  const oldTurnIso = new Date(now - 20 * 86_400_000 + 60_000).toISOString();
+  const newStartIso = new Date(now - 60_000).toISOString();
+  const newTurnIso = new Date(now - 30_000).toISOString();
+  try {
+    writeFileSync(
+      join(root, "old.jsonl"),
+      makeSessionJsonl({
+        id: "old",
+        cwd: "/Users/dev/app",
+        startIso: oldStartIso,
+        turnIso: oldTurnIso,
+        model: "model-alpha",
+        durationMs: 10000,
+        toolError: true,
+        usage: { input: 9000, output: 100, cacheRead: 1000, cacheWrite: 0, totalTokens: 10100 },
+      }),
+    );
+    writeFileSync(
+      join(root, "new.jsonl"),
+      makeSessionJsonl({
+        id: "new",
+        cwd: "/Users/dev/app",
+        startIso: newStartIso,
+        turnIso: newTurnIso,
+        model: "model-alpha",
+        durationMs: 5000,
+        usage: { input: 1000, output: 1000, cacheRead: 9000, cacheWrite: 0, totalTokens: 11000 },
+      }),
+    );
+
+    const snapshot = await loadSessionDigests({ sessionsDir: root, cachePath, windowDays: 30 });
+    const stats = aggregateSessionDigests(snapshot, { windowDays: 30, modelFilter: "model-alpha" });
+    const mh = stats.modelHealth;
+    assert.ok(mh);
+    const wOld = Math.pow(0.5, 20 / 7);
+    const expectedHit = ((wOld * 1000 + 9000) / (wOld * 10000 + 10000)) * 100;
+    assert.ok(Math.abs(mh.cacheHitRate - expectedHit) < 0.1, `cache hit ${mh.cacheHitRate}`);
+    const expectedTps = (wOld * 100 + 1000) / ((wOld * 10000 + 5000) / 1000);
+    assert.ok(Math.abs(mh.avgTps - expectedTps) < 0.5, `tps ${mh.avgTps} vs ${expectedTps}`);
+    const expectedAvgTurnMs = (wOld * 10000 + 5000) / (wOld + 1);
+    assert.ok(Math.abs(mh.avgTurnMs - expectedAvgTurnMs) < 50);
+    assert.equal(mh.medianTurnMs, 5000);
+    assert.equal(mh.p95TurnMs, 10000);
+    assert.equal(mh.maxTurnMs, 10000);
+    const expectedSuccessRate = (1 / (wOld + 1)) * 100;
+    assert.ok(Math.abs(mh.toolSuccessRate - expectedSuccessRate) < 0.5, `success ${mh.toolSuccessRate}`);
+    const text = renderHeaderCard({ theme, stats, width: 120 }).map(plain).join("\n");
+    assert.match(text, new RegExp(`${expectedTps.toFixed(1)} tok/s throughput`));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("createWrappedHeader memoizes render output and invalidates on update or invalidate", async () => {
   const stats = await makeWindowStats();
   const component = createWrappedHeader(theme, stats);

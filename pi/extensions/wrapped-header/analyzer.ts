@@ -13,7 +13,7 @@ import type {
   WrappedStats,
 } from "./types.js";
 
-const CACHE_VERSION = 6;
+const CACHE_VERSION = 7;
 
 interface CachePayload {
   version: number;
@@ -107,6 +107,8 @@ function createModelDigest(): ModelSessionDigest {
     toolCallsTotal: 0,
     toolErrorsTotal: 0,
     compactions: 0,
+    turnSamples: [],
+    toolErrorSamples: [],
   };
 }
 
@@ -164,6 +166,7 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
           const owner = (callId ? toolCallModelById.get(callId) : undefined) ?? lastModelName;
           if (owner && models[owner]) {
             models[owner].toolErrorsTotal++;
+            models[owner].toolErrorSamples.push(parseTimestamp(obj.timestamp) ?? 0);
           }
         }
         continue;
@@ -230,6 +233,7 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
           m.cacheWriteTokens += cw;
 
           const failedTurn = msg.stopReason === "error" || msg.stopReason === "aborted";
+          let turnDurationMs = 0;
           if (
             !failedTurn &&
             typeof msg.durationMs === "number" &&
@@ -237,6 +241,7 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
             msg.durationMs > 0 &&
             msg.durationMs < 3_600_000
           ) {
+            turnDurationMs = msg.durationMs;
             generationMs += msg.durationMs;
             durationSamples++;
             m.generationMs += msg.durationMs;
@@ -244,18 +249,29 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
             m.turnDurations.push(msg.durationMs);
           }
 
+          let turnToolCalls = 0;
           if (Array.isArray(msg.content)) {
             for (const block of msg.content) {
               if (!block || typeof block !== "object") continue;
               if (block.type === "toolCall" && typeof block.name === "string" && block.name) {
                 toolCallsTotal++;
                 m.toolCallsTotal++;
+                turnToolCalls++;
                 if (typeof block.id === "string" && block.id) {
                   toolCallModelById.set(block.id, modelName);
                 }
               }
             }
           }
+          m.turnSamples.push([
+            ts ?? 0,
+            turnDurationMs,
+            inp,
+            out,
+            cr,
+            cw,
+            turnToolCalls,
+          ]);
         }
       }
     }
@@ -455,6 +471,29 @@ function pickPercentile(sorted: readonly number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1)))];
 }
 
+const RECENCY_HALF_LIFE_DAYS = 7;
+
+function recencyWeight(ts: number, now: number): number {
+  if (!(ts > 0)) return 1;
+  const ageDays = Math.max(0, (now - ts) / 86_400_000);
+  return Math.pow(0.5, ageDays / RECENCY_HALF_LIFE_DAYS);
+}
+
+function weightedPercentile(samples: Array<{ value: number; weight: number }>, q: number): number {
+  if (samples.length === 0) return 0;
+  samples.sort((a, b) => a.value - b.value);
+  let total = 0;
+  for (const sample of samples) total += sample.weight;
+  if (total <= 0) return samples[0].value;
+  const target = q * total;
+  let cumulative = 0;
+  for (const sample of samples) {
+    cumulative += sample.weight;
+    if (cumulative >= target) return sample.value;
+  }
+  return samples[samples.length - 1].value;
+}
+
 /**
  * Pure, in-memory aggregation from a loaded DigestSnapshot into WrappedStats.
  * Runs in <1 ms so model switches update the header without touching disk.
@@ -463,8 +502,9 @@ export function aggregateSessionDigests(
   snapshot: DigestSnapshot,
   options: Pick<AnalyzeOptions, "year" | "windowDays" | "modelFilter"> = {},
 ): WrappedStats {
+  const now = Date.now();
   const windowCutoff =
-    typeof options.windowDays === "number" ? Date.now() - options.windowDays * 86_400_000 : undefined;
+    typeof options.windowDays === "number" ? now - options.windowDays * 86_400_000 : undefined;
 
   let targetYear: number | null;
   let scopeLabel: string;
@@ -513,6 +553,15 @@ export function aggregateSessionDigests(
   let mhToolErrors = 0;
   let mhCompactions = 0;
   const mhDurations: number[] = [];
+  const mhWeightedDurations: Array<{ value: number; weight: number }> = [];
+  let mhWInput = 0;
+  let mhWCacheRead = 0;
+  let mhWCacheWrite = 0;
+  let mhWTimedOutput = 0;
+  let mhWGenMs = 0;
+  let mhWDuration = 0;
+  let mhWToolCalls = 0;
+  let mhWToolErrors = 0;
   let mhMatched = false;
 
   for (const s of scoped) {
@@ -554,6 +603,31 @@ export function aggregateSessionDigests(
         mhToolErrors += m.toolErrorsTotal ?? 0;
         mhCompactions += m.compactions ?? 0;
         for (const duration of m.turnDurations ?? []) mhDurations.push(duration);
+        for (const sample of m.turnSamples ?? []) {
+          const [
+            sampleTs = 0,
+            durationMs = 0,
+            sampleInput = 0,
+            sampleOutput = 0,
+            sampleCacheRead = 0,
+            sampleCacheWrite = 0,
+            calls = 0,
+          ] = sample;
+          const weight = recencyWeight(sampleTs, now);
+          mhWInput += weight * sampleInput;
+          mhWCacheRead += weight * sampleCacheRead;
+          mhWCacheWrite += weight * sampleCacheWrite;
+          if (durationMs > 0) {
+            mhWTimedOutput += weight * sampleOutput;
+            mhWGenMs += weight * durationMs;
+            mhWDuration += weight;
+            mhWeightedDurations.push({ value: durationMs, weight });
+          }
+          if (calls > 0) mhWToolCalls += weight * calls;
+        }
+        for (const errorTs of m.toolErrorSamples ?? []) {
+          mhWToolErrors += recencyWeight(errorTs, now);
+        }
       }
     }
     if (sessionMatchedModel) mhSessions++;
@@ -590,8 +664,20 @@ export function aggregateSessionDigests(
   if (options.modelFilter && mhMatched) {
     mhDurations.sort((a, b) => a - b);
     const mhPrompt = mhInput + mhCacheRead + mhCacheWrite;
+    const weightedPrompt = mhWInput + mhWCacheRead + mhWCacheWrite;
+    const mhCacheHitRate =
+      weightedPrompt > 0
+        ? (mhWCacheRead / weightedPrompt) * 100
+        : mhPrompt > 0
+          ? (mhCacheRead / mhPrompt) * 100
+          : 0;
+    const hasWeightedDurations = mhWeightedDurations.length > 0;
     const mhToolSuccessRate =
-      mhTools > 0 ? Math.max(0, ((mhTools - mhToolErrors) / mhTools) * 100) : 100;
+      mhWToolCalls > 0
+        ? Math.max(0, ((mhWToolCalls - mhWToolErrors) / mhWToolCalls) * 100)
+        : mhTools > 0
+          ? Math.max(0, ((mhTools - mhToolErrors) / mhTools) * 100)
+          : 100;
     modelHealth = {
       modelName: options.modelFilter,
       sessions: mhSessions,
@@ -601,13 +687,19 @@ export function aggregateSessionDigests(
       cacheReadTokens: mhCacheRead,
       cacheWriteTokens: mhCacheWrite,
       totalTokens: mhTotal,
-      cacheHitRate: mhPrompt > 0 ? (mhCacheRead / mhPrompt) * 100 : 0,
+      cacheHitRate: mhCacheHitRate,
       generationMs: mhGenMs,
-      avgTurnMs: mhDurationSamples > 0 ? mhGenMs / mhDurationSamples : 0,
-      medianTurnMs: pickPercentile(mhDurations, 0.5),
-      p95TurnMs: pickPercentile(mhDurations, 0.95),
+      avgTurnMs:
+        mhWDuration > 0 ? mhWGenMs / mhWDuration : mhDurationSamples > 0 ? mhGenMs / mhDurationSamples : 0,
+      medianTurnMs: hasWeightedDurations
+        ? weightedPercentile(mhWeightedDurations, 0.5)
+        : pickPercentile(mhDurations, 0.5),
+      p95TurnMs: hasWeightedDurations
+        ? weightedPercentile(mhWeightedDurations, 0.95)
+        : pickPercentile(mhDurations, 0.95),
       maxTurnMs: mhDurations.length > 0 ? mhDurations[mhDurations.length - 1] : 0,
-      avgTps: mhGenMs > 0 ? mhOutput / (mhGenMs / 1000) : 0,
+      avgTps:
+        mhWGenMs > 0 ? mhWTimedOutput / (mhWGenMs / 1000) : mhGenMs > 0 ? mhOutput / (mhGenMs / 1000) : 0,
       toolCallsTotal: mhTools,
       toolErrorsTotal: mhToolErrors,
       toolSuccessRate: mhToolSuccessRate,
