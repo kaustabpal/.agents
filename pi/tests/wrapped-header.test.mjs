@@ -42,6 +42,7 @@ const {
 const {
   createWrappedHeader,
   formatLatency,
+  formatDuration,
   renderHeaderCard,
   withModelDisplayNames,
   HEADER_CONTENT_ROWS,
@@ -77,6 +78,7 @@ function makeSessionJsonl(opts) {
         provider: opts.provider ?? "spark-ds41f",
         thinkingLevel: "high",
         durationMs: opts.durationMs ?? 4500,
+        ...(opts.stopReason ? { stopReason: opts.stopReason } : {}),
         timestamp: Date.parse(opts.turnIso),
         usage: opts.usage ?? {
           input: 1000,
@@ -238,7 +240,7 @@ test("responsive 3-column wide and 2-column standard layouts render clean hierar
   // Wide (120 cols): 3-column layout with breathing row between KPI rows
   const wideLines = renderHeaderCard({ theme, stats, width: 120 }).map(plain);
   const wideText = wideLines.join("\n");
-  assert.match(wideText, /Model Health\s+deepseek-v4\.1-flash · Last 30 Days/);
+  assert.match(wideText, /Model Health\s+All Models · Last 30 Days/);
   assert.match(wideText, /97\.3%|89\.5%/);
   assert.match(wideText, /111\.1 tok\/s throughput/);
   assert.match(wideText, /5s generation/);
@@ -306,6 +308,9 @@ test("responsive 3-column wide and 2-column standard layouts render clean hierar
   assert.equal(formatLatency(97_100), "1m 37s");
   assert.equal(formatLatency(1_016_900), "16m 57s");
   assert.equal(formatLatency(3_660_000), "1h 1m");
+  assert.equal(formatDuration(24 * 3600_000 + 18 * 60_000), "24h 18m (1d 0h)");
+  assert.equal(formatDuration(47 * 3600_000 + 59 * 60_000), "47h 59m (1d 23h)");
+  assert.equal(formatDuration(2 * 3600_000 + 5 * 60_000), "2h 5m");
 
   // Top Projects capped at 5
   const manyProjects = {
@@ -396,6 +401,52 @@ test("model health scopes tool errors, success rate, and compactions per model w
   }
 });
 
+test("aborted and errored turns are excluded from generation time and latency", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-wrapped-failed-"));
+  const cachePath = join(root, "cache.json");
+  const now = Date.now();
+  const startIso = new Date(now - 3600_000).toISOString();
+  const okIso = new Date(now - 3500_000).toISOString();
+  const failIso = new Date(now - 3400_000).toISOString();
+  try {
+    const base = makeSessionJsonl({
+      id: "mixed",
+      cwd: "/Users/dev/app",
+      startIso,
+      turnIso: okIso,
+      durationMs: 4500,
+    });
+    const aborted = JSON.stringify({
+      type: "message",
+      timestamp: failIso,
+      message: {
+        role: "assistant",
+        model: "deepseek-v4.1-flash",
+        provider: "spark-ds41f",
+        stopReason: "aborted",
+        durationMs: 90000,
+        timestamp: Date.parse(failIso),
+        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 },
+        content: [],
+      },
+    });
+    writeFileSync(join(root, "mixed.jsonl"), `${base}${aborted}\n`);
+
+    const snapshot = await loadSessionDigests({ sessionsDir: root, cachePath, windowDays: 30 });
+    const stats = aggregateSessionDigests(snapshot, { windowDays: 30, modelFilter: "deepseek-v4.1-flash" });
+    assert.equal(stats.generationMs, 4500);
+    assert.equal(stats.avgTurnMs, 4500);
+    assert.equal(stats.medianTurnMs, 4500);
+    assert.equal(stats.p95TurnMs, 4500);
+    assert.equal(stats.maxTurnMs, 4500);
+    assert.ok(stats.modelHealth);
+    assert.equal(stats.modelHealth.generationMs, 4500);
+    assert.ok(Math.abs(stats.modelHealth.avgTps - 500 / 4.5) < 1e-9);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("createWrappedHeader memoizes render output and invalidates on update or invalidate", async () => {
   const stats = await makeWindowStats();
   const component = createWrappedHeader(theme, stats);
@@ -414,7 +465,7 @@ test("createWrappedHeader memoizes render output and invalidates on update or in
   const updatedStats = withModelDisplayNames(stats, [{ id: "deepseek-v4.1-flash", name: "1214" }]);
   component.update(updatedStats);
   const afterUpdate = component.render(120);
-  assert.match(afterUpdate.map(plain).join("\n"), /1214 · Last 30 Days/);
+  assert.match(afterUpdate.map(plain).join("\n"), /All Models · Last 30 Days/);
   component.dispose();
 });
 

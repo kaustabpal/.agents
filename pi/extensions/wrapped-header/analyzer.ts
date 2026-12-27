@@ -13,7 +13,7 @@ import type {
   WrappedStats,
 } from "./types.js";
 
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 
 interface CachePayload {
   version: number;
@@ -229,7 +229,9 @@ export async function parseSessionFile(filePath: string, mtimeMs: number, size: 
           m.cacheReadTokens += cr;
           m.cacheWriteTokens += cw;
 
+          const failedTurn = msg.stopReason === "error" || msg.stopReason === "aborted";
           if (
+            !failedTurn &&
             typeof msg.durationMs === "number" &&
             Number.isFinite(msg.durationMs) &&
             msg.durationMs > 0 &&

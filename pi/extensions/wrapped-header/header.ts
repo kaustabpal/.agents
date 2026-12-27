@@ -31,7 +31,7 @@ export function formatDuration(ms: number): string {
   if (h >= 24) {
     const days = Math.floor(h / 24);
     const remH = h % 24;
-    return `${h}h (${days}d ${remH}h)`;
+    return `${h}h ${m}m (${days}d ${remH}h)`;
   }
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
@@ -173,7 +173,7 @@ export function withModelDisplayNames(stats: WrappedStats, models: readonly Mode
 
 function modelHealthCard(stats: WrappedStats, theme: Theme, width: number): string[] {
   const mh = stats.modelHealth;
-  const topModel = mh?.modelName ?? stats.topModels[0]?.name ?? "local model";
+  const topModel = mh?.modelName ?? "All Models";
   const threeCol = width >= 104;
   const gutter = 4;
   const colW = threeCol
