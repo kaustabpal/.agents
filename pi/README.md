@@ -51,6 +51,23 @@ Setup links `hashline.json` to `~/.pi/agent/hashline.json` unless a config alrea
 exists. Reads supply three-character anchors to the model. Search stays with
 the existing tools, so read a file before making an anchored edit.
 
+The default editor in `extensions/styled-outputs/edit.ts` keeps the pinned
+Hashline engine and shortens its model instructions. It accepts a single
+edit object as well as a batch. It refuses a changed batch if another
+extension trims or rewrites it between dispatch and execution. For stale
+references it can show up to six previously viewed lines after checking
+the file against the latest session snapshot. It retries automatically only
+when a bad hash comes with a complete, unique, matching line at the given
+position. The retry goes through the same Hashline validation and writer.
+Changed files, conflicting hints and unverified spans still require review.
+
+Use `/reload` in an existing session. Run `CALIPER_EDIT=hashline pi` for the
+original editor and prompts. Run `node --test tests/edit.test.mjs` for the
+integration tests. They use the managed Pi installation. Set
+`PI_TEST_MODULES` to the directory containing `@earendil-works` for a
+different installation. Recheck these tests when updating Hashline since
+the adapter imports its snapshot and reference helpers.
+
 ## Fresh-clone bootstrap
 
 On a new machine (after installing Pi and cloning `~/.agents`):

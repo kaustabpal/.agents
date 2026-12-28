@@ -1,5 +1,6 @@
 import { compactRenderer } from "./components/compact.js";
 import { guideTool, inset, transcript } from "../orbit.js";
+import { adaptiveTool } from "./edit.js";
 import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
@@ -447,7 +448,8 @@ export default function styledOutputs(pi: ExtensionAPI) {
     if (tool.name === "read") {
       pi.registerTool({ ...tool, renderShell: "default", renderCall: renderReadCall, renderResult: renderReadResult });
     } else if (tool.name === "edit") {
-      pi.registerTool({ ...tool, renderShell: "default", renderCall: renderEditCall, renderResult: renderEditResult });
+      const editor = process.env.CALIPER_EDIT === "hashline" ? tool : adaptiveTool(tool, pi);
+      pi.registerTool({ ...editor, renderShell: "default", renderCall: renderEditCall, renderResult: renderEditResult });
     }
   };
   registerHashline(hashlineApi);
