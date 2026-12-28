@@ -1,3 +1,4 @@
+import { visibleWidth } from "@earendil-works/pi-tui";
 import type { RenderedSegment, SegmentContext } from "../types.js";
 import { applyColor, resolveColorToRgb } from "../theme.js";
 import { color } from "./helpers.js";
@@ -64,6 +65,7 @@ export const contextPctSegment = {
 
     let bar = "";
     for (let i = 0; i < barWidth; i++) {
+      if (i && barOpts.spaced) bar += " ";
       const band = barOpts.bands?.findLast(({ from }) => from <= (100 * i) / barWidth);
       if (band) {
         bar += i < filled
@@ -84,7 +86,12 @@ export const contextPctSegment = {
     const tokensLabel = `/ ${formatTokens(ctx.contextWindow)}`;
     const tokensStr = color(ctx, "contextLabel", tokensLabel);
 
-    return { content: `${bar} ${pctStr} ${tokensStr}`, visible: true };
+    const labels = `${pctStr} ${tokensStr}`;
+    // Reserve the two footer margins and the gap before the labels.
+    if (barOpts.spaced && visibleWidth(bar) + visibleWidth(labels) + 3 > ctx.width) {
+      return { content: labels, visible: true };
+    }
+    return { content: `${bar} ${labels}`, visible: true };
   },
 };
 

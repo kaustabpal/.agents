@@ -32,3 +32,25 @@ test("the status line and tool markers reference valid theme tokens", () => {
   }
   assert.notEqual(output.assistantMessage.prefix, prefix);
 });
+
+test("spaced context cells leave a gap and yield to labels on narrow rows", async () => {
+  const { registerHooks } = await import("node:module");
+  const { stripVTControlCharacters: plain } = await import("node:util");
+  const hooks = registerHooks({
+    resolve(name, ctx, next) {
+      if (name === "@earendil-works/pi-tui") {
+        const mock = 'import { stripVTControlCharacters as plain } from "node:util"; export const visibleWidth = s => plain(s).length;';
+        return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(mock) };
+      }
+      return next(name.endsWith(".js") && name.startsWith(".") ? name.slice(0, -3) + ".ts" : name, ctx);
+    },
+  });
+  const { contextPctSegment } = await import("../extensions/footer/segments/context.ts").finally(() => hooks.deregister());
+  const render = width => plain(contextPctSegment.render({
+    theme: { fg: (_, text) => text }, options: footer.segmentOptions,
+    contextWindow: 128000, contextPercent: 8, width,
+  }).content);
+  const full = "⬢" + " ⬡".repeat(11) + " 8.0% / 128k";
+  assert.equal(render(full.length + 2), full);
+  assert.equal(render(full.length + 1), "8.0% / 128k");
+});
