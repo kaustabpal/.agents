@@ -7,7 +7,7 @@ import { stripVTControlCharacters as plain } from "node:util";
 const hooks = registerHooks({
   resolve(name, ctx, next) {
     if (name === "@earendil-works/pi-tui") {
-      return { shortCircuit: true, url: "data:text/javascript,export function allocateImageId(){return 42} export function getCapabilities(){return {images:null}} export function getCellDimensions(){} export function renderImage(){} export function getKeybindings(){return {getKeys:()=>['ctrl+t']}}" };
+      return { shortCircuit: true, url: "data:text/javascript,export const caps={images:null}; let id=0; export function allocateImageId(){return ++id} export function getCapabilities(){return caps} export function getCellDimensions(){return {widthPx:9,heightPx:18}} export function renderImage(data,size,opts){return {sequence:opts.imageId+':'+data,columns:opts.maxWidthCells,rows:opts.maxHeightCells}} export function getKeybindings(){return {getKeys:()=>['ctrl+t']}}" };
     }
     if (name.startsWith(".") && name.endsWith(".js") && ctx.parentURL?.endsWith(".ts")) {
       return next(name.replace(/\.js$/, ".ts"), ctx);
@@ -18,6 +18,7 @@ const hooks = registerHooks({
 const { default: init } = await import("../extensions/spinners/index.ts");
 const { orbitalFrames, pulseFrames } = await import("../extensions/spinners/pulse.ts");
 const { harmonicPng } = await import("../extensions/spinners/harmonics.ts");
+const { caps } = await import("@earendil-works/pi-tui");
 hooks.deregister();
 const theme = { fg: (_, text) => text };
 
@@ -115,5 +116,23 @@ test("phase harmonics animate in a single transparent strip with anchored ends",
         assert.equal(pixels[y * stride + 4 + x * 4], y === height / 2 ? 255 : 0);
       }
     }
+  }
+});
+
+test("shared-edge spinner preserves every orbital highlight", async t => {
+  const { inflateSync } = await import("node:zlib");
+  const bands = [{ from: 0, color: "#ffffff", unfilledColor: "#555555" }];
+  const text = orbitalFrames(theme, { bands });
+  caps.images = "kitty";
+  t.after(() => { caps.images = null; });
+  const frames = orbitalFrames(theme, { bands });
+  assert.equal(new Set(frames.map(f => f.split(":")[0])).size, text.length);
+  for (const [i, frame] of frames.entries()) {
+    assert.equal(frame.length - frame.trimEnd().length, 12);
+    const png = Buffer.from(frame.split(":")[1], "base64");
+    const pixels = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
+    const alpha = x => pixels[24 * (288 * 4 + 1) + x * 4 + 4];
+    const cells = Array.from({ length: 12 }, (_, j) => alpha(j * 24 + 12) ? "⬢" : "⬡");
+    assert.equal(cells.join(""), plain(text[i]));
   }
 });

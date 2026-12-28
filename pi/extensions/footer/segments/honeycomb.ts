@@ -1,11 +1,12 @@
 import { allocateImageId, getCellDimensions, renderImage } from "@earendil-works/pi-tui";
 import { rgbaStrip } from "../../png.js";
 
-type RGB = { r: number; g: number; b: number };
+export type RGB = { r: number; g: number; b: number };
 
 // Each pixel belongs to one cell. The vertical edges get half a stroke
 // from either side, including where two different colour bands meet.
-export function hexStrip(colors: RGB[], filled: number, pitch: number, height: number) {
+export function hexStrip(colors: RGB[], filled: number | boolean[], pitch: number, height: number) {
+  const lit = (i: number) => typeof filled === "number" ? i >= 0 && i < filled : filled[i];
   const width = colors.length * pitch;
   const { pixels, stride, encode } = rgbaStrip(width, height);
   const stroke = pitch * 0.12;
@@ -19,11 +20,11 @@ export function hexStrip(colors: RGB[], filled: number, pitch: number, height: n
       const dy = Math.abs(y + 0.5 - height / 2);
       // Distance to the nearest of the six sides of a point-up hexagon.
       const inset = radius - Math.max(dx, (dx + Math.sqrt(3) * dy) / 2);
-      const edge = i < filled ? inset : -Math.abs(inset);
+      const edge = lit(i) ? inset : -Math.abs(inset);
       const alpha = Math.max(0, Math.min(1, edge + stroke / 2 + 0.5));
       if (!alpha) continue;
       // Keep the common side visible between two lit cells.
-      const seam = i < filled && (u < (2 * i + 1) * radius ? i > 0 : i + 1 < filled);
+      const seam = lit(i) && lit(u < (2 * i + 1) * radius ? i - 1 : i + 1);
       const shade = seam && radius - dx < stroke / 2 ? 0.55 : 1;
       const offset = y * stride + 1 + x * 4;
       pixels[offset] = Math.round(r * shade);
@@ -39,19 +40,23 @@ let cached: { key: string; bar: string } | undefined;
 let imageId: number | undefined;
 
 export function honeycomb(colors: RGB[], filled: number) {
+  const key = JSON.stringify([getCellDimensions(), colors, filled]);
+  if (cached?.key === key) return cached.bar;
+  const bar = honeycombFrame(colors, filled, imageId ??= allocateImageId());
+  if (bar) cached = { key, bar };
+  return bar;
+}
+
+export function honeycombFrame(colors: RGB[], filled: number | boolean[], imageId: number) {
   const cell = getCellDimensions();
   const pitch = 24;
   const widthPx = colors.length * pitch;
   const heightPx = Math.round(pitch * cell.heightPx / cell.widthPx);
   if (!widthPx || widthPx > 4096 || !(heightPx >= 28 && heightPx <= 128)) return;
-  const key = JSON.stringify([cell, colors, filled]);
-  if (cached?.key === key) return cached.bar;
   const png = hexStrip(colors, filled, pitch, heightPx);
   const image = renderImage(png.toString("base64"), { widthPx, heightPx }, {
-    maxWidthCells: colors.length, maxHeightCells: 1, moveCursor: false, imageId: imageId ??= allocateImageId(),
+    maxWidthCells: colors.length, maxHeightCells: 1, moveCursor: false, imageId,
   });
   if (!image || image.rows !== 1 || image.columns !== colors.length) return;
-  const bar = image.sequence + " ".repeat(image.columns);
-  cached = { key, bar };
-  return bar;
+  return image.sequence + " ".repeat(image.columns);
 }

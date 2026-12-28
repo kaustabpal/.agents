@@ -1,3 +1,5 @@
+import { allocateImageId, getCapabilities } from "@earendil-works/pi-tui";
+import { honeycombFrame, type RGB } from "../footer/segments/honeycomb.js";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { resolveColorToRgb } from "../footer/theme.js";
 import type { StatusLineSegmentOptions } from "../footer/types.js";
@@ -6,10 +8,12 @@ function cellPainter(theme: Theme, bar: StatusLineSegmentOptions["contextBar"], 
   const band = bar?.bands?.findLast(b => b.from <= position);
   const bright = resolveColorToRgb(theme, band?.color ?? "accent");
   const dim = resolveColorToRgb(theme, band?.unfilledColor ?? bar?.unfilledColor ?? "borderMuted");
-  return (light: number, glyph: string) => {
+  return (light: number, glyph: string, colors?: RGB[]) => {
     if (!bright || !dim) return theme.fg(light > 0.45 ? "accent" : "dim", glyph);
     const mix = (key: "r" | "g" | "b") => Math.round(dim[key] + light * (bright[key] - dim[key]));
-    return `\x1b[38;2;${mix("r")};${mix("g")};${mix("b")}m${glyph}`;
+    const rgb = { r: mix("r"), g: mix("g"), b: mix("b") };
+    colors?.push(rgb);
+    return `\x1b[38;2;${rgb.r};${rgb.g};${rgb.b}m${glyph}`;
   };
 }
 
@@ -18,16 +22,26 @@ function cellPainter(theme: Theme, bar: StatusLineSegmentOptions["contextBar"], 
 export function orbitalFrames(theme: Theme, bar: StatusLineSegmentOptions["contextBar"]) {
   const rings = [0, 50, 100].map(position => cellPainter(theme, bar, position));
   const steps = 45;
+  const graphics = getCapabilities().images === "kitty";
   return Array.from({ length: steps }, (_, frame) => {
     let text = "";
+    const colors: RGB[] = [];
+    const filled: boolean[] = [];
     for (const [ring, paint] of rings.entries()) {
       const phase = ring / 3 + (ring === 1 ? -1 : 1) * frame / steps;
       for (let cell = 0; cell < 4; cell++) {
         const delta = cell - 4 * phase;
         const distance = delta - 4 * Math.round(delta / 4);
         const light = Math.exp(-1.3 * distance ** 2);
-        text += paint(light, light > 0.58 ? "⬢" : "⬡");
+        const lit = light > 0.58;
+        filled.push(lit);
+        text += paint(light, lit ? "⬢" : "⬡", colors);
       }
+    }
+    // Each precomputed frame needs its own placement in Pi's image cache.
+    if (graphics && colors.length === filled.length) {
+      const strip = honeycombFrame(colors, filled, allocateImageId());
+      if (strip) return strip;
     }
     return text + "\x1b[0m";
   });
