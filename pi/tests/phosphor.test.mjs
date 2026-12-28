@@ -33,24 +33,40 @@ test("the status line and tool markers reference valid theme tokens", () => {
   assert.notEqual(output.assistantMessage.prefix, prefix);
 });
 
-test("context hexagons form a continuous chain and yield to labels on narrow rows", async () => {
+test("hexagons share a single stroke and the text fallback has no gaps", async () => {
   const { registerHooks } = await import("node:module");
   const { stripVTControlCharacters: plain } = await import("node:util");
   const hooks = registerHooks({
     resolve(name, ctx, next) {
       if (name === "@earendil-works/pi-tui") {
-        const mock = 'import { stripVTControlCharacters as plain } from "node:util"; export const visibleWidth = s => plain(s).length;';
+        const mock = 'import { stripVTControlCharacters as plain } from "node:util"; export const visibleWidth = s => plain(s).length; export const getCapabilities = () => ({images:null}); export let allocateImageId, getCellDimensions, renderImage;';
         return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(mock) };
       }
       return next(name.endsWith(".js") && name.startsWith(".") ? name.slice(0, -3) + ".ts" : name, ctx);
     },
   });
+  const { hexStrip } = await import("../extensions/footer/segments/honeycomb.ts");
   const { contextPctSegment } = await import("../extensions/footer/segments/context.ts").finally(() => hooks.deregister());
+  const { inflateSync } = await import("node:zlib");
+  const colors = Array.from({ length: 12 }, () => ({ r: 32, g: 221, b: 224 }));
+  const png = hexStrip(colors, 1, 24, 48);
+  const pixels = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
+  const alpha = x => pixels[24 * (288 * 4 + 1) + x * 4 + 4];
+  assert.equal(alpha(12), 255);
+  for (let i = 1; i < 12; i++) {
+    const x = Math.floor(1.44 + i * (288 - 2.88) / 12);
+    assert.equal(alpha(x + 12), 0);
+    assert.equal(alpha(x), 255);
+    if (i > 1) {
+      const coverage = Array.from({ length: 12 }, (_, j) => alpha(x - 6 + j) / 255);
+      assert.ok(Math.abs(coverage.reduce((a, b) => a + b) - 2.88) < 0.02);
+    }
+  }
   const render = width => plain(contextPctSegment.render({
     theme: { fg: (_, text) => text }, options: footer.segmentOptions,
     contextWindow: 128000, contextPercent: 8, width,
   }).content);
-  const full = "⬢" + "─⬡".repeat(11) + " 8.0% / 128k";
+  const full = "⬢" + "⬡".repeat(11) + " 8.0% / 128k";
   assert.equal(render(full.length + 2), full);
   assert.equal(render(full.length + 1), "8.0% / 128k");
 });

@@ -88,7 +88,7 @@ The `context_pct` segment's bar is fully configurable via `segmentOptions.contex
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `barWidth` | number | `18` | Number of characters wide |
-| `connector` | string | `""` | Join cells with this text in the next cell’s colour. Show only the labels when the linked meter cannot fit. |
+| `honeycomb` | boolean | `false` | Draw banded hexagons with shared edges on Kitty graphics terminals. Other terminals use adjacent text glyphs. Narrow rows keep the labels. |
 | `filledChar` | string | `"▋"` | Character used for the filled portion |
 | `unfilledChar` | string | `"▋"` | Character used for the unfilled portion |
 | `unfilledColor` | color | `"#4e4c49"` | Color of the unfilled portion — hex or pi theme token |

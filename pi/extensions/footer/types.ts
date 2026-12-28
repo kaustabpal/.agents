@@ -72,7 +72,7 @@ export interface StatusLineSegmentOptions {
   };
   contextBar?: {
     barWidth?: number;
-    connector?: string;
+    honeycomb?: boolean;
     filledChar?: string;
     unfilledChar?: string;
     unfilledColor?: ColorValue;

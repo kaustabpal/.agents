@@ -1,4 +1,5 @@
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { honeycomb } from "./honeycomb.js";
+import { visibleWidth, getCapabilities } from "@earendil-works/pi-tui";
 import type { RenderedSegment, SegmentContext } from "../types.js";
 import { applyColor, resolveColorToRgb } from "../theme.js";
 import { color } from "./helpers.js";
@@ -63,15 +64,19 @@ export const contextPctSegment = {
 
     const filled = Math.round((pct / 100) * barWidth);
 
+    const graphical = barOpts.honeycomb && barOpts.bands?.length && getCapabilities().images === "kitty";
+    const colors = [];
     let bar = "";
     for (let i = 0; i < barWidth; i++) {
-      const link = i === 0 ? "" : (barOpts.connector ?? "");
-      const cell = link + (i < filled ? filledChar : unfilledChar);
+      const cell = i < filled ? filledChar : unfilledChar;
       const band = barOpts.bands?.findLast(({ from }) => from <= (100 * i) / barWidth);
       if (band) {
-        bar += i < filled
-          ? applyColor(ctx.theme, band.color, cell)
-          : applyColor(ctx.theme, band.unfilledColor ?? unfilledColor, cell);
+        const ink = i < filled ? band.color : (band.unfilledColor ?? unfilledColor);
+        bar += applyColor(ctx.theme, ink, cell);
+        if (graphical) {
+          const rgb = resolveColorToRgb(ctx.theme, ink);
+          if (rgb) colors.push(rgb);
+        }
       } else if (i < filled || barOpts.unfilledBrightness !== undefined) {
         const brightness = i < filled ? 1 : Math.max(0, Math.min(1, barOpts.unfilledBrightness ?? 0));
         bar += positionColor(i, barWidth, start, mid, end, midFrac, brightness)
@@ -89,9 +94,10 @@ export const contextPctSegment = {
 
     const labels = `${pctStr} ${tokensStr}`;
     // Reserve the two footer margins and the gap before the labels.
-    if (barOpts.connector && visibleWidth(bar) + visibleWidth(labels) + 3 > ctx.width) {
+    if (barOpts.honeycomb && visibleWidth(bar) + visibleWidth(labels) + 3 > ctx.width) {
       return { content: labels, visible: true };
     }
+    if (graphical && colors.length === barWidth) bar = honeycomb(colors, filled) ?? bar;
     return { content: `${bar} ${labels}`, visible: true };
   },
 };
