@@ -150,3 +150,64 @@ test("the retry hint is usable with no reread", async () => {
   await f.edit([replace(ref)]);
   assert.equal(f.disk(), "first\nok\nthird\n");
 });
+
+function anchor(text, line) {
+  const ref = text.match(new RegExp("^\\+ (\\d+#\\w+):" + line + "$", "m"))?.[1];
+  assert.ok(ref, text.slice(0, 300));
+  return ref;
+}
+test("distant edits provide both fresh references and no deleted hashes", async () => {
+  const lines = Array.from({ length: 60 }, (_, i) => "item " + i);
+  const f = fixture(lines.join("\r\n") + "\r\n");
+  await f.read();
+  const out = await f.edit([
+    { oldText: "item 10", newText: "alpha\nbeta" },
+    { oldText: "item 50", newText: "gamma" },
+  ]);
+  assert.match(out, /^- item 10$/m);
+  assert.doesNotMatch(out, /^- \d+#/m);
+  assert.doesNotMatch(out, /item 30/);
+  await f.edit([replace(anchor(out, "beta"), "B"), replace(anchor(out, "gamma"), "G")]);
+  lines[50] = "G";
+  lines[10] = "alpha\r\nB";
+  assert.equal(f.disk(), lines.join("\r\n") + "\r\n");
+});
+
+test("bounded insertion gives usable edges without granting the hidden span", async () => {
+  const f = fixture();
+  const pos = (await f.read()).split(":")[0].trim();
+  const lines = Array.from({ length: 200 }, (_, i) => "inserted " + i);
+  const out = await f.edit([{ op: "insert_after", pos, lines }]);
+  assert.ok(Buffer.byteLength(out) <= 4096);
+  assert.match(out, /Omitted \d+ changed lines/);
+  const a = anchor(out, "inserted 0"),
+    b = anchor(out, "inserted 199");
+  await assert.rejects(f.edit([{ ...replace(a), end: b }]), /E_UNVERIFIED_RANGE/);
+  await f.edit([replace(a, "A"), replace(b, "B")]);
+  lines[0] = "A";
+  lines[199] = "B";
+  assert.equal(f.disk(), ["first", ...lines, "second", "third", ""].join("\n"));
+});
+
+test("deletion returns surviving context and corrected edits get feedback", async () => {
+  const f = fixture();
+  await f.read();
+  const out = await f.edit([{ op: "replace", pos: "2#ZZZ:second", lines: [] }]);
+  assert.match(out, /^- second$/m);
+  const pos = out.match(/^  (2#\w+):third$/m)?.[1];
+  assert.ok(pos, out);
+  await f.edit([replace(pos)]);
+  assert.equal(f.disk(), "first\nok\n");
+});
+
+test("oversize Unicode lines never produce partial anchors", async () => {
+  const f = fixture();
+  await f.read();
+  const huge = "🧩".repeat(3000);
+  const out = await f.edit([{ oldText: "second", newText: huge }]);
+  assert.ok(Buffer.byteLength(out) <= 4096);
+  assert.match(out, /Omitted 1 changed line/);
+  assert.doesNotMatch(out, /🧩|2#/);
+  await assert.rejects(f.edit([replace("2#ZZZ:" + huge)]));
+  assert.equal(f.disk(), "first\n" + huge + "\nthird\n");
+});

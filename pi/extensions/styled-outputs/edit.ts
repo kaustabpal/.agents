@@ -8,6 +8,8 @@ import { getSessionKey } from "pi-hashline-edit/src/runtime.ts";
 import { computeContentHash, type HashlineToolEdit } from "pi-hashline-edit/src/hashline.ts";
 import { getReplaceTextEnabled } from "pi-hashline-edit/src/config.ts";
 
+import { editFeedback } from "./feedback.js";
+
 type Batch = { path: string; edits: HashlineToolEdit[] };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -124,12 +126,34 @@ export function adaptiveTool(tool: ToolDefinition, pi: ExtensionAPI): ToolDefini
           "An edit hook modified the requested batch. Nothing written. Read again and submit the corrected batch.",
         );
       }
+      const apply = async (request: Batch) => {
+        const result = await tool.execute(id, request, signal, update, ctx);
+        const details = result.details;
+        const block = result.content[0];
+        if (
+          !record(details) ||
+          details.classification !== "applied" ||
+          typeof details.diff !== "string" ||
+          result.content.length !== 1 ||
+          block?.type !== "text"
+        )
+          return result;
+        // The write has committed. Feedback failure must never trigger another edit.
+        const text = await editFeedback(
+          request.path,
+          ctx.cwd,
+          getSessionKey(ctx),
+          details.diff,
+          block.text,
+        ).catch(() => block.text);
+        return { ...result, content: [{ ...block, text }] };
+      };
       try {
-        return await tool.execute(id, batch, signal, update, ctx);
+        return await apply(batch);
       } catch (error) {
         if (!(error instanceof Error) || !/^\[E_(STALE_ANCHOR|BAD_REF)\]/.test(error.message)) throw error;
         const info = await evidence(batch, ctx.cwd, getSessionKey(ctx)).catch(() => undefined);
-        if (info?.corrected) return tool.execute(id, info.corrected, signal, update, ctx);
+        if (info?.corrected) return apply(info.corrected);
         if (!info?.hints.length) throw error;
         const reason = error.message.split(" Re-read the file")[0];
         throw new Error(

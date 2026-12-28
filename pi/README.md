@@ -61,6 +61,13 @@ when a bad hash comes with a complete, unique, matching line at the given
 position. The retry goes through the same Hashline validation and writer.
 Changed files, conflicting hints and unverified spans still require review.
 
+Successful edits return a compact diff to the model. Copy `LINE#HASH` from
+added (+) or context lines for follow-up edits. Removed (-) lines carry no
+references. The preview favors separate changes and the edges of large edits,
+with up to 24 source rows and 4 KiB before Hashline warnings. Read any omitted
+range before editing it. The terminal keeps the full diff. If the adapter
+cannot verify the preview, it preserves Hashline's original response.
+
 Use `/reload` in an existing session. Run `CALIPER_EDIT=hashline pi` for the
 original editor and prompts. Run `node --test tests/edit.test.mjs` for the
 integration tests. They use the managed Pi installation. Set
