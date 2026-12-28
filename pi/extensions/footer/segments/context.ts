@@ -65,18 +65,19 @@ export const contextPctSegment = {
 
     let bar = "";
     for (let i = 0; i < barWidth; i++) {
-      if (i && barOpts.spaced) bar += " ";
+      const link = i === 0 ? "" : (barOpts.connector ?? "");
+      const cell = link + (i < filled ? filledChar : unfilledChar);
       const band = barOpts.bands?.findLast(({ from }) => from <= (100 * i) / barWidth);
       if (band) {
         bar += i < filled
-          ? applyColor(ctx.theme, band.color, filledChar)
-          : applyColor(ctx.theme, band.unfilledColor ?? unfilledColor, unfilledChar);
+          ? applyColor(ctx.theme, band.color, cell)
+          : applyColor(ctx.theme, band.unfilledColor ?? unfilledColor, cell);
       } else if (i < filled || barOpts.unfilledBrightness !== undefined) {
         const brightness = i < filled ? 1 : Math.max(0, Math.min(1, barOpts.unfilledBrightness ?? 0));
         bar += positionColor(i, barWidth, start, mid, end, midFrac, brightness)
-          + (i < filled ? filledChar : unfilledChar);
+          + cell;
       } else {
-        bar += applyColor(ctx.theme, unfilledColor, unfilledChar);
+        bar += applyColor(ctx.theme, unfilledColor, cell);
       }
     }
     bar += "\x1b[0m";
@@ -88,7 +89,7 @@ export const contextPctSegment = {
 
     const labels = `${pctStr} ${tokensStr}`;
     // Reserve the two footer margins and the gap before the labels.
-    if (barOpts.spaced && visibleWidth(bar) + visibleWidth(labels) + 3 > ctx.width) {
+    if (barOpts.connector && visibleWidth(bar) + visibleWidth(labels) + 3 > ctx.width) {
       return { content: labels, visible: true };
     }
     return { content: `${bar} ${labels}`, visible: true };

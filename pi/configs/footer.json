@@ -20,7 +20,7 @@
   "segmentOptions": {
     "contextBar": {
       "barWidth": 12,
-      "spaced": true,
+      "connector": "─",
       "filledChar": "⬢",
       "unfilledChar": "⬡",
       "bands": [

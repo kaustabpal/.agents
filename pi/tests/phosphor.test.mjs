@@ -33,7 +33,7 @@ test("the status line and tool markers reference valid theme tokens", () => {
   assert.notEqual(output.assistantMessage.prefix, prefix);
 });
 
-test("spaced context cells leave a gap and yield to labels on narrow rows", async () => {
+test("context hexagons form a continuous chain and yield to labels on narrow rows", async () => {
   const { registerHooks } = await import("node:module");
   const { stripVTControlCharacters: plain } = await import("node:util");
   const hooks = registerHooks({
@@ -50,7 +50,7 @@ test("spaced context cells leave a gap and yield to labels on narrow rows", asyn
     theme: { fg: (_, text) => text }, options: footer.segmentOptions,
     contextWindow: 128000, contextPercent: 8, width,
   }).content);
-  const full = "⬢" + " ⬡".repeat(11) + " 8.0% / 128k";
+  const full = "⬢" + "─⬡".repeat(11) + " 8.0% / 128k";
   assert.equal(render(full.length + 2), full);
   assert.equal(render(full.length + 1), "8.0% / 128k");
 });
