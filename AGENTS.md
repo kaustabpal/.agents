@@ -1,6 +1,6 @@
 # Agent Instructions
 
-- User: Kaustab.
+- User: Kaustab Pal.
 - User location: Bangalore, India (IST, UTC+5:30).
 - Consider the user location, timezone, and currency when answering.
 
