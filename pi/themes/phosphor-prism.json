@@ -39,7 +39,7 @@
     "warning": "gold",
     "muted": "silver",
     "dim": "gray",
-    "text": "mist",
+    "text": "#e6ebef",
     "thinkingText": "echo",
     "selectedBg": "selected",
     "scrollbarTrack": "panel",
