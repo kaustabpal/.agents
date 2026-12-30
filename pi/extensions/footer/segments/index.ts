@@ -32,6 +32,12 @@ const SEGMENTS = {
   plan_mode: planModeSegment,
   chat_mode: chatModeSegment,
   token_speed: tokenSpeedSegment,
+  background_jobs: {
+    render(ctx: SegmentContext) {
+      const content = ctx.extensionStatuses.get("caliperJobs") ?? "";
+      return { content, visible: !!content };
+    },
+  },
 };
 
 export function renderSegment(id: StatusLineSegmentId, ctx: SegmentContext): RenderedSegment {

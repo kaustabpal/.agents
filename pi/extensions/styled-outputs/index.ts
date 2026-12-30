@@ -1,3 +1,4 @@
+import type { ShellRequest } from "../background-jobs/manager.js";
 import { replyTheme, compactSources } from "./reply.js";
 import { compactRenderer } from "./components/compact.js";
 import { guideTool, inset, transcript } from "../orbit.js";
@@ -471,7 +472,14 @@ export default function styledOutputs(pi: ExtensionAPI) {
     promptSnippet: "Execute bash commands (ls, grep, find, etc.)",
     parameters: bashTool.parameters,
     async execute(toolCallId, params, signal, onUpdate) {
-      return bashTool.execute(toolCallId, params, signal, onUpdate);
+      // The optional listener claims the request synchronously, before the
+      // shell starts. With no listener the original foreground path is intact.
+      const request: ShellRequest = {
+        command: params.command, signal, update: onUpdate,
+        run: (abort, update) => bashTool.execute(toolCallId, params, abort, update),
+      };
+      pi.events.emit("caliper:bash", request);
+      return request.result ?? request.run(signal, onUpdate);
     },
     renderCall(args, theme, ctx) {
       return renderBashCall(args, theme, ctx);

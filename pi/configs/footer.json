@@ -1,7 +1,7 @@
 {
   "row1LeftSegments": ["model", "separator", "path", "git"],
   "row2LeftSegments": ["thinking", "token_total"],
-  "row2RightSegments": ["token_speed"],
+  "row2RightSegments": ["background_jobs", "token_speed"],
   "icons": { "folder": "", "separator": "│", "branch": "⑂", "git": "⑂" },
   "colors": {
     "model": "text",

@@ -185,6 +185,9 @@ function bashOutput(text: string, theme: Theme): Component {
 }
 
 export function renderBashResult(result: any, options: { expanded: boolean; isPartial: boolean }, theme: Theme, ctx: any): Component {
+  if (result.details?.backgroundJob) {
+    return bashOutput(branchLine(theme.fg("accent", "Background job " + result.details.backgroundJob + " · /jobs"), theme), theme);
+  }
   const output = getFirstTextContent(result);
   const nonEmptyLines = outputLines(output).filter((l: string) => l.trim().length > 0);
 
