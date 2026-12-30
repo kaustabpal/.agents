@@ -5,17 +5,18 @@ import { marked } from "marked";
 // Keep the native Markdown instance and its streaming cache. Never mutate
 // the shared theme used by user messages and thinking blocks.
 export function replyTheme(base: MarkdownTheme, active: () => Theme | undefined): MarkdownTheme {
+  // Pi wraps label text in the prose foreground before applying the outer
+  // style. Recolor that inner span while preserving code and nested links.
+  function recolor(text: string, role: "syntaxFunction" | "mdLink") {
+    const theme = active();
+    return theme?.name === "phosphor-prism"
+      ? text.replaceAll(theme.getFgAnsi("text"), theme.getFgAnsi(role))
+      : text;
+  }
   return {
     ...base,
-    bold(text) {
-      const theme = active();
-      // Pi has already colored prose inside strong spans. Replace only that
-      // foreground, leaving headings, nested code and links in their own colors.
-      if (theme?.name === "phosphor-prism") {
-        text = text.replaceAll(theme.getFgAnsi("text"), theme.getFgAnsi("syntaxFunction"));
-      }
-      return base.bold(text);
-    },
+    bold: text => base.bold(recolor(text, "syntaxFunction")),
+    link: text => base.link(recolor(text, "mdLink")),
     listBullet(marker) {
       return base.listBullet(active()?.name === "phosphor-prism" ? marker.replace(/^[-*+]/, "•") : marker);
     },

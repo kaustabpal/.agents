@@ -30,3 +30,12 @@ test("only Prism changes bold prose and unordered markers", () => {
   assert.equal(reply.bold("<text>word"), "<text>word");
   assert.equal(reply.listBullet("- "), "- ");
 });
+
+test("the inner prose color cannot override a Prism link label", () => {
+  const base = { link: text => "<mdLink>" + text };
+  const theme = { name: "phosphor-prism", getFgAnsi: key => "<" + key + ">" };
+  const reply = replyTheme(base, () => theme);
+  assert.equal(reply.link("<underline><text>AP"), "<mdLink><underline><mdLink>AP");
+  theme.name = "phosphor";
+  assert.equal(reply.link("<underline><text>AP"), "<mdLink><underline><text>AP");
+});
