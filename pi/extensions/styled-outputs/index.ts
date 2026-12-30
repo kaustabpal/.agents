@@ -1,10 +1,11 @@
+import { replyTheme, compactSources } from "./reply.js";
 import { compactRenderer } from "./components/compact.js";
 import { guideTool, inset, transcript } from "../orbit.js";
 import { adaptiveTool } from "./edit.js";
 import registerHashline from "pi-hashline-edit/index.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AssistantMessageComponent, UserMessageComponent, ToolExecutionComponent, SkillInvocationMessageComponent, CustomMessageComponent, BashExecutionComponent, createBashTool, createWriteTool, createLsTool, truncateTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, keyText } from "@earendil-works/pi-coding-agent";
-import { Markdown, Text } from "@earendil-works/pi-tui";
+import { Markdown, Text, type MarkdownTheme } from "@earendil-works/pi-tui";
 import { PATCH_FLAG, setCurrentTheme, currentTheme, applyColor, toolPrefix, errorPrefix } from "./utils.js";
 import { CONFIG } from "./config.js";
 import { createAssistantMessage } from "./components/assistant-message.js";
@@ -36,7 +37,11 @@ function addMarker(md: Markdown, role: "YOU" | "PI" | "THINK") {
   // Pi leaves reply prose unstyled. Let Markdown restore the theme foreground
   // after inline code, links and bold runs while preserving its native renderer.
   if (role === "PI") {
-    const block = md as unknown as { defaultTextStyle?: { color?: (text: string) => string } };
+    const block = md as unknown as {
+      theme: MarkdownTheme;
+      defaultTextStyle?: { color?: (text: string) => string };
+    };
+    block.theme = replyTheme(block.theme, () => currentTheme);
     block.defaultTextStyle ??= {};
     block.defaultTextStyle.color ??= text => currentTheme?.fg("text", text) ?? text;
   }
@@ -60,6 +65,10 @@ function addMarker(md: Markdown, role: "YOU" | "PI" | "THINK") {
 const WEB_TOOLS = new Set(["web_search", "fetch_content", "get_search_content"]);
 
 export default function styledOutputs(pi: ExtensionAPI) {
+  pi.registerMarkdownTransformer((text, ctx) =>
+    currentTheme?.name === "phosphor-prism" && !ctx.isStreaming ? compactSources(text) : text,
+    { messageTypes: ["assistant"] },
+  );
   pi.on("session_start", async (_event, ctx) => {
     setCurrentTheme(ctx.ui.theme);
   });

@@ -20,6 +20,12 @@ git -C ~/.agents add -A && git -C ~/.agents commit -m "<what changed>" && git -C
 
 Before you answer, verify every factual claim with a web search. Do not assert facts about the world, products, APIs, versions, prices, figures, events, or current state from memory when verification is possible. Confirm on a live source and prefer primary sources and live pages over search snippets. If you cannot confirm a fact, say you could not confirm it and give the most accurate known information. Local work only (your own repo, files, code you can read) does not require a web search.
 
+## Pi terminal replies
+
+In Pi, lead with the answer. When asked for one thing, choose one and explain why it matters. Skip bonus items and routine follow-up questions. Give a requested ID or command directly in inline code.
+
+Keep each paragraph to one idea and leave a blank line between paragraphs. Bold the key finding sparingly. Use Markdown headings for distinct sections, lists for parallel items, and blockquotes for quotations. Use backticks for paths, hosts and identifiers. Label fenced code with its language when known.
+
 ## Web claims citations
 
 Cite every claim taken from a web search, a fetched page, or a live site.
@@ -27,6 +33,7 @@ Cite every claim taken from a web search, a fetched page, or a live site.
 Rules:
 
 - Name the source (seller name, publication name, or official domain) and give the exact URL you actually read, not the home page.
+- In Pi terminal replies, cite each claim with a descriptive Markdown link that names the source and targets the exact page. Place it beside the claim or on its own line just below the paragraph. For example, use `[Watch the match on FIDE](exact-page-url)`. This replaces the next two formatting rules in Pi replies only.
 - Put the citation on the same line as the claim: `Source: <name> (<url>)`. This inline form is allowed in replies and artifacts.
 - For several claims in a reply, group the citations under a `SOURCES:` label block. That block is reply-only.
 - A snippet alone is not a citation.
