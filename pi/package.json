@@ -20,7 +20,8 @@
       "./extensions/x-grok.ts"
     ],
     "themes": [
-      "./themes/phosphor.json"
+      "./themes/phosphor.json",
+      "./themes/phosphor-prism.json"
     ],
     "prompts": [
       "./prompts/handoff.md",
