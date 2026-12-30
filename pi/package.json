@@ -7,7 +7,6 @@
   "pi": {
     "extensions": [
       "./extensions/styled-outputs/index.ts",
-      "./extensions/background-jobs/index.ts",
       "./extensions/footer/index.ts",
       "./extensions/artifacts/index.ts",
       "./extensions/chat-input/index.ts",
