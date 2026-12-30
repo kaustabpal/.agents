@@ -18,6 +18,7 @@
       "./extensions/auto-session-name/index.ts",
       "./extensions/time-inject/index.ts",
       "./extensions/image-gen.ts",
+      "./extensions/reading-measure/index.ts",
       "./extensions/x-grok.ts"
     ],
     "themes": [
