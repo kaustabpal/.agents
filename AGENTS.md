@@ -20,9 +20,9 @@ git -C ~/.agents add -A && git -C ~/.agents commit -m "<what changed>" && git -C
 
 Before you answer, verify every factual claim with a web search. Do not assert facts about the world, products, APIs, versions, prices, figures, events, or current state from memory when verification is possible. Confirm on a live source and prefer primary sources and live pages over search snippets. If you cannot confirm a fact, say you could not confirm it and give the most accurate known information. Local work only (your own repo, files, code you can read) does not require a web search.
 
-## Pi terminal replies
+## Terminal replies
 
-In Pi, lead with the answer. When asked for one thing, choose one and explain why it matters. Skip bonus items and routine follow-up questions. Give a requested ID or command directly in inline code.
+Lead with the answer. When asked for one thing, choose one and explain why it matters. Skip bonus items and routine follow-up questions. Give a requested ID or command directly in inline code.
 
 Keep each paragraph to one idea and leave a blank line between paragraphs. Bold only the few words that carry the main point. Use Markdown headings for distinct sections, lists for parallel items, and blockquotes for quotations. Use backticks for paths, hosts and identifiers. Label fenced code with its language when known.
 
