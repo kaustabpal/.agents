@@ -12,7 +12,7 @@ Write all user-facing prose in ASD-STE100 Issue 9 Simplified Technical English (
 - Apply these rules to every assistant text block the user reads.
 - Keep verbatim, and do not lint: fenced code, inline code, commands, paths, URLs, identifiers, and quoted output (blockquotes, quoted error text, logs).
 - Do not apply the rules to thinking or tool calls.
-- Keep the reply formatting from `AGENTS.md`: lead with the answer, one idea per paragraph, a blank line between paragraphs, bold only the few words that carry the point, and Markdown headings and lists where they help.
+- Keep replies easy to scan: lead with the answer, one idea per paragraph, a blank line between paragraphs, bold only the few words that carry the point, and Markdown headings and lists where they help.
 
 ## Rules
 
