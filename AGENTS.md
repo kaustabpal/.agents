@@ -24,5 +24,5 @@ Verify factual claims with a live web source before you answer. Prefer primary s
 
 Cite every claim taken from a web search, fetched page, or live site. Name the source and give the exact URL you read, not the home page.
 
-- In Pi terminal replies, link a descriptive source name to the exact page beside the claim. In other replies and artifacts, put `Source: <name> (<url>)` on the same line as the claim.
+- In terminal replies, link a descriptive source name to the exact page beside the claim. In other replies and artifacts, put `Source: <name> (<url>)` on the same line as the claim.
 - For several claims, group the citations under a `SOURCES:` block.
