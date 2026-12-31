@@ -1,30 +1,12 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import test from "node:test";
-
-const hooks = registerHooks({
-  resolve(name, ctx, next) {
-    if (name === "@earendil-works/pi-tui") {
-      const mockSource = `
-        export function isImageLine(line) {
-          return line.startsWith("\\x1b_G") || line.includes("\\x1b_G") || line.includes("\\x1b]1337;File=");
-        }
-      `;
-      return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(mockSource)}` };
-    }
-    return next(name, ctx);
-  },
-});
-
-const {
+import readingMeasure, {
   MAX_COLUMN_WIDTH,
   READING_MEASURE,
   applyReadingMeasure,
   findTranscriptDocument,
   readingLayout,
-} = await import("../extensions/reading-measure/index.ts");
-const { default: readingMeasure } = await import("../extensions/reading-measure/index.ts");
-hooks.deregister();
+} from "../extensions/reading-measure/index.ts";
 
 const stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
 
@@ -73,11 +55,11 @@ test("applyReadingMeasure wraps render at the column and pads the gutter", () =>
 });
 
 test("image lines keep their escape sequence at column zero", () => {
-  const doc = { render: () => ["\x1b_Gpayload", "text"] };
+  const images = ["\x1b_Gpayload", "\x1b[2A\x1b_Gpayload", "\x1b[3A\x1b]1337;File=payload\x07"];
+  const text = "\x1b[1mtext\x1b[0m";
+  const doc = { render: () => [...images, text] };
   applyReadingMeasure(doc);
-  const lines = doc.render(200);
-  assert.equal(lines[0], "\x1b_Gpayload");
-  assert.equal(stripAnsi(lines[1]), " ".repeat(51) + "text");
+  assert.deepEqual(doc.render(200), [...images, " ".repeat(51) + text]);
 });
 
 test("handleMouse translates into the centered column and ignores gutters", () => {

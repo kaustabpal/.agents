@@ -8,6 +8,10 @@
 
 Read and apply the `ste-replies` skill to every user-facing message, including plans, questions, and progress updates.
 
+## Explain concepts, not files
+
+When the user asks a question about a repo or codebase, answer the question itself. Explain what they ask in plain terms, without naming files, functions, or line-level details. Point to certain files and what particular elements in them do only when the user asks for that.
+
 ## Shared skills
 
 Install shared skills in `~/.agents/` as the canonical home, not per agent. Keep the real content under `~/.agents/skills/<name>` and symlink it into agents that do not scan that directory directly — e.g. `~/.dsh/skills/<name>`, `~/.claude/skills/<name>` — to that canonical path, so every agent shares one version and one place to edit. Centralize only what is genuinely shared and reusable across agents; keep skills specific to a single agent or tool in that agent's own directory, and link only the cross-agent subset into `~/.agents/`.

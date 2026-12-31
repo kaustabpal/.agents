@@ -15,7 +15,6 @@
  * document container survives renderer mode switches and extension reloads.
  */
 
-import { isImageLine } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 /** Eko's prose measure, in terminal cells. */
@@ -44,6 +43,11 @@ export function readingLayout(width: number): ReadingLayout {
   const spare = Math.max(0, safeWidth - FRAME_RESERVE - column);
   const leftPad = Math.min(LEFT_PAD_MAX, Math.floor(spare * 0.5));
   return { column, leftPad };
+}
+
+// Pi 1.12 keeps isImageLine internal. Multi-row images can start with cursor movement.
+function isImageLine(line: string): boolean {
+  return line.includes("\x1b_G") || line.includes("\x1b]1337;File=");
 }
 
 interface TranscriptDocument {
