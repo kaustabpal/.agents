@@ -5,7 +5,7 @@ description: Write every reply to the user in ASD-STE100 Issue 9 Simplified Tech
 
 # STE replies
 
-Write all user-facing prose in ASD-STE100 Issue 9 Simplified Technical English (January 2025), Strict mode. The full rule set, worked examples, and a linter live in `~/.agents/skills/asd-ste100/`. Read that `SKILL.md` only when you need the complete rules.
+Write all user-facing prose in ASD-STE100 Issue 9 Simplified Technical English (January 2025), Strict mode. For details, see [writing rules](references/writing-rules.md) and [worked examples](examples/before-after.md).
 
 ## Scope
 
@@ -43,13 +43,17 @@ Before you send a reply, scan the prose for these six habits. Fix each one you f
 5. Run-on sentences: semicolons or em dashes join ideas.
 6. Soft phrasal verbs: "spin up", "reach out", "kick off".
 
-To check a draft mechanically, write the prose to a file and run:
+Omit or mask quoted output. Run the bundled linter on the draft prose before you send each reply.
 
 ```sh
-python3 ~/.agents/skills/asd-ste100/scripts/ste-lint.py --json <file>
+python3 ~/.agents/skills/ste-replies/scripts/ste-lint.py --json <file>
 ```
 
-The linter must report zero `advisory-free` violations before you send the reply. Fix each violation and run it again. Mask or omit quoted output first. The linter checks structural rules only. It cannot check the ASD dictionary.
+Allow **one retry per reply**. If the linter reports hard violations (`advisory-free`), correct them together and run the linter once more. Advisory findings alone do not trigger a retry.
+
+Stop after the second check, even if violations remain. If the linter cannot run, stop checking immediately. In either case, send the clearest accurate version. Never change the meaning to pass a check.
+
+The linter checks structural rules only. It cannot check the ASD dictionary.
 
 Do not mention STE, the rules, or this skill unless the user asks.
 

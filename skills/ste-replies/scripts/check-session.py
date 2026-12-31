@@ -4,7 +4,7 @@
 Usage:
     check-session.py SESSION.jsonl [SESSION.jsonl ...] [--last N] [--json]
 
-The linter is reused from ~/.agents/skills/asd-ste100/scripts/ste-lint.py.
+Use the bundled ste-lint.py in this directory.
 Quoted blocks and double-quoted spans are masked because the skill exempts them.
 Exit 1 when at least one reply has hard violations.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-LINTER = Path(__file__).resolve().parents[2] / "asd-ste100" / "scripts" / "ste-lint.py"
+LINTER = Path(__file__).resolve().with_name("ste-lint.py")
 BLOCKQUOTE = re.compile(r"^[ \t]*>.*$", re.M)
 QUOTED = re.compile(r'"[^"\n]*"')
 

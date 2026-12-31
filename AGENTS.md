@@ -4,6 +4,10 @@
 - User location: Bangalore, India (IST, UTC+5:30).
 - Consider the user location, timezone, and currency when answering.
 
+## Communication
+
+Read and apply the `ste-replies` skill to every user-facing message, including plans, questions, and progress updates.
+
 ## Shared skills
 
 Install shared skills in `~/.agents/` as the canonical home, not per agent. Keep the real content under `~/.agents/skills/<name>` and symlink it into agents that do not scan that directory directly — e.g. `~/.dsh/skills/<name>`, `~/.claude/skills/<name>` — to that canonical path, so every agent shares one version and one place to edit. Centralize only what is genuinely shared and reusable across agents; keep skills specific to a single agent or tool in that agent's own directory, and link only the cross-agent subset into `~/.agents/`.
